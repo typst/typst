@@ -1263,7 +1263,6 @@ c3384348b22fbf38b18bd2e9d44f36bf math-lr-size
 78020a31c7ec23ca7c9a1d3b42abaf4c math-lr-sym-call
 eb8490d0a02a8ef8d3a89efeb9eb7259 math-lr-sym-call-size
 e25be4a101d8314391a178ae354bb6c3 math-lr-symbol-unmatched
-435c610f280f43f7378ac93f4637f297 math-lr-unbalanced
 deb994087ce9926138931fc794aa9fe8 math-lr-unmatched
 0ca9fcf68d40da9ab8c1c711e3501067 math-lr-unparen
 c1f5b90b789021aa46198faa3ff8ed1c math-lr-weak-spacing
