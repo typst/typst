@@ -1010,10 +1010,18 @@ impl Lexer<'_> {
         let number = self.s.from(start);
         let suffix = self.s.eat_while(|c: char| c.is_ascii_alphanumeric() || c == '%');
 
+        enum SuffixKind {
+            None,
+            Numeric,
+            Decimal,
+        }
+
         let mut suffix_result = if suffix.is_empty() {
-            Ok(None)
+            Ok(SuffixKind::None)
+        } else if suffix == "d" {
+            Ok(SuffixKind::Decimal)
         } else if suffix.parse::<ast::Unit>().is_ok() {
-            Ok(Some(()))
+            Ok(SuffixKind::Numeric)
         } else {
             Err(eco_format!("invalid number suffix: `{suffix}`"))
         };
@@ -1062,9 +1070,10 @@ impl Lexer<'_> {
         // Return our number or write an error with helpful hints.
         match (number_result, suffix_result) {
             // Valid numbers :D
-            (Ok(()), Ok(None)) if is_float => SyntaxKind::Float,
-            (Ok(()), Ok(None)) => SyntaxKind::Int,
-            (Ok(()), Ok(Some(()))) => SyntaxKind::Numeric,
+            (Ok(()), Ok(SuffixKind::None)) if is_float => SyntaxKind::Float,
+            (Ok(()), Ok(SuffixKind::None)) => SyntaxKind::Int,
+            (Ok(()), Ok(SuffixKind::Numeric)) => SyntaxKind::Numeric,
+            (Ok(()), Ok(SuffixKind::Decimal)) => SyntaxKind::Decimal,
             // Invalid numbers :(
             (Err(number_err), Err(suffix_err)) => {
                 let error = self.error(number_err);
