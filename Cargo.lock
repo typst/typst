@@ -3664,7 +3664,6 @@ name = "typst-syntax"
 version = "0.15.1"
 dependencies = [
  "ecow",
- "rust_decimal",
  "rustc-hash",
  "serde",
  "toml",
