@@ -6,10 +6,11 @@ use typst_library::engine::Engine;
 use typst_library::introspection::{SplitLocator, Tag, TagFlags};
 use typst_library::layout::{Abs, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point};
 use typst_library::model::ParLineMarker;
-use typst_library::text::{FontInstance, Lang, TextElem, families, variant};
+use typst_library::text::{Decoration, FontInstance, Lang, TextElem, families, variant};
 use typst_utils::Numeric;
 
 use super::*;
+use crate::inline::deco::DecoData;
 use crate::inline::linebreak::Trim;
 use crate::inline::shaping::{Adjustability, ShapedGlyph};
 use crate::modifiers::{
@@ -465,24 +466,32 @@ pub fn apply_shift<'a>(
     let mut baseline = styles.resolve(TextElem::baseline);
     let mut compensation = Abs::zero();
     if let Some(scripts) = styles.get_ref(TextElem::shift_settings) {
-        let variant = variant(styles);
-        let size = styles.resolve(TextElem::size);
-        let variations = styles.get_cloned(TextElem::variations);
-        let font_metrics = families(styles)
-            .find_map(|family| {
-                world
-                    .book()
-                    .select(family.as_str(), variant)
-                    .and_then(|id| world.font(id))
-                    .map(|font| font.instantiate(variant, size, &variations))
-            })
-            .map_or(*scripts.kind.default_metrics(), |f| {
-                *scripts.kind.read_metrics(f.metrics())
-            });
+        let (size, font_metrics) = retrieve_font(world, styles);
+        let font_metrics = font_metrics.map_or(*scripts.kind.default_metrics(), |f| {
+            *scripts.kind.read_metrics(f.metrics())
+        });
         baseline -= scripts.shift.unwrap_or(font_metrics.vertical_offset).at(size);
         compensation += font_metrics.horizontal_offset.at(size);
     }
     frame.translate(Point::new(compensation, baseline));
+}
+
+pub(super) fn retrieve_font(
+    world: &Tracked<'_, dyn World + '_>,
+    styles: StyleChain<'_>,
+) -> (Abs, Option<FontInstance>) {
+    let variant = variant(styles);
+    let size = styles.resolve(TextElem::size);
+    let variations = styles.get_cloned(TextElem::variations);
+    let font_metrics = families(styles).find_map(|family| {
+        world
+            .book()
+            .select(family.as_str(), variant)
+            .and_then(|id| world.font(id))
+            .map(|font| font.instantiate(variant, size, &variations))
+    });
+
+    (size, font_metrics)
 }
 
 /// Accumulates metrics of a link that may span multiple items.
@@ -589,7 +598,25 @@ pub fn commit<'l>(
     let mut bottom = Abs::zero();
 
     // Build the frames and determine the height and baseline.
+    // At the same time, produce decorations.
     let mut frames = vec![];
+
+    let mut decos: Vec<_> = p
+        .config
+        .decos
+        .iter()
+        .flat_map(|deco| {
+            deco::init_decos(
+                deco,
+                &p.config.font,
+                p.config.shift,
+                p.config.font_size,
+                p.config.fill.clone(),
+            )
+            .map(|data| (deco, data, vec![]))
+        })
+        .collect();
+
     let mut frame_index = 0;
     for &(idx, ref item) in line.items.iter_indexed() {
         let mut push = |offset: &mut Abs, frame: Frame, idx: LogicalIndex| {
@@ -624,10 +651,20 @@ pub fn commit<'l>(
                     &p.spans,
                     justification_ratio,
                     extra_justification,
+                    &mut decos,
+                    offset,
                 );
                 push(&mut offset, frame, idx);
             }
             Item::Frame(frame) => {
+                for (_, data, intersections) in &mut decos {
+                    deco::deco_intersect_frames(
+                        frame,
+                        offset,
+                        data.offset,
+                        intersections,
+                    );
+                }
                 push(&mut offset, frame.clone(), idx);
             }
             Item::Tag(tag) => {
@@ -663,7 +700,7 @@ pub fn commit<'l>(
     // during introspection and thus things like counters.
     frames.sort_unstable_by_key(|(_, _, idx, _, _)| *idx);
 
-    build_output(p, active_links, remaining, top, frames, &mut output);
+    build_output(p, active_links, decos, offset, remaining, top, frames, &mut output);
 
     Ok(output)
 }
@@ -674,6 +711,8 @@ pub fn commit<'l>(
 fn build_output<'a>(
     p: &Preparation<'_>,
     active_links: &mut Vec<&'a Linkage>,
+    decos: Vec<(&Decoration, DecoData, Vec<Abs>)>,
+    offset: Abs,
     remaining: Abs,
     top: Abs,
     frames: Vec<(Abs, Option<Frame>, LogicalIndex, Option<usize>, &'a ItemEntry<'_>)>,
@@ -759,6 +798,10 @@ fn build_output<'a>(
             }
             _ => {}
         }
+    }
+
+    for (deco, data, intersections) in decos {
+        deco::deco_draw(Point::zero(), offset, output, top, deco, data, intersections);
     }
 
     // Construct unfinished link frames (up to the latest spanned item).
