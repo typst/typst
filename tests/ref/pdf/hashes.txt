@@ -1131,7 +1131,7 @@ dae2c52db3a4fe4064e7130c60ae627c math-at-par-end
 fb891b7c9b579bef459818cdd0f129bd math-attach-default-placement
 58cf9c9ebe6e556c8f4b263e99e17aa7 math-attach-descender-collision
 5112fbabe1f0f9fe39032896c733963c math-attach-double-chain
-720e2d12fd2a7fa20d9dd20052fa4715 math-attach-followed-by-func-call
+5914af508d3df2d42005516d9897f9b1 math-attach-followed-by-func-call
 2f02f10157a7edef5c52b6a515dd27bb math-attach-force-scripts-and-limits
 12796f297c85a824cbcbd2c17795af25 math-attach-high
 e4d41102d8acebfba9b7006000269933 math-attach-horizontal-align
@@ -1146,6 +1146,7 @@ bcc40835f74298042049fbdf18515b1c math-attach-nested
 51d901aaaba86b151ec73383a2a80f6b math-attach-nested-base
 b0fab347b3ac444cb22129b00661ccb1 math-attach-nested-base-bad-placement
 6118a6a7515a1a084af2c79029eece46 math-attach-nested-deep-base
+96ccc5dab542b80abaaeea0271422815 math-attach-non-func-prefix
 a41af17a8b5dd0a62a4112b6b49246e5 math-attach-postscripts
 0f8c7b0d35c8146cc3bfb11c92f5fbd4 math-attach-prescripts
 010c267368210bdb72074ff3b62f335d math-attach-scripts-extended-shapes
