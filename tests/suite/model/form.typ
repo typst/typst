@@ -461,6 +461,11 @@
 ]
 
 --- form-choice-non-latin-options paged ---
+#show form.choice: set text(font: (
+  "Libertinus Serif",
+  (name: "IBM Plex Math", covers: regex("▾")),
+  "Noto Serif CJK SC",
+))
 #form[
   #let options = (
     "foo": "bar",
@@ -472,6 +477,11 @@
 ]
 
 --- form-radio-group-non-latin-values paged ---
+#show form.choice: set text(font: (
+  "Libertinus Serif",
+  (name: "IBM Plex Math", covers: regex("▾")),
+  "Noto Serif CJK SC",
+))
 #form[
   #form.radio-group(selected: <opt-2>)[
     #form.radio(value: "foo")
