@@ -41,7 +41,7 @@ afa21afada02868b95a67dd9cfa85971 bidi-explicit-dir
 682406f87d174cfcc9dd07fb2a2a3f52 bidi-manual-linebreak
 2619ddfdd7edcfbe535d681a9df752d6 bidi-nesting
 ff56c5b65be5b2e5c699886d5adba925 bidi-obj
-66562e170b09d9cfa56395ec417dca23 bidi-raw
+71364a8cd33342247444f94f23f5a851 bidi-raw
 f52e742d086abb3adc3d813e8c65bbbf bidi-spacing
 a44445ad11a793edce29c2f5857a4387 bidi-whitespace-reset
 ef617741f12b92a6f1e53dd439b9ad61 block-box-fill
@@ -168,7 +168,7 @@ c88d5f31de231bfe726494ff70b52297 counter-page-between-pages
 79cfeca01570cd941e309e5172154bfe counter-page-footer-only-update
 dc12d2344c92a133be7c3312dfb5420e counter-page-header-before-set-page
 061c9e2bb6eec6944df008ae81916b0e counter-page-header-only-update
-7f3daa0051c36bba56de77e702cb830f counter-rtl
+9c4c329ac176b081e6aa2fe57403aa02 counter-rtl
 ff2a3be1f5d08fd8bddec8bc3e554a8a csv
 f9f019763197da7b1bc793443155c9ea curve-close-intersection
 c0b06ae4376a07cc460e3e8f0075f5f8 curve-close-smooth
@@ -1398,7 +1398,7 @@ dc6db3eefac99d8c45b0587775ce217d math-stretch-vertical-scripts
 1a8f4500abaa584ab94704c721c1181d math-style-fallback
 b18d2777d263f0c12b6feeaa748d9e9e math-style-font-no-dotless
 d437c64664c813f1258eb7c809da4ab3 math-style-greek-exceptions
-ab25d1bfffb5a4ed4e452d8b69247970 math-style-hebrew-exceptions
+d94e4801f400bc48be72c582ab3be4af math-style-hebrew-exceptions
 6d51607fa69b7caabdd892e4eaa6f509 math-style-italic-default
 e0c424f25285a6bf9ee888d0ad868592 math-style-script
 9cc17601a5b6863eadfd628e032372e3 math-symbol-show-rule
