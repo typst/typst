@@ -1008,7 +1008,7 @@ a916de3be55bf531fc0c396b7f7c444e linebreak-manual-trailing-multiple
 0ad33b8b9648a0d9b8dd5951f76c1cc9 linebreak-overflow
 e9d4a9920f4ccef049299a36f53d4321 linebreak-overflow-double
 86fcc8e4ddf31fa3d0e2fbedc82184ef linebreak-shape-run
-42452a31d8db85b2096f650174c03440 linebreak-thai
+1966a6d246924f106de9f3efde403a0a linebreak-thai
 19c0ee9ac5b7aa8fae87d15e1fa68e17 linebreak-whitespace-trimming
 4e87f40f1eebfc5afcf6a9d704440e67 link-basic
 df8fb54597ddc95086354ca4e6d194ab link-bracket-balanced
