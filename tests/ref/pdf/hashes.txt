@@ -1942,12 +1942,12 @@ aa12c922e68468eaad03779dbcc102a8 text-font-variable-slnt
 749c20e86ab66a2a506f395efe577aca text-font-variable-wght
 1990cd320f74a27cb1b78a7bfa46abc6 text-font-variations-win
 ca5e13dbff9a8f5f0d3d63445c914dcc text-kerning
-087e930cffde9621fcc8d2c6b53bf08d text-lang
+d7132e747bf7ff2e3aab21e2375af065 text-lang
 abc07c9f6f2c3a481efa03b4903c80d8 text-lang-hyphenate
 5b8ba2a227877b2cd8165397e84f8f5d text-lang-region
 a9ae05b9f3389f06c0e97cb14bab028e text-lang-script-shaping
 c20c16af5b4a7887a512c5d70bcdf3e4 text-lang-shaping
-006a8d802d2410b5aca844a35023f71a text-lang-unknown-region
+e22e7d265e551142ebd18b4cd212ff39 text-lang-unknown-region
 5008ae340e35f7eecf4459a4f6d7a9c1 text-language-fallback-english
 a9396bb19ed8c141265fa3d0e6be6a75 text-ligatures
 be901123b95889d210ec8f9c62e3384e text-number-type
