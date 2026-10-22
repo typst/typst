@@ -870,7 +870,7 @@ b9df90a541c59f2cb22e3d384a77b4d0 issue-6170-equation-stroke
 1f78ca7568195aff237214f537d4f003 issue-6304-block-skip-label
 5fb6badbbfff8aa5bb1c01dd56125436 issue-6399-grid-cell-colspan-set-rule
 38eae0006424a65732104e7f1ab95f7e issue-6399-grid-cell-rowspan-set-rule
-6fb42436569148e42432fedd5c6b0d47 issue-6539-cjk-latin-spacing-at-manual-linebreak
+82ea5a09c4bedbe00b26f57f92de37d2 issue-6539-cjk-latin-spacing-at-manual-linebreak
 de845772cf04bffc2f8ba0aec2f6db61 issue-6597-gradient-angle-negative-size
 07ff61d50afb4da90820f989b34aa1a3 issue-6666-auto-hlines-around-footer
 af22d5fc2f254af2d1da6f744486bb04 issue-6666-auto-hlines-around-header
