@@ -243,7 +243,7 @@ e7b3671595974d41dfa2dd121b7a60a7 figure-caption-separator
 6af78550175d0bbc7d99ecc243bb8419 figure-localization-el
 0fcd006e33bbdf75c6e6a13954070a53 figure-localization-fr
 d688b5865ea07e02083d27a2909f9ce0 figure-localization-ru
-ee82e64a686ce55f1c43252ce9adb4db figure-localization-zh
+01fb5cf0bd55571a1da837de92688951 figure-localization-zh
 12717c279a5ad81c836c855de9c7ca3c figure-par
 2e63661418509e2a856d172b29ed06a7 figure-placement
 f0c4d089d14b6a0caa0a50a19882c0fd figure-table
@@ -314,9 +314,9 @@ e80accc42ce6f4efc95c2ad5b6afac99 form-signature
 144b0bb8851a755200daf6f74898925c form-target-warning-content-type-pdf
 c7647618d3896bfb08b7e2ae8970d66c form-textbox
 89d7e3dbcaf89eb17c10f832aa740577 form-textbox-auto-default-font
-072b1e3c2f90940b5de1048367e03d75 form-textbox-chinese-value
+c6d91ae1479343b9a6c46f6ced5e31e2 form-textbox-chinese-value
 c145040e630f2dce10856cc36eb6a542 form-textbox-fixed-width-no-separators
-e25965d30fafaa7dbe8999ec1921b36c form-textbox-fixed-width-paged
+e9b259f1f323b6ae38646ca2994f319c form-textbox-fixed-width-paged
 84cd29c72070b3fed10f9078f46f3e26 form-textbox-hebrew-value
 c2489a3573ada539ddf6de31a5633b4d form-textbox-max-length
 ee212c12ebcdf6d07255c8b7189b7240 form-textbox-overflow
@@ -880,7 +880,7 @@ e472b0fb3026dc254ce132ff6c5fff82 issue-6822-layout-multiple
 3169443db4fb98ae209af9c9af2f563d issue-6869-image-zero-sized
 1817ede0ab9de6b991fa60027689ba29 issue-6961-tab-crlf-raw-indent
 4d2921b4c872539dd993f7b98eac1870 issue-7103-wrong-state-calculation
-8ed5f55263a996958fb23a89778206e6 issue-7113-cjk-latin-spacing-shift
+59748cdb3e2965b98e7141245d4c280c issue-7113-cjk-latin-spacing-shift
 896861a1669fe73db696a0d44bbf2a10 issue-7178-svg-fallback-deadlock
 93f2838cf08d1422a02fddbd52be5d53 issue-7188-grid-counter-order
 a7a70e9797de0ebdb83889270b890fc3 issue-7249-multiple-lookup-tables
@@ -895,7 +895,7 @@ e9bd4096d08179988a6eea70cf31c389 issue-7541-justify-with-zero-width-space
 254d5287ecec007ff7f9b02f11688c17 issue-785-cite-locate
 28cf3083612b8b0d0539e435dc3d491f issue-7872-negative-scale
 2f14ee40bf9a0e496ac593f5d3c39cf8 issue-7901-rect-negative-dimensions-radius
-8ccc411129a31a99be7929bbb74fd9d9 issue-792-newline-space-discarding
+b2349049b2c00ba552b3f6f2fe0b8507 issue-792-newline-space-discarding
 92ea85351092afa68e71bb56a268ef8d issue-7991-show-text-symbol-grapheme-sliced
 45832ea44fd70ca28481a6928aa179c7 issue-80-emoji-linebreak
 de35ec0ec22d8a6cfc20b0536f31d607 issue-8058-show-text-grapheme-sliced
@@ -939,7 +939,7 @@ d9c12e3208655c83b8ac24df5431773b issues-7168-linebreak-whitespace-trimming-justi
 97074f6d0f350aa4d78336cc1c1b0325 justify
 8c69b58ce80dfa31facb2e1181e10156 justify-avoid-runts
 1b6699184132fa8dddde503a59186459 justify-basically-empty
-623774efc95d543df5a69ec9af50cf9c justify-chinese
+14204357ace1e389ffbaf3c261e76f4d justify-chinese
 de231dd5b2821a22e0f67b44b674c5ad justify-code-blocks
 9e3b09e083afa8719ea3f69d81c27391 justify-japanese
 ac254361903c3b5eb70142008bb39728 justify-justified-linebreak
@@ -1462,13 +1462,13 @@ e196ba81d0f0e3962966ff8cd8bfeaf5 mozilla-mathml-test-8
 53cc80eee3fab5c9c04e50c4bbf27b9f mozilla-mathml-test-9
 362674c7519d659d2256925da2539920 newline-continuation-code
 de544a50af220a5236b3fd6b2d69c2fe newline-continuation-markup
-4242c6443196a59e6ef1d8754527f234 newline-space-discarding-dynamic
+55dcef90c7b0975d9f3acb8ea569209c newline-space-discarding-dynamic
 79fac04391fe1b0b5d6984e3f6f6a911 newline-space-discarding-korean
 9b8da1f75839151157df8eb66cbd5dd9 newline-space-discarding-non-text
 63c9d9b430130e539783edddf795416e newline-space-discarding-punctuation
-4787c58bae097abf5241d56c69e3fa7e newline-space-discarding-regex-show-rule
+b34d71f60707f3d44689e6249b1dc36a newline-space-discarding-regex-show-rule
 2b5b875f9b6855e730bd928d964f1414 newline-space-discarding-smart-quotes
-bc4763c755c0c53345c909c66099340f newline-space-discarding-strong
+f671e80a9a81c02a11a70becca2cfd7a newline-space-discarding-strong
 31bdfcc3759f20f19a9a1328c2509343 numbering-illegal-zero
 ed23c34bb86b393ea77f9311f88fcd49 numbering-too-high
 aa524b759a4c21907580f39959a6320f numbers

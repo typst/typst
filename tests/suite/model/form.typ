@@ -391,11 +391,9 @@
   #set form.textbox(kind: "fixed-width", max-length: 6, width: 100pt)
   #form.textbox()
   #form.textbox(value: "abcdef")
-  // TODO(font): This whole test should use either the SC or the JP font.
-  #set text(font: ((name: "Noto Serif CJK JP", covers: regex("[分置]")), "Noto Serif CJK SC"))
+  #set text(font: "Noto Serif CJK SC")
   #form.textbox(value: "分别设置")
-  // TODO(font): Libertinus Serif somehow affects PDF metadata.
-  #set text(font: ("Libertinus Serif", "DejaVu Sans"))
+  #set text(font: "DejaVu Sans")
   #form.textbox(value: "عليك")
 ]
 
@@ -455,8 +453,7 @@
 ]
 
 --- form-textbox-chinese-value paged ---
-// TODO(font): This whole test should use either the SC or the JP font.
-#set text(font: ("Libertinus Serif", "Noto Serif CJK JP", "Noto Serif CJK SC"))
+#set text(font: "Noto Serif CJK SC")
 #form[
   #form.textbox(value: "分别设置", width: 100pt)
 ]
