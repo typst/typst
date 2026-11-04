@@ -520,6 +520,16 @@ fn finish(document: Document, gc: GlobalContext) -> SourceResult<Vec<u8>> {
                 "a PDF floating point number is larger than the allowed limit";
                 hint: "set the PDF version to PDF 1.5 or later";
             ),
+            KrillaError::StandardFont(..) => bail!(
+                Span::detached(),
+                "a PDF standard font was used, but that is not allowed in PDF 2.0";
+                hint: "please report this as a bug"; // not used in Typst (yet)
+            ),
+            KrillaError::Xmp(xmp_error) => bail!(
+                Span::detached(),
+                "invalid custom XMP metadata: {xmp_error}";
+                hint: "please report this as a bug";
+            ),
         },
     }
 }
@@ -852,6 +862,21 @@ fn convert_validation_error(
                         max_version.as_str(),
                     ))
             }
+        }
+        ValidationError::MissingXmpPropertyDescription {
+            namespace_uri,
+            property_name,
+        } => {
+            error!(
+                Span::detached(), "{prefix} missing xmp property description for `{property_name}` in `{namespace_uri}`";
+                hint: "please report this as a bug";
+            )
+        }
+        ValidationError::UnsupportedXmpValueType { namespace_uri, property_name } => {
+            error!(
+                Span::detached(), "{prefix} unsupported xmp value type for `{property_name}` in `{namespace_uri}`";
+                hint: "please report this as a bug";
+            )
         }
     }
 }
