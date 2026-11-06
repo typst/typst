@@ -70,7 +70,7 @@ impl SVGRenderer<'_> {
             let (id, path) = self.glyphs.insert_with_val(key, || {
                 let mut builder = SvgPathBuilder::with_scale(scale);
                 text.font
-                    .instance()
+                    .read()
                     .outline_glyphs()
                     .get(glyph_id)?
                     .draw(&DrawOptions::default(), DrawMemory::Scratch, &mut builder)
