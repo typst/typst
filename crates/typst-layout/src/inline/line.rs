@@ -12,6 +12,7 @@ use typst_library::text::{Decoration, FontInstance, Lang, TextElem, families, va
 use typst_utils::Numeric;
 
 use super::*;
+use crate::inline::collect::EventData;
 use crate::inline::deco::DecoData;
 use crate::inline::linebreak::Trim;
 use crate::inline::shaping::{Adjustability, ShapedGlyph};
@@ -499,9 +500,6 @@ pub(super) fn retrieve_font(
 /// Accumulates metrics of a link that may span multiple items.
 #[derive(Debug, Default)]
 struct LinkRenderInfo {
-    /// The index of the latest frame spanned by the link among all frames.
-    /// Used to check whether multiple spanned items are continuous.
-    latest_index: usize,
     left: Abs,
     right: Abs,
     top: Abs,
@@ -509,14 +507,20 @@ struct LinkRenderInfo {
     text_leading: Option<Abs>,
 }
 
+struct RenderInfo {
+    /// The index of the latest frame spanned by the event among all frames.
+    /// Used to check whether multiple spanned items are continuous.
+    latest_index: usize,
+    info: EventRenderInfo,
+}
+
+enum EventRenderInfo {
+    Link(LinkRenderInfo),
+}
+
 impl LinkRenderInfo {
-    fn new(left: Abs, latest_index: usize) -> Self {
-        Self {
-            left,
-            right: left,
-            latest_index,
-            ..Default::default()
-        }
+    fn new(left: Abs) -> Self {
+        Self { left, right: left, ..Default::default() }
     }
 }
 
@@ -531,7 +535,7 @@ pub fn commit<'l>(
     width: Abs,
     full: Abs,
     locator: &mut SplitLocator<'_>,
-    active_links: &mut Vec<&'l Linkage>,
+    active_events: &mut Vec<&'l EventData>,
 ) -> SourceResult<Frame> {
     let mut remaining = width - line.width - p.config.hanging_indent;
     let mut offset = Abs::zero();
@@ -723,7 +727,7 @@ pub fn commit<'l>(
     // during introspection and thus things like counters.
     frames.sort_unstable_by_key(|(_, _, idx, _, _)| *idx);
 
-    build_output(p, active_links, decos, offset, remaining, top, frames, &mut output);
+    build_output(p, active_events, decos, offset, remaining, top, frames, &mut output);
 
     Ok(output)
 }
@@ -733,7 +737,7 @@ pub fn commit<'l>(
 #[allow(clippy::type_complexity)]
 fn build_output<'a>(
     p: &Preparation<'_>,
-    active_links: &mut Vec<&'a Linkage>,
+    active_events: &mut Vec<&'a EventData>,
     decos: Vec<(&Decoration, DecoData, Vec<Abs>)>,
     offset: Abs,
     remaining: Abs,
@@ -741,11 +745,12 @@ fn build_output<'a>(
     frames: Vec<(Abs, Option<Frame>, LogicalIndex, Option<usize>, &'a ItemEntry<'_>)>,
     output: &mut Frame,
 ) {
-    // Keep track of items spanned by each link, including the destination,
-    // whether a text was spanned, the height, the horizontal offset where it
-    // starts, and the offset where it would end (after its last spanned item).
-    let mut link_stack: Vec<(&Linkage, Option<LinkRenderInfo>)> =
-        active_links.iter().map(|&l| (l, None)).collect();
+    // Keep track of items spanned by each event. For links, this includes the
+    // destination, whether a text was spanned, the height, the horizontal
+    // offset where it starts, and the offset where it would end (after its last
+    // spanned item).
+    let mut event_stack: Vec<(&EventData, Option<RenderInfo>)> =
+        active_events.iter().map(|&l| (l, None)).collect();
 
     // Construct the line's frame.
     for (offset, frame, _, frame_index, item) in frames {
@@ -767,9 +772,17 @@ fn build_output<'a>(
         // Only process links if this frame has a visual index (in particular,
         // it's not an event).
         if let Some(frame_index) = frame_index {
-            for (link, info) in &mut link_stack {
-                let info =
-                    info.get_or_insert_with(|| LinkRenderInfo::new(offset, frame_index));
+            for (event_data, info) in &mut event_stack {
+                let new_info = || {
+                    let info = match event_data {
+                        EventData::Link(_) => {
+                            EventRenderInfo::Link(LinkRenderInfo::new(offset))
+                        }
+                    };
+
+                    RenderInfo { latest_index: frame_index, info }
+                };
+                let info = info.get_or_insert_with(new_info);
 
                 // Check if link items are discontinuous, i.e. if despite the
                 // two being adjacent in the source code (consecutive logical
@@ -779,44 +792,59 @@ fn build_output<'a>(
                     // Above, LTR discontinuous; and below, RTL discontinuous.
                     && frame_index + 1 != info.latest_index
                 {
-                    push_link_frame(output, link, info, p.config, remaining, top);
-                    *info = LinkRenderInfo::new(offset, frame_index);
+                    match (&event_data, &info.info) {
+                        (EventData::Link(link), EventRenderInfo::Link(info)) => {
+                            push_link_frame(output, link, info, p.config, remaining, top);
+                        }
+                    };
+
+                    *info = new_info();
                 }
 
-                // Ensure link spans at least this frame as well.
-                info.left.set_min(offset);
-                info.right.set_max(offset + frame_width);
-                info.top.set_max(frame_top);
-                info.bottom.set_max(frame_bottom);
                 info.latest_index = frame_index;
+                match &mut info.info {
+                    EventRenderInfo::Link(info) => {
+                        // Ensure link spans at least this frame as well.
+                        info.left.set_min(offset);
+                        info.right.set_max(offset + frame_width);
+                        info.top.set_max(frame_top);
+                        info.bottom.set_max(frame_bottom);
 
-                if let Item::Text(text) = &**item {
-                    let leading = info.text_leading.get_or_insert_default();
-                    leading.set_max(text.styles.resolve(ParElem::leading));
-                }
+                        if let Item::Text(text) = &**item {
+                            let leading = info.text_leading.get_or_insert_default();
+                            leading.set_max(text.styles.resolve(ParElem::leading));
+                        }
+                    }
+                };
             }
         }
 
         match &**item {
-            Item::Event(Event::StartLink(dest)) => {
-                active_links.push(dest);
-                link_stack.push((dest, None));
+            Item::Event(Event::Start(event)) => {
+                active_events.push(event);
+                event_stack.push((event, None));
             }
-            Item::Event(Event::EndLink(dest)) => {
-                debug_assert_eq!(active_links.last(), Some(&&**dest));
-                debug_assert_eq!(link_stack.last().map(|(l, _)| l), Some(&&**dest));
+            Item::Event(Event::End(event)) => {
+                debug_assert_eq!(active_events.last(), Some(event));
+                debug_assert_eq!(event_stack.last().map(|(l, _)| l), Some(event));
 
-                let (dest, link_info) = link_stack.pop().unwrap();
-                // Any external links should have been handled before.
-                active_links.pop().unwrap();
+                let (event, info) = event_stack.pop().unwrap();
+                // Any external events should have been handled before.
+                active_events.pop().unwrap();
 
-                // Only render a link if there was at least one item within it.
-                if let Some(link_info) = link_info {
-                    // Place a link all the way to the end of the rightmost one.
-                    // Ignore the offset of the end event itself as it might
-                    // (visually) be at the start rather than the end of the
-                    // link due to RTL reversal.
-                    push_link_frame(output, dest, &link_info, p.config, remaining, top);
+                match (event, info.map(|info| info.info)) {
+                    (EventData::Link(dest), Some(EventRenderInfo::Link(link_info))) => {
+                        // Place a link all the way to the end of the rightmost one.
+                        // Ignore the offset of the end event itself as it might
+                        // (visually) be at the start rather than the end of the
+                        // link due to RTL reversal.
+                        push_link_frame(
+                            output, dest, &link_info, p.config, remaining, top,
+                        );
+                    }
+
+                    // Only render an event if there was at least one item within it.
+                    (_, None) => {}
                 }
             }
             _ => {}
@@ -827,14 +855,18 @@ fn build_output<'a>(
         deco::deco_draw(Point::zero(), offset, output, top, deco, data, intersections);
     }
 
-    // Construct unfinished link frames (up to the latest spanned item).
-    for (dest, mut link_info) in link_stack {
-        // Only render a link if there was at least one item within it.
-        let Some(link_info) = link_info.as_mut() else {
+    // Construct unfinished event-related frames (up to the latest spanned item).
+    for (event, mut info) in event_stack {
+        // Only render an event if there was at least one item within it.
+        let Some(info) = info.as_mut() else {
             continue;
         };
 
-        push_link_frame(output, dest, link_info, p.config, remaining, top);
+        match (event, &info.info) {
+            (EventData::Link(dest), EventRenderInfo::Link(link_info)) => {
+                push_link_frame(output, dest, link_info, p.config, remaining, top);
+            }
+        }
     }
 }
 

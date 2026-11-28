@@ -168,8 +168,9 @@ fn layout_inline_impl<'a>(
     let config = configuration(engine, base, children, shared, par);
 
     // Collect all text into one string for BiDi analysis.
+    let event_arena = typed_arena::Arena::new();
     let CollectedData { text, initial_events, segments, spans } =
-        collect(children, engine, locator, &config, region)?;
+        collect(children, &event_arena, engine, locator, &config, region)?;
 
     // Perform BiDi analysis and performs some preparation steps before we
     // proceed to line breaking.
