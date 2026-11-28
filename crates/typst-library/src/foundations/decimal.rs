@@ -79,7 +79,7 @@ use crate::foundations::{Repr, Str, cast, func, repr, scope, ty};
 /// underflowing operations will raise an error.
 ///
 /// Typical operations between `decimal` numbers, such as addition,
-/// multiplication, and @calc.pow[power] to an integer, will be highly precise
+/// multiplication, and exponentiation with an integer, will be highly precise
 /// due to their fixed-point representation. Note, however, that multiplication
 /// and division may not preserve all digits in some edge cases: while they are
 /// considered precise, digits past the limits specified above are rounded off
