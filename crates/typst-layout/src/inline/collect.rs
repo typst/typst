@@ -1,6 +1,6 @@
 use typst_library::diag::warning;
 use typst_library::foundations::{Packed, Resolve};
-use typst_library::introspection::{SplitLocator, Tag, TagElem};
+use typst_library::introspection::{Location, SplitLocator, Tag, TagElem};
 use typst_library::layout::{
     Abs, BoxElem, Dir, Fr, Frame, HElem, InlineElem, InlineItem, Sizing, Spacing,
 };
@@ -49,7 +49,7 @@ pub enum Item<'a> {
     Skip(&'static str),
     /// An event for a secondary effect on the paragraph, such as a link start
     /// or end.
-    Event(Event),
+    Event(Event<'a>),
 }
 
 impl<'a> Item<'a> {
@@ -119,13 +119,24 @@ impl<'a> Item<'a> {
 /// the current text are detected and represented as start / end link events so
 /// that inline layout can apply the link.
 #[derive(Debug)]
-pub enum Event {
-    /// An event indicating the following text should be clickable with a given
-    /// link.
-    StartLink(Arc<Linkage>),
-    /// An event indicating the following text should no longer be clickable
-    /// with a given link.
-    EndLink(Arc<Linkage>),
+pub enum Event<'a> {
+    Start(&'a EventData),
+    End(&'a EventData),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum EventData {
+    /// An event indicating the following text should be (start)/should not be
+    /// (end) clickable with a given link.
+    Link(Arc<Linkage>),
+}
+
+impl EventData {
+    fn location(&self) -> Location {
+        match self {
+            Self::Link(link) => link.origin,
+        }
+    }
 }
 
 /// An item or not-yet shaped text. We can't shape text until we have collected
@@ -153,7 +164,7 @@ impl Segment<'_> {
 /// Data resulting from the collection phase of inline layout.
 pub struct CollectedData<'a> {
     pub text: String,
-    pub initial_events: Vec<Arc<Linkage>>,
+    pub initial_events: Vec<&'a EventData>,
     pub segments: Vec<Segment<'a>>,
     pub spans: SpanMapper,
 }
@@ -165,13 +176,14 @@ pub struct CollectedData<'a> {
 /// Additionally, returns a list of events (such as links) that started before
 /// the current paragraph.
 #[typst_macros::time]
-pub fn collect<'a>(
+pub fn collect<'e, 'a: 'e>(
     children: &[Pair<'a>],
+    event_arena: &'e typed_arena::Arena<EventData>,
     engine: &mut Engine<'_>,
     locator: &mut SplitLocator<'a>,
     config: &Config,
     region: Size,
-) -> SourceResult<CollectedData<'a>> {
+) -> SourceResult<CollectedData<'e>> {
     let mut collector = Collector::new(2 + children.len());
     let mut quoter = SmartQuoter::new();
 
@@ -299,8 +311,9 @@ pub fn collect<'a>(
                         let location = elem.tag.location();
                         let dest = link_marker.dest.clone();
                         let link = Arc::new(Linkage::new(location, dest));
-                        collector.push_event(Event::StartLink(link.clone()));
-                        events.active_links.push(link);
+                        let link = event_arena.alloc(EventData::Link(link));
+                        collector.push_event(Event::Start(link));
+                        events.active.push(link);
 
                         // If a link spanning the entire paragraph starts within
                         // it, don't apply it twice.
@@ -309,9 +322,9 @@ pub fn collect<'a>(
                 }
                 Tag::End(location, _, _) => {
                     if let Some(link) =
-                        events.active_links.pop_if(|l| l.origin == *location)
+                        events.active.pop_if(|l| l.location() == *location)
                     {
-                        collector.push_event(Event::EndLink(link));
+                        collector.push_event(Event::End(link));
 
                     // An end tag doesn't contain a link's destination - in
                     // fact, we can't even know if this is ending a link or some
@@ -328,8 +341,9 @@ pub fn collect<'a>(
                         && link.origin == *location
                         && !styles.get(HideElem::hidden)
                     {
-                        events.initial.push(link.clone());
-                        collector.push_event(Event::EndLink(link.clone()));
+                        let link = event_arena.alloc(EventData::Link(link.clone()));
+                        events.initial.push(link);
+                        collector.push_event(Event::End(link));
                     }
 
                     // Push the end tag AFTER the end event, so the event pair
@@ -357,8 +371,9 @@ pub fn collect<'a>(
     if let Some(link) = events.shared_link
         && !config.hidden
     {
-        events.initial.push(link.clone());
-        collector.push_event(Event::EndLink(link.clone()));
+        let link = event_arena.alloc(EventData::Link(link.clone()));
+        events.initial.push(link);
+        collector.push_event(Event::End(link));
     }
 
     // Initial start events are pushed as unmatched end tags are found, so they
@@ -434,7 +449,7 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn push_event(&mut self, event: Event) {
+    fn push_event(&mut self, event: Event<'a>) {
         self.segments.push(Segment::Item(Item::Event(event)));
     }
 }
@@ -444,7 +459,7 @@ impl<'a> Collector<'a> {
 struct EventCollectionState<'c> {
     /// Link events with no matching start tag, carried over from previous
     /// paragraphs.
-    initial: Vec<Arc<Linkage>>,
+    initial: Vec<&'c EventData>,
     /// Paragraph-wide link, according to the flow layouter. Normally, this link
     /// is applied at the very end of the paragraph (this is then set to
     /// `None`), unless the whole paragraph is a `#link[...]`, in which case we
@@ -453,8 +468,8 @@ struct EventCollectionState<'c> {
     /// The styles active in the previously collected item. Used to detect
     /// changes in styles to generate events, such as links.
     prev_styles: Option<StyleChain<'c>>,
-    /// Links with currently unclosed marker tags.
-    active_links: Vec<Arc<Linkage>>,
+    /// Events with currently unclosed marker tags.
+    active: Vec<&'c EventData>,
 }
 
 /// Maps byte offsets back to spans.

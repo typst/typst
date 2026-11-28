@@ -3,6 +3,8 @@ use typst_library::layout::{Dir, Em};
 use typst_library::text::TextElem;
 use unicode_bidi::{BidiInfo, Level as BidiLevel};
 
+use crate::inline::collect::EventData;
+
 use super::*;
 
 /// A representation in which children are already layouted and text is already
@@ -21,9 +23,9 @@ pub struct Preparation<'a> {
     /// This is `None` if all text directions are uniform (all the base
     /// direction).
     pub bidi: Option<BidiInfo<'a>>,
-    /// Link events that started before the current paragraph, so they can be
-    /// preprocessed appropriately by each line.
-    pub initial_events: Vec<Arc<Linkage>>,
+    /// Events that started before the current paragraph, such as prior links,
+    /// so they can be preprocessed appropriately by each line.
+    pub initial_events: Vec<&'a EventData>,
     /// Text runs, spacing and layouted elements.
     pub items: Vec<(Range, Item<'a>)>,
     /// Maps from byte indices to item indices.
@@ -70,7 +72,7 @@ pub fn prepare<'a>(
     engine: &mut Engine,
     config: &'a Config,
     text: &'a str,
-    initial_events: Vec<Arc<Linkage>>,
+    initial_events: Vec<&'a EventData>,
     segments: Vec<Segment<'a>>,
     spans: SpanMapper,
 ) -> SourceResult<Preparation<'a>> {

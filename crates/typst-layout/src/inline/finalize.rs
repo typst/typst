@@ -31,12 +31,12 @@ pub fn finalize(
     //
     // The list of active links starts with those that began before the
     // paragraph started.
-    let mut active_links = p.initial_events.iter().map(|x| &**x).collect::<Vec<_>>();
+    let mut active_events = p.initial_events.iter().map(|x| &**x).collect::<Vec<_>>();
 
     // Stack the lines into one frame per region.
     lines
         .iter()
-        .map(|line| commit(engine, p, line, width, region.y, locator, &mut active_links))
+        .map(|line| commit(engine, p, line, width, region.y, locator, &mut active_events))
         .collect::<SourceResult<_>>()
         .map(Fragment::frames)
 }

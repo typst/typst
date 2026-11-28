@@ -3476,6 +3476,7 @@ dependencies = [
  "rustybuzz",
  "smallvec",
  "ttf-parser",
+ "typed-arena",
  "typst-assets",
  "typst-library",
  "typst-macros",
