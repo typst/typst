@@ -14,14 +14,14 @@ use tiny_skia as sk;
 use typst::diag::{At, SourceResult, StrResult, Warned, bail};
 use typst::foundations::{Content, SequenceElem, Smart};
 use typst::layout::{Abs, Frame, FrameItem, Transform};
-use typst::model::{Document, DocumentInfo, ParbreakElem};
+use typst::model::{Document, ParbreakElem};
 use typst::text::SpaceElem;
 use typst::visualize::Color;
 use typst_bundle::{BundleOptions, VirtualFs};
 use typst_html::{HtmlDocument, HtmlFormatOptions, HtmlOptions};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfFormatOptions, PdfOptions, PdfStandard, PdfStandards};
-use typst_render::{PngFormatOptions, RenderOptions};
+use typst_render::{PngFormat, PngFormatOptions, RenderOptions};
 use typst_svg::{SvgFormatOptions, SvgOptions};
 use typst_syntax::Span;
 use typst_utils::Scalar;
@@ -203,7 +203,8 @@ impl OutputType for Render {
             slot = render(doc, scale);
             pixmap_live = &slot;
         }
-        typst_render::encode_png(pixmap_live, doc.info()).unwrap()
+        let options = RenderOptions::default().resolve(doc.options().get::<PngFormat>());
+        typst_render::encode_png(pixmap_live, doc.info(), &options).unwrap()
     }
 
     fn make_hash(live: &Self::Live) -> HashedRef {
@@ -222,7 +223,7 @@ impl OutputType for Render {
 impl FileOutputType for Render {
     fn save_ref(live: &Self::Live) -> impl AsRef<[u8]> {
         let opts = oxipng::Options::max_compression();
-        let data = typst_render::encode_png(live, &DocumentInfo::default()).unwrap();
+        let data = live.encode_png().unwrap();
         oxipng::optimize_from_memory(&data, &opts).unwrap()
     }
 
@@ -610,7 +611,7 @@ fn render(document: &PagedDocument, pixel_per_pt: f32) -> sk::Pixmap {
     let ppi = pixel_per_pt * 72.0;
     let opts = typst_render::RenderOptions {
         format: PngFormatOptions { ppi: Some(Scalar::new(ppi as f64)) },
-        render_bleed: false,
+        ..Default::default()
     };
     let mut pixmap =
         typst_render::render_merged(document, &opts, gap, Some(Color::BLACK));

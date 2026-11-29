@@ -8,10 +8,11 @@ mod text;
 
 pub use self::format::{FORMAT, PngFormat, PngFormatOptions};
 
+use time::format_description::well_known::Rfc3339;
 use tiny_skia as sk;
 use typst_layout::{Page, PagedDocument};
 use typst_library::format::{Complete, Fields, Partial};
-use typst_library::foundations::Smart;
+use typst_library::foundations::{Datetime, Smart};
 use typst_library::layout::{
     Abs, Axes, Frame, FrameItem, FrameKind, GroupItem, Point, Sides, Size, Transform,
 };
@@ -93,9 +94,13 @@ pub fn render_merged(
 }
 
 /// Encode a pixmap as a PNG, embedding document metadata as PNG-3 `iTXt` chunks.
+///
+/// An explicit document date is interpreted as UTC, with midnight used for
+/// date-only values. A fallback UTC timestamp is used only for `date: auto`.
 pub fn encode_png(
     pixmap: &sk::Pixmap,
     info: &DocumentInfo,
+    options: &RenderOptions<Complete>,
 ) -> Result<Vec<u8>, png::EncodingError> {
     let mut buf = Vec::new();
     {
@@ -104,10 +109,11 @@ pub fn encode_png(
         encoder.set_depth(png::BitDepth::Eight);
 
         let mut writer = encoder.write_header()?;
-        for chunk in png_text_chunks(info) {
+        for chunk in png_text_chunks(info, options.timestamp) {
             writer.write_text_chunk(&chunk)?;
         }
-        writer.write_image_data(pixmap.data())?;
+        writer.write_image_data(&pixmap.clone().take_demultiplied())?;
+        writer.finish()?;
     }
     Ok(buf)
 }
@@ -115,19 +121,14 @@ pub fn encode_png(
 /// Build PNG `iTXt` chunks from document metadata.
 ///
 /// See <https://www.w3.org/TR/png-3/#11textinfo>.
-fn png_text_chunks(info: &DocumentInfo) -> Vec<png::text_metadata::ITXtChunk> {
-    let date = match &info.date {
-        Smart::Custom(Some(date)) => date.display(Smart::Auto).ok(),
-        _ => None,
+fn png_text_chunks(
+    info: &DocumentInfo,
+    timestamp: Option<Datetime>,
+) -> Vec<png::text_metadata::ITXtChunk> {
+    let date = match info.date {
+        Smart::Custom(date) => date,
+        Smart::Auto => timestamp,
     };
-
-    if info.title.is_none()
-        && info.description.is_none()
-        && info.author.is_empty()
-        && date.is_none()
-    {
-        return Vec::new();
-    }
 
     let language = info.locale.custom().map(Locale::rfc_3066);
     let chunk = |keyword: &str, text: &str| {
@@ -148,11 +149,19 @@ fn png_text_chunks(info: &DocumentInfo) -> Vec<png::text_metadata::ITXtChunk> {
     if let Some(description) = &info.description {
         chunks.push(chunk("Description", description));
     }
-    if let Some(date) = &date {
-        chunks.push(chunk("Creation Time", date));
+    let timestamp = match date {
+        Some(Datetime::Date(date)) => Some(date.midnight().assume_utc()),
+        Some(Datetime::Datetime(date)) => Some(date.assume_utc()),
+        _ => None,
+    };
+
+    if let Some(timestamp) = timestamp.and_then(|date| date.format(&Rfc3339).ok()) {
+        chunks.push(chunk("Creation Time", &timestamp));
     }
-    // Always pair other metadata with Software, analogous to SVG's `dc:format`.
-    chunks.push(chunk("Software", "Typst"));
+    if !chunks.is_empty() {
+        chunks
+            .push(chunk("Software", &format!("Typst {}", typst_utils::version().raw())));
+    }
     chunks
 }
 
@@ -165,6 +174,8 @@ pub struct RenderOptions<F: Fields = Partial> {
     /// margins. This field allows expanding the rendered area to include such
     /// bleed.
     pub render_bleed: bool,
+    /// Fallback UTC timestamp for PNG documents with an automatic date.
+    pub timestamp: Option<Datetime>,
     /// Format options that override the defaults set by the document.
     pub format: PngFormatOptions<F>,
 }
@@ -174,6 +185,7 @@ impl RenderOptions {
     pub fn resolve(&self, doc: &PngFormatOptions) -> RenderOptions<Complete> {
         RenderOptions {
             render_bleed: self.render_bleed,
+            timestamp: self.timestamp,
             format: self.format.resolve(doc),
         }
     }

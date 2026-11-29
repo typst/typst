@@ -3622,6 +3622,7 @@ dependencies = [
  "pixglyph",
  "png",
  "resvg",
+ "time",
  "tiny-skia",
  "ttf-parser",
  "typst-assets",

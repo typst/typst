@@ -28,6 +28,7 @@ libm = { workspace = true }
 pixglyph = { workspace = true }
 png = { workspace = true }
 resvg = { workspace = true }
+time = { workspace = true }
 tiny-skia = { workspace = true }
 ttf-parser = { workspace = true }
 

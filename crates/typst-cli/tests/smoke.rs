@@ -90,6 +90,47 @@ fn test_compile_no_pdf_tags_deprecated() {
 }
 
 #[test]
+fn test_compile_png_creation_timestamp() {
+    let project = tempfs();
+    for (source, expected) in [
+        ("", Some("1970-01-01T00:00:01Z")),
+        ("#set document(date: none)", None),
+        (
+            "#set document(date: datetime(year: 2002, month: 11, day: 8))",
+            Some("2002-11-08T00:00:00Z"),
+        ),
+    ] {
+        let input = project.write("timestamp.typ", source);
+        exec()
+            .arg("compile")
+            .arg("--creation-timestamp=1")
+            .arg(&input)
+            .arg(project.path().join("timestamp.png"))
+            .must_succeed();
+        let png = project.read("timestamp.png");
+        if let Some(expected) = expected {
+            png.must_contain("Creation Time").must_contain(expected);
+        } else {
+            png.must_not_contain("Creation Time").must_not_contain("Software");
+        }
+    }
+}
+
+#[test]
+fn test_compile_png_translucent_pixel() {
+    let project = tempfs();
+    let input = project.write(
+        "alpha.typ",
+        "#set page(width: 8pt, height: 8pt, margin: 0pt, fill: rgb(0, 255, 0, 128))",
+    );
+    let output = project.path().join("alpha.png");
+    exec().arg("compile").arg(&input).arg(&output).must_succeed();
+
+    let image = image::open(output).unwrap().to_rgba8();
+    assert_eq!(image.get_pixel(0, 0).0, [0, 255, 0, 128]);
+}
+
+#[test]
 fn test_compile_png_default_ppi() {
     let project = tempfs();
 
