@@ -212,6 +212,7 @@ impl OutlineBuilder for BezPathBuilder {
     }
 }
 
+#[derive(Debug, PartialEq)]
 pub struct DecoData {
     pub stroke: FixedStroke,
     pub offset: Abs,
@@ -227,7 +228,7 @@ pub fn init_decos(
     font: &FontInstance,
     shift: Abs,
     text_size: Abs,
-    text_fill: Paint,
+    text_fill: &Paint,
 ) -> Option<DecoData> {
     let font_metrics = font.metrics();
 
@@ -438,7 +439,7 @@ pub fn deco_draw(
     frame: &mut Frame,
     baseline: Abs,
     deco: &Decoration,
-    data: DecoData,
+    data: &DecoData,
     mut intersections: Vec<Abs>,
 ) {
     let start = pos.x - deco.extent;
@@ -447,6 +448,7 @@ pub fn deco_draw(
     let mut push_segment = |from: Abs, to: Abs, prepend: bool| {
         let origin = Point::new(from, pos.y + baseline + data.offset);
         let target = Point::new(to - from, Abs::zero());
+        eprintln!("\npushing: {from:?} - {to:?}, target: {target:?}, data: {data:?}\n");
 
         if target.x >= data.min_width || !data.evade {
             let shape = Geometry::Line(target).stroked(data.stroke.clone());
@@ -454,7 +456,7 @@ pub fn deco_draw(
             if prepend {
                 frame.prepend(origin, FrameItem::Shape(shape, Span::detached()));
             } else {
-                frame.push(origin, FrameItem::Shape(shape, Span::detached()));
+                frame.push(origin, dbg!(FrameItem::Shape(shape, Span::detached())));
             }
         }
     };
