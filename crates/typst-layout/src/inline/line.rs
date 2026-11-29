@@ -507,18 +507,33 @@ struct LinkRenderInfo {
     text_leading: Option<Abs>,
 }
 
-struct RenderInfo {
+/// Accumulates metrics of a decoration that may span multiple items.
+#[derive(Debug, Default)]
+struct DecoRenderInfo {
+    left: Abs,
+    right: Abs,
+    intersections: Vec<Abs>,
+}
+
+struct RenderInfo<'a> {
     /// The index of the latest frame spanned by the event among all frames.
     /// Used to check whether multiple spanned items are continuous.
     latest_index: usize,
-    info: EventRenderInfo,
+    info: EventRenderInfo<'a>,
 }
 
-enum EventRenderInfo {
-    Link(LinkRenderInfo),
+enum EventRenderInfo<'a> {
+    Link(&'a Linkage, LinkRenderInfo),
+    Deco(&'a Decoration, &'a deco::DecoData, DecoRenderInfo),
 }
 
 impl LinkRenderInfo {
+    fn new(left: Abs) -> Self {
+        Self { left, right: left, ..Default::default() }
+    }
+}
+
+impl DecoRenderInfo {
     fn new(left: Abs) -> Self {
         Self { left, right: left, ..Default::default() }
     }
@@ -617,7 +632,7 @@ pub fn commit<'l>(
                 &p.config.font,
                 p.config.shift,
                 p.config.font_size,
-                p.config.fill.clone(),
+                &p.config.fill,
             )
             .map(|data| (deco, data, vec![]))
         })
@@ -757,32 +772,32 @@ fn build_output<'a>(
         let mut frame_width = Abs::zero();
         let mut frame_top = Abs::zero();
         let mut frame_bottom = Abs::zero();
+        let x = offset + p.config.align.position(remaining);
 
-        if let Some(frame) = frame {
-            let x = offset + p.config.align.position(remaining);
-            let y = top - frame.baseline();
-
+        if let Some(frame) = &frame {
+            // Make this information available without matching later.
             frame_width = frame.width();
             frame_top = frame.baseline();
             frame_bottom = frame.height() - frame.baseline();
-
-            output.push_frame(Point::new(x, y), frame);
         }
 
         // Only process links if this frame has a visual index (in particular,
         // it's not an event).
         if let Some(frame_index) = frame_index {
             for (event_data, info) in &mut event_stack {
-                let new_info = || {
+                let info = info.get_or_insert_with(|| {
                     let info = match event_data {
-                        EventData::Link(_) => {
-                            EventRenderInfo::Link(LinkRenderInfo::new(offset))
+                        EventData::Link(link) => {
+                            EventRenderInfo::Link(&link, LinkRenderInfo::new(offset))
+                        }
+
+                        EventData::Deco(_, deco, data) => {
+                            EventRenderInfo::Deco(deco, data, DecoRenderInfo::new(offset))
                         }
                     };
 
                     RenderInfo { latest_index: frame_index, info }
-                };
-                let info = info.get_or_insert_with(new_info);
+                });
 
                 // Check if link items are discontinuous, i.e. if despite the
                 // two being adjacent in the source code (consecutive logical
@@ -792,18 +807,32 @@ fn build_output<'a>(
                     // Above, LTR discontinuous; and below, RTL discontinuous.
                     && frame_index + 1 != info.latest_index
                 {
-                    match (&event_data, &info.info) {
-                        (EventData::Link(link), EventRenderInfo::Link(info)) => {
+                    match &mut info.info {
+                        EventRenderInfo::Link(link, info) => {
                             push_link_frame(output, link, info, p.config, remaining, top);
+                            *info = LinkRenderInfo::new(offset);
+                        }
+
+                        EventRenderInfo::Deco(deco, data, info) => {
+                            let info =
+                                std::mem::replace(info, DecoRenderInfo::new(offset));
+
+                            deco::deco_draw(
+                                Point::with_x(info.left),
+                                info.right - info.left,
+                                output,
+                                top,
+                                deco,
+                                data,
+                                info.intersections,
+                            );
                         }
                     };
-
-                    *info = new_info();
                 }
 
                 info.latest_index = frame_index;
                 match &mut info.info {
-                    EventRenderInfo::Link(info) => {
+                    EventRenderInfo::Link(_, info) => {
                         // Ensure link spans at least this frame as well.
                         info.left.set_min(offset);
                         info.right.set_max(offset + frame_width);
@@ -815,8 +844,32 @@ fn build_output<'a>(
                             leading.set_max(text.styles.resolve(ParElem::leading));
                         }
                     }
+                    EventRenderInfo::Deco(_, data, info) => {
+                        info.left.set_min(offset);
+                        info.right.set_max(offset + frame_width);
+
+                        if let Some(frame) = &frame {
+                            let frame_pos = Point::with_x(x);
+                            let line_y = frame.baseline() + data.offset;
+                            let line = kurbo::Line::new(
+                                kurbo::Point::new(0.0, line_y.to_raw()),
+                                kurbo::Point::new(frame_width.to_raw(), line_y.to_raw()),
+                            );
+                            deco::deco_intersect_frames(
+                                &frame,
+                                line,
+                                &mut info.intersections,
+                                Transform::translate_point(frame_pos),
+                            );
+                        }
+                    }
                 };
             }
+        }
+
+        if let Some(frame) = frame {
+            let y = top - frame.baseline();
+            output.push_frame(Point::new(x, y), frame);
         }
 
         match &**item {
@@ -828,12 +881,12 @@ fn build_output<'a>(
                 debug_assert_eq!(active_events.last(), Some(event));
                 debug_assert_eq!(event_stack.last().map(|(l, _)| l), Some(event));
 
-                let (event, info) = event_stack.pop().unwrap();
+                let (_, info) = event_stack.pop().unwrap();
                 // Any external events should have been handled before.
                 active_events.pop().unwrap();
 
-                match (event, info.map(|info| info.info)) {
-                    (EventData::Link(dest), Some(EventRenderInfo::Link(link_info))) => {
+                match info.map(|i| i.info) {
+                    Some(EventRenderInfo::Link(dest, link_info)) => {
                         // Place a link all the way to the end of the rightmost one.
                         // Ignore the offset of the end event itself as it might
                         // (visually) be at the start rather than the end of the
@@ -843,8 +896,21 @@ fn build_output<'a>(
                         );
                     }
 
+                    Some(EventRenderInfo::Deco(deco, data, info)) => {
+                        eprintln!("Drawing deco: {deco:?} {data:?} {info:?}");
+                        deco::deco_draw(
+                            Point::with_x(info.left),
+                            info.right - info.left,
+                            output,
+                            top,
+                            deco,
+                            data,
+                            info.intersections,
+                        );
+                    }
+
                     // Only render an event if there was at least one item within it.
-                    (_, None) => {}
+                    None => {}
                 }
             }
             _ => {}
@@ -852,19 +918,30 @@ fn build_output<'a>(
     }
 
     for (deco, data, intersections) in decos {
-        deco::deco_draw(Point::zero(), offset, output, top, deco, data, intersections);
+        deco::deco_draw(Point::zero(), offset, output, top, deco, &data, intersections);
     }
 
     // Construct unfinished event-related frames (up to the latest spanned item).
-    for (event, mut info) in event_stack {
+    for (_, info) in event_stack {
         // Only render an event if there was at least one item within it.
-        let Some(info) = info.as_mut() else {
+        let Some(info) = info else {
             continue;
         };
 
-        match (event, &info.info) {
-            (EventData::Link(dest), EventRenderInfo::Link(link_info)) => {
-                push_link_frame(output, dest, link_info, p.config, remaining, top);
+        match info.info {
+            EventRenderInfo::Link(dest, link_info) => {
+                push_link_frame(output, dest, &link_info, p.config, remaining, top);
+            }
+            EventRenderInfo::Deco(deco, data, info) => {
+                deco::deco_draw(
+                    Point::with_x(info.left),
+                    info.right - info.left,
+                    output,
+                    top,
+                    deco,
+                    data,
+                    info.intersections,
+                );
             }
         }
     }
