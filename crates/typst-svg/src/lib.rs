@@ -1,5 +1,6 @@
 //! Rendering of Typst documents into SVG images.
 
+mod format;
 mod image;
 mod paint;
 mod path;
@@ -7,20 +8,22 @@ mod shape;
 mod text;
 mod write;
 
-use comemo::Tracked;
-pub use image::{WebImage, convert_image_scaling};
-use indexmap::IndexMap;
-use rustc_hash::FxBuildHasher;
-use typst_library::model::{Destination, Document, DocumentInfo, LateLinkResolver};
+pub use self::format::{FORMAT, SvgFormat, SvgFormatOptions};
+pub use self::image::{WebImage, convert_image_scaling};
 
 use std::hash::Hash;
 
+use comemo::Tracked;
 use ecow::EcoString;
+use indexmap::IndexMap;
+use rustc_hash::FxBuildHasher;
 use typst_layout::{Page, PagedDocument};
+use typst_library::format::{Complete, Fields, Partial};
 use typst_library::foundations::Smart;
 use typst_library::layout::{
     Abs, Frame, FrameItem, FrameKind, GroupItem, Point, Ratio, Sides, Size, Transform,
 };
+use typst_library::model::{Destination, Document, DocumentInfo, LateLinkResolver};
 use typst_library::text::Locale;
 use typst_library::visualize::{Geometry, Gradient, Tiling};
 use xmlwriter::XmlWriter;
@@ -31,11 +34,11 @@ use crate::write::{SvgDisplay, SvgElem, SvgTransform, SvgUrl, SvgWrite};
 
 /// Export a frame into an SVG file.
 #[typst_macros::time(name = "svg")]
-pub fn svg(page: &Page, info: &DocumentInfo, opts: &SvgOptions) -> String {
+pub fn svg(page: &Page, info: &DocumentInfo, opts: &SvgOptions<Complete>) -> String {
     let (size, ts) = page_bleed(page, opts);
 
     let mut renderer = SVGRenderer::new();
-    let mut xml = XmlWriter::new(xml_options(opts.pretty));
+    let mut xml = XmlWriter::new(xml_options(opts.format.pretty.v));
     let mut svg = svg_header(&mut xml, size);
     write_metadata(&mut svg, info);
 
@@ -55,14 +58,14 @@ pub fn svg(page: &Page, info: &DocumentInfo, opts: &SvgOptions) -> String {
 pub fn svg_in_bundle(
     page: &Page,
     info: &DocumentInfo,
-    opts: &SvgOptions,
+    opts: &SvgOptions<Complete>,
     anchors: &[(Point, EcoString)],
     link_resolver: Tracked<LateLinkResolver>,
 ) -> String {
     let (size, ts) = page_bleed(page, opts);
 
     let mut renderer = SVGRenderer::with_options(Some(link_resolver));
-    let mut xml = XmlWriter::new(xml_options(opts.pretty));
+    let mut xml = XmlWriter::new(xml_options(opts.format.pretty.v));
     let mut svg = svg_header(&mut xml, size);
     write_metadata(&mut svg, info);
 
@@ -128,22 +131,23 @@ pub fn svg_in_html(
 ///
 /// The gap will be added between the individual pages.
 pub fn svg_merged(document: &PagedDocument, opts: &SvgOptions, gap: Abs) -> String {
+    let opts = opts.resolve(document.options().get::<SvgFormat>());
     let num_gaps = document.pages().len().saturating_sub(1) as f64;
     let mut size = Size::new(Abs::zero(), num_gaps * gap);
     for page in document.pages() {
-        let (page_size, _ts) = page_bleed(page, opts);
+        let (page_size, _ts) = page_bleed(page, &opts);
         size.x.set_max(page_size.x);
         size.y += page_size.y;
     }
 
     let mut renderer = SVGRenderer::new();
-    let mut xml = XmlWriter::new(xml_options(opts.pretty));
+    let mut xml = XmlWriter::new(xml_options(opts.format.pretty.v));
     let mut svg = svg_header(&mut xml, size);
     write_metadata(&mut svg, document.info());
 
     let mut y = Abs::zero();
     for page in document.pages() {
-        let (page_size, bleed_ts) = page_bleed(page, opts);
+        let (page_size, bleed_ts) = page_bleed(page, &opts);
         let state = State::new(page_size);
         renderer.render_page(
             &mut svg,
@@ -158,7 +162,7 @@ pub fn svg_merged(document: &PagedDocument, opts: &SvgOptions, gap: Abs) -> Stri
     xml.end_document()
 }
 
-fn page_bleed(page: &Page, opts: &SvgOptions) -> (Size, Transform) {
+fn page_bleed(page: &Page, opts: &SvgOptions<Complete>) -> (Size, Transform) {
     let bleed = if opts.render_bleed { page.bleed } else { Sides::default() };
     let size = page.frame.size() + bleed.sum_by_axis();
     let ts = Transform::translate(bleed.left, bleed.top);
@@ -179,15 +183,25 @@ fn xml_options(pretty: bool) -> xmlwriter::Options {
 
 /// Settings for SVG export.
 #[derive(Debug, Default, Clone, Eq, PartialEq, Hash)]
-pub struct SvgOptions {
+pub struct SvgOptions<F: Fields = Partial> {
     /// By default, SVG documents are bounded to the page size. In some
     /// circumstances, such as when preparing documents for print, it may be
     /// desirable to include content beyond these bounds to account for bleed
     /// margins. This field allows expanding the document area to include such
     /// bleed.
     pub render_bleed: bool,
-    /// Whether to format the SVG in a human-readable way.
-    pub pretty: bool,
+    /// Format options that override the defaults set by the document.
+    pub format: SvgFormatOptions<F>,
+}
+
+impl SvgOptions<Partial> {
+    /// Resolves the final options given those set by the document.
+    pub fn resolve(&self, doc: &SvgFormatOptions) -> SvgOptions<Complete> {
+        SvgOptions {
+            render_bleed: self.render_bleed,
+            format: self.format.resolve(doc),
+        }
+    }
 }
 
 /// Renders one or multiple frames to an SVG file.
@@ -200,7 +214,7 @@ struct SVGRenderer<'a> {
     /// the clipping region. The clip path is referenced by the `clip-path`
     /// attribute of the group. The clip path is in the format of `M x y L x y C
     /// x1 y1 x2 y2 x y Z`.
-    clip_paths: Deduplicator<EcoString>,
+    clip_paths: Deduplicator<(EcoString, Transform)>,
     /// These are the actual gradients being written in the SVG file.
     /// These gradients are deduplicated because they do not contain the transform
     /// matrix, allowing them to be reused across multiple invocations.
@@ -323,7 +337,9 @@ impl<'a> SVGRenderer<'a> {
                 FrameItem::Image(image, size, _) => {
                     self.render_image(svg, &state, image, size);
                 }
-                FrameItem::Link(dest, size) => self.render_link(svg, &state, dest, *size),
+                FrameItem::Link(link, size) => {
+                    self.render_link(svg, &state, &link.dest, *size);
+                }
                 FrameItem::Tag(_) => {}
             }
         }
@@ -355,9 +371,8 @@ impl<'a> SVGRenderer<'a> {
         }
 
         if let Some(clip_curve) = &group.clip {
-            let offset = Point::new(state.transform.tx, state.transform.ty);
-            let id = self.clip_paths.insert_with((clip_curve, offset), || {
-                shape::convert_curve(offset, clip_curve)
+            let id = self.clip_paths.insert_with((clip_curve, state.transform), || {
+                (shape::convert_curve(clip_curve), state.transform)
             });
             svg.init().attr("clip-path", SvgUrl(id));
         }
@@ -415,13 +430,13 @@ impl<'a> SVGRenderer<'a> {
 
     /// Finalize the SVG file. This must be called after all rendering is done.
     fn finalize(mut self, mut svg: SvgElem) {
-        self.write_glyph_defs(&mut svg);
         self.write_clip_path_defs(&mut svg);
         self.write_gradients(&mut svg);
         self.write_gradient_refs(&mut svg);
         self.write_subgradients(&mut svg);
         self.write_tilings(&mut svg);
         self.write_tiling_refs(&mut svg);
+        self.write_glyph_defs(&mut svg);
     }
 
     /// Build the clip path definitions.
@@ -431,8 +446,11 @@ impl<'a> SVGRenderer<'a> {
         }
 
         let mut defs = svg.elem("defs");
-        for (id, path) in self.clip_paths.iter() {
+        for (id, (path, transform)) in self.clip_paths.iter() {
             defs.elem("clipPath").attr("id", id).with(|svg| {
+                if !transform.is_identity() {
+                    svg.attr("transform", SvgTransform(*transform));
+                }
                 svg.elem("path").attr("d", path);
             });
         }
@@ -609,7 +627,7 @@ impl SvgDisplay for DedupId {
         }
 
         // The digits are all valid ASCII hex characters.
-        let str = std::str::from_utf8(&digits).unwrap();
+        let str = str::from_utf8(&digits).unwrap();
         f.push_str(str.trim_start_matches('0'));
 
         fn to_hex_digit(nibble: u8) -> u8 {

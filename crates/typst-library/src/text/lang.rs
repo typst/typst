@@ -113,6 +113,7 @@ const TRANSLATIONS: &[(&str, &str)] = &[
     translation!("uk"),
     translation!("ur"),
     translation!("vi"),
+    translation!("za"),
     translation!("zh"),
     translation!("zh-TW"),
 ];
@@ -476,7 +477,7 @@ impl Lang {
 
     /// Return the language code as an all lowercase string slice.
     pub fn as_str(&self) -> &str {
-        std::str::from_utf8(&self.0[..usize::from(self.1)]).unwrap_or_default()
+        str::from_utf8(&self.0[..usize::from(self.1)]).unwrap_or_default()
     }
 
     /// The default direction for the language.
@@ -542,7 +543,7 @@ pub struct Region([u8; 2]);
 impl Region {
     /// Return the region code as an all uppercase string slice.
     pub fn as_str(&self) -> &str {
-        std::str::from_utf8(&self.0).unwrap_or_default()
+        str::from_utf8(&self.0).unwrap_or_default()
     }
 }
 
@@ -580,7 +581,7 @@ pub struct WritingScript([u8; 4], u8);
 impl WritingScript {
     /// Return the script as an all lowercase string slice.
     pub fn as_str(&self) -> &str {
-        std::str::from_utf8(&self.0[..usize::from(self.1)]).unwrap_or_default()
+        str::from_utf8(&self.0[..usize::from(self.1)]).unwrap_or_default()
     }
 
     /// Return the description of the script as raw bytes.
@@ -706,7 +707,7 @@ mod tests {
 
     #[test]
     fn test_region_option_eq() {
-        let region = Some(Region([b'U', b'S']));
+        let region = Some(Region(*b"US"));
         assert!(option_eq(region, "US"));
         assert!(!option_eq(region, "AB"));
     }

@@ -1,8 +1,7 @@
-use std::error;
-use std::fmt;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::{error, fmt};
 
 use ecow::{EcoString, eco_format};
 use typst::diag::{FileError, FileResult};
@@ -33,7 +32,9 @@ pub struct SystemWorld {
     files: FileStore<SystemFiles>,
     /// The current datetime if requested. This is stored here to ensure it is
     /// always the same within one compilation.
-    /// Reset between compilations if not [`Time::Fixed`].
+    ///
+    /// This is reset between compilations if not given by
+    /// [`WorldArgs::creation_timestamp`].
     now: Time,
 }
 
@@ -64,7 +65,16 @@ impl SystemWorld {
             let features =
                 process_args.features.iter().copied().map(Into::into).collect();
 
-            Library::builder().with_inputs(inputs).with_features(features).build()
+            Library::builder([
+                typst_html::FORMAT,
+                typst_pdf::FORMAT,
+                typst_svg::FORMAT,
+                typst_render::FORMAT,
+                typst_bundle::FORMAT,
+            ])
+            .with_inputs(inputs)
+            .with_features(features)
+            .build()
         };
 
         let now = match world_args.creation_timestamp {

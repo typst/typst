@@ -5,7 +5,7 @@ use krilla::geom as kg;
 use typst_library::diag::{At, ExpectInternal, SourceResult, bail};
 use typst_library::introspection::PagedPosition;
 use typst_library::layout::{Abs, Point, Size};
-use typst_library::model::{Destination, ResolvedLink};
+use typst_library::model::{Destination, Linkage, ResolvedLink};
 use typst_syntax::Span;
 
 use crate::convert::{FrameContext, GlobalContext, PageIndexConverter};
@@ -30,10 +30,10 @@ pub(crate) enum LinkAnnotationKind {
 pub(crate) fn handle_link(
     fc: &mut FrameContext,
     gc: &mut GlobalContext,
-    dest: &Destination,
+    link: &Linkage,
     size: Size,
 ) -> SourceResult<()> {
-    let target = match dest {
+    let target = match &link.dest {
         Destination::Url(u) => {
             Target::Action(Action::Link(LinkAction::new(u.to_string())))
         }
@@ -78,7 +78,7 @@ pub(crate) fn handle_link(
 
     if tags::disabled(gc) {
         if gc.tags.in_tiling
-            && let Some(accessibility) = gc.options.accessibility_validator()
+            && let Some(accessibility) = gc.options.validators().accessibility()
         {
             let validator = accessibility.as_str();
             bail!(
@@ -103,13 +103,13 @@ pub(crate) fn handle_link(
         return Ok(());
     }
 
-    let (group_id, link) = (gc.tags.tree.parent_link())
+    let (group_id, link) = (gc.tags.tree.parent_link(link.origin))
         .expect_internal("expected link ancestor in logical tree")
         .at(Span::detached())?;
     let alt = link.alt.as_ref().map(Into::into);
 
     if gc.tags.tree.parent_artifact().is_some() {
-        if let Some(accessibility) = gc.options.accessibility_validator() {
+        if let Some(accessibility) = gc.options.validators().accessibility() {
             let validator = accessibility.as_str();
             bail!(
                 link.span(),
@@ -142,7 +142,7 @@ pub(crate) fn handle_link(
     // typst/typst and then ends on another line.
     // ```
     // The bounding box would span the entire paragraph, which is undesirable.
-    let join_annotations = gc.options.accessibility_validator().is_some();
+    let join_annotations = gc.options.validators().accessibility().is_some();
     match fc.get_link_annotation(group_id) {
         Some(annotation) if join_annotations => annotation.rects.push(rect),
         _ => {

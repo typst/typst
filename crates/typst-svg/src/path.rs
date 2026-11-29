@@ -25,7 +25,7 @@ impl SvgPathBuilder {
             path,
             scale: Ratio::one(),
             last_close_point: pos,
-            last_point: Point::zero(),
+            last_point: pos,
         }
     }
 
@@ -39,18 +39,8 @@ impl SvgPathBuilder {
         }
     }
 
-    /// Creates an empty path builder.
-    pub fn empty() -> Self {
-        Self {
-            path: EcoString::new(),
-            scale: Ratio::one(),
-            last_close_point: Point::zero(),
-            last_point: Point::zero(),
-        }
-    }
-
     /// Finish building the path.
-    pub fn finsish(self) -> EcoString {
+    pub fn finish(self) -> EcoString {
         self.path
     }
 

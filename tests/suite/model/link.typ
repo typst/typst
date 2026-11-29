@@ -1,6 +1,7 @@
 // Test hyperlinking.
 
---- link-basic paged html pdftags pdfstandard(ua-1) ---
+--- link-basic paged html pdftags ---
+#set pdf(standard: "ua-1")
 // Link syntax.
 https://example.com/
 
@@ -87,6 +88,16 @@ Text <hey>
 
 --- link-empty-block paged ---
 #link("https://example.com", block(height: 10pt, width: 100%))
+
+--- link-dir-rtl paged ---
+start
+#set text(dir: rtl)
+unlinked #link("https://amogus.com")[linked]
+
+--- link-dir-rtl-linebreak paged ---
+#show link: set text(red)
+
+יהדות סופיה היא קהילה יהודית שמתקיימת בעיר #link("..")[סופיה בירת בולגריה, מראשית המאה ה-14 ועד ימינו. בשלהי 1939 הגיעה הקהילה לשיא גודלה, מנתה 26,092 נפשות והייתה הגדולה] והמרכזית מקרב קהילות יהדות בולגריה.
 
 --- issue-758-link-repeat paged ---
 #let url = "https://typst.org/"
@@ -342,3 +353,7 @@ See #metadata(none) <t8>
 #document("%20.html")[Percent]
 #document("文.html")[Non-ASCII]
 #document("文/b/文.html")[With slash]
+
+--- issue-link-math paged ---
+// Ensure that math in links doesn't generate redundant nested links.
+#link("https://typst.org")[$a + b$]
