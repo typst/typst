@@ -7,8 +7,8 @@ use typst_library::layout::{
 use typst_library::model::{LinkElem, LinkMarker, Linkage};
 use typst_library::routines::Pair;
 use typst_library::text::{
-    LinebreakElem, SmartQuoteElem, SmartQuoter, SmartQuotes, SpaceElem, TextElem,
-    is_default_ignorable,
+    Decoration, LinebreakElem, OverlineElem, SmartQuoteElem, SmartQuoter, SmartQuotes,
+    SpaceElem, StrikeElem, TextElem, UnderlineElem, is_default_ignorable,
 };
 use typst_syntax::Span;
 use typst_utils::Numeric;
@@ -129,12 +129,17 @@ pub enum EventData {
     /// An event indicating the following text should be (start)/should not be
     /// (end) clickable with a given link.
     Link(Arc<Linkage>),
+    // TODO: add loc to TextDeco
+    /// An event adding or removing a decoration to a segment of text, such as
+    /// an underline.
+    Deco(Location, Decoration, deco::DecoData),
 }
 
 impl EventData {
     fn location(&self) -> Location {
         match self {
             Self::Link(link) => link.origin,
+            Self::Deco(loc, ..) => *loc,
         }
     }
 }
@@ -318,13 +323,44 @@ pub fn collect<'e, 'a: 'e>(
                         // If a link spanning the entire paragraph starts within
                         // it, don't apply it twice.
                         events.shared_link.take_if(|l| l.origin == location);
+
+                    // We assume these elements only add a single decoration
+                    // each, thus allowing us to only take the last one, as
+                    // indicated by their show rules.
+                    } else if (content.is::<UnderlineElem>()
+                        || content.is::<OverlineElem>()
+                        || content.is::<StrikeElem>())
+                        && !styles.get(HideElem::hidden)
+                    {
+                        // TODO: maybe check for any changes to Deco...
+                        let location = elem.tag.location();
+                        let font = retrieve_font(&engine.world, styles).1.unwrap();
+                        let size = styles.resolve(TextElem::size);
+                        let fill = styles.get_cloned(TextElem::fill);
+                        let shift = styles.resolve(TextElem::baseline);
+                        // TODO: consider using arc to not clone? We also don't
+                        // really need to fold everything all the time... Maybe
+                        // use a method on those elements, or a marker element
+                        // of some sort.
+                        let last_deco =
+                            styles.get_cloned(TextElem::deco).into_iter().next_back();
+                        if let Some(deco) = last_deco
+                            && let Some(data) =
+                                deco::init_decos(&deco, &font, shift, size, &fill)
+                        {
+                            let deco =
+                                event_arena.alloc(EventData::Deco(location, deco, data));
+
+                            collector.push_event(Event::Start(deco));
+                            events.active.push(deco);
+                        }
                     }
                 }
                 Tag::End(location, _, _) => {
-                    if let Some(link) =
+                    if let Some(event) =
                         events.active.pop_if(|l| l.location() == *location)
                     {
-                        collector.push_event(Event::End(link));
+                        collector.push_event(Event::End(event));
 
                     // An end tag doesn't contain a link's destination - in
                     // fact, we can't even know if this is ending a link or some
@@ -341,6 +377,7 @@ pub fn collect<'e, 'a: 'e>(
                         && link.origin == *location
                         && !styles.get(HideElem::hidden)
                     {
+                        // TODO: same logic for deco
                         let link = event_arena.alloc(EventData::Link(link.clone()));
                         events.initial.push(link);
                         collector.push_event(Event::End(link));

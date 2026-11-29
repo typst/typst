@@ -452,18 +452,7 @@ impl<'a> ShapedText<'a> {
             };
 
             let width = item.width();
-            if decos.is_empty() {
-                frame.push(pos, FrameItem::Text(item));
-            } else if par_decos.is_empty() {
-                // Apply line decorations (only if there are no par decorations).
-                frame.push(pos, FrameItem::Text(item.clone()));
-                for deco in &decos {
-                    decorate(&mut frame, deco, &item, width, shift, pos);
-                }
-            } else {
-                frame.push(pos, FrameItem::Text(item.clone()));
-            }
-
+            frame.push(pos, FrameItem::Text(item));
             offset += width;
         }
 

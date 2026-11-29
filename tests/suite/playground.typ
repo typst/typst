@@ -13,6 +13,8 @@
   #box(scale(200%, reflow: true)[good])
 ]
 
+okay, now check #underline[this underline out gggg]. Also check out this #strike[strikethrough]!!!
+
 #v(1em)
 
 #strike[
