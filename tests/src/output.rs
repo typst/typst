@@ -16,7 +16,7 @@ use typst::foundations::{Content, SequenceElem, Smart};
 use typst::layout::{Abs, Frame, FrameItem, Transform};
 use typst::model::{Document, ParbreakElem};
 use typst::text::SpaceElem;
-use typst::visualize::Color;
+use typst::visualize::{Color, Paint};
 use typst_bundle::{BundleOptions, VirtualFs};
 use typst_html::{HtmlDocument, HtmlFormatOptions, HtmlOptions};
 use typst_layout::PagedDocument;
@@ -612,8 +612,11 @@ fn render(document: &PagedDocument, pixel_per_pt: f32) -> sk::Pixmap {
         format: PngFormatOptions { ppi: Some(Scalar::new(ppi as f64)) },
         render_bleed: false,
     };
-    let mut pixmap =
-        typst_render::render_merged(document, &opts, gap, Some(Color::BLACK));
+    let opaque_pages = document.pages().iter().all(|page| {
+        matches!(page.fill_or_white(), Some(Paint::Solid(color)) if color.to_process().alpha().unwrap_or(1.0) == 1.0)
+    });
+    let fill = opaque_pages.then_some(Color::BLACK);
+    let mut pixmap = typst_render::render_merged(document, &opts, gap, fill);
 
     let gap = (pixel_per_pt * gap.to_pt_f32()).round();
 
