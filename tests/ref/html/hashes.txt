@@ -475,6 +475,8 @@ ee1af2d796df103c690536cc76abaae8 par-semantic-metadata-elements
 6317a091392d32b1434ecf6657591989 query-within
 70fea5f21b3073a8dcb3d7537bbd50d2 quote-attribution-html
 3c61b759029c8ca2236b7e1ac3f13db7 quote-attribution-link
+32586152e137228033586ebb6c315441 quote-custom-smartquotes-html
+1a9b411ccef9497157f35da49dffa0ce quote-nesting-custom
 9ea0376d04d5c80229af48c7d2eeee48 quote-nesting-html
 62e7284a64596eb4b4c6c2563ab84a03 quote-plato
 8498ef968b5bdbb377e37da1fa323632 raw-html

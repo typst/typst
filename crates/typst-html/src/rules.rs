@@ -27,7 +27,8 @@ use typst_library::model::{
 use typst_library::routines::Arenas;
 use typst_library::text::{
     HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, SmallcapsElem,
-    SpaceElem, StrikeElem, SubElem, SuperElem, UnderlineElem,
+    SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem, SuperElem,
+    UnderlineElem,
 };
 use typst_library::visualize::{Color, ImageElem};
 use typst_syntax::Span;
@@ -297,6 +298,10 @@ const QUOTE_RULE: ShowFn<QuoteElem> = |elem, _, styles| {
     let span = elem.span();
     let block = elem.block.get(styles);
     let wrap_with_quotes = elem.quotes.get(styles).unwrap_or(!block);
+    let has_custom_quotes = styles
+        .get_ref(SmartQuoteElem::quotes)
+        .as_ref()
+        .is_custom_and(|d| !d.is_auto());
 
     let mut realized = elem.body.clone();
 
@@ -323,7 +328,15 @@ const QUOTE_RULE: ShowFn<QuoteElem> = |elem, _, styles| {
         }
     } else {
         let mut inlinequote = HtmlElem::new(tag::q).with_body(Some(realized));
-        if !wrap_with_quotes {
+        if wrap_with_quotes {
+            if has_custom_quotes {
+                inlinequote = inlinequote.with_css(
+                    css::Properties::build(())
+                        .with("quotes", SmartQuotes::get_in(styles))
+                        .finish(),
+                );
+            }
+        } else {
             inlinequote =
                 inlinequote.with_css(css::Properties::new().with("quotes", "none"));
         }
