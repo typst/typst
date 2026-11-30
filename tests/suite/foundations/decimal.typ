@@ -70,6 +70,11 @@
 // Warning: 18-21 creating a decimal using imprecise float literal
 // Hint: 18-21 use a decimal literal to avoid loss of precision: `100d`
 #let _ = decimal(1E2)
+// We also fix trailing dots in the hint since `3.d` would not be a valid
+// decimal literal.
+// Warning: 18-20 creating a decimal using imprecise float literal
+// Hint: 18-20 use a decimal literal to avoid loss of precision: `3d`
+#let _ = decimal(3.)
 
 --- decimal-constructor-float-warning-indirect eval ---
 // The warning works through only some indirect calls based on value spans.
@@ -79,6 +84,34 @@
 // Warning: 21-28 creating a decimal using imprecise float literal
 // Hint: 21-28 use a decimal literal to avoid loss of precision: `1.32523d`
 #let _ = indirect-b(1.32523)
+
+--- decimal-constructor-float-no-warning-underflow eval ---
+// Some float values can be converted to decimals, but will error if constructed
+// from a string or as a decimal literal. We do not try to handle this for now,
+// mainly because this is the whole point of the warning: to explain that a
+// value is too precise to be represented as a decimal.
+//
+// In the future we should warn that values are too precise to be represented by
+// our number types, but should do so for both decimal and float literals
+// together.
+
+// Warning: 18-23 creating a decimal using imprecise float literal
+// Hint: 18-23 use a decimal literal to avoid loss of precision: `0.0000000000000000000000000001d`
+#let a = decimal(1e-28)
+#test(a, decimal("0.0000000000000000000000000001"))
+// Warning: 18-23 creating a decimal using imprecise float literal
+// Hint: 18-23 use a decimal literal to avoid loss of precision: `0.00000000000000000000000000001d`
+#let b = decimal(1e-29)
+// Error: 18-51 invalid decimal: `0.00000000000000000000000000001`
+#test(a, decimal("0.00000000000000000000000000001"))
+
+--- decimal-literal-overflow eval ---
+// Error: 2-33 invalid decimal: `100000000000000000000000000000`
+#100000000000000000000000000000d
+
+--- decimal-literal-underflow eval ---
+// Error: 2-34 invalid decimal: `0.00000000000000000000000000001`
+#0.00000000000000000000000000001d
 
 --- decimal-literal-edge-cases eval ---
 // Error: 2-4 invalid number suffix: `D`
