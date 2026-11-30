@@ -167,7 +167,7 @@ impl<'a> CssWriter<'a> {
 
     /// Writes a CSS `<string>` token enclosed in single quotes.
     ///
-    /// Ref https://www.w3.org/TR/cssom-1/#serialize-a-string
+    /// Ref <https://www.w3.org/TR/cssom-1/#serialize-a-string>
     fn write_string(&mut self, value: &str) {
         self.buf.push('\'');
         for c in value.chars() {
