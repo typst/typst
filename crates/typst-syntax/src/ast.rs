@@ -568,6 +568,7 @@ impl Expr<'_> {
                 | Self::Bool(_)
                 | Self::Int(_)
                 | Self::Float(_)
+                | Self::Decimal(_)
                 | Self::Numeric(_)
                 | Self::Str(_)
                 | Self::CodeBlock(_)
@@ -601,6 +602,7 @@ impl Expr<'_> {
                 | Self::Bool(_)
                 | Self::Int(_)
                 | Self::Float(_)
+                | Self::Decimal(_)
                 | Self::Numeric(_)
                 | Self::Str(_)
         )
@@ -1547,8 +1549,12 @@ node! {
     /// A decimal number: `1.234d`
     struct Decimal
 }
+
 impl<'a> Decimal<'a> {
     /// Get the number as text, excluding the `d` suffix.
+    ///
+    /// Note that parsing the text as a decimal number is not guaranteed to
+    /// succeed.
     ///
     /// We do not include the `rust_decimal` crate in `typst_syntax` to reduce
     /// dependencies and also to avoid confusing `typst_library::Decimal` with

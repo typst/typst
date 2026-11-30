@@ -1,7 +1,7 @@
 use comemo::Track;
 use ecow::{EcoString, EcoVec, eco_vec};
 use rustc_hash::FxHashSet;
-use typst::foundations::{AsOutput, Label, Styles, Value, WorldBindingExt};
+use typst::foundations::{AsOutput, Decimal, Label, Styles, Value, WorldBindingExt};
 use typst::model::{BibliographyElem, FigureElem};
 use typst::syntax::{LinkedNode, SyntaxKind, ast};
 use typst_layout::PagedDocument;
@@ -17,36 +17,48 @@ pub fn analyze_expr(
         return eco_vec![];
     };
 
-    let val = match expr {
+    if let Some(literal_value) = eval_literal(expr) {
+        // Shortcut literal values to avoid doing a full compilation with
+        // `typst::trace`.
+        eco_vec![(literal_value, None)]
+    } else if node.kind() == SyntaxKind::Contextual
+        && let Some(child) = node.children().next_back()
+    {
+        // Analyze the value of a context expression instead of just returning
+        // opaque content.
+        analyze_expr(world, &child)
+    } else if let Some(parent) = node.parent()
+        && matches!(parent.kind(), SyntaxKind::FieldAccess | SyntaxKind::MathFieldAccess)
+        && node.index() > 0
+    {
+        // Analyze a whole field access instead of trying to analyze the field
+        // itself.
+        analyze_expr(world, parent)
+    } else {
+        typst::trace::<PagedDocument>(world.upcast(), node.span())
+    }
+}
+
+/// Try to evaluate a literal expression. If a literal is invalid (like an
+/// overflowing integer), just returns `None`.
+fn eval_literal(expr: ast::Expr) -> Option<Value> {
+    Some(match expr {
+        // Literals that are always valid.
         ast::Expr::None(_) => Value::None,
         ast::Expr::Auto(_) => Value::Auto,
         ast::Expr::Bool(v) => Value::Bool(v.get()),
-        ast::Expr::Int(v) if v.get().is_ok() => Value::Int(v.get().unwrap()),
         ast::Expr::Float(v) => Value::Float(v.get()),
         ast::Expr::Numeric(v) => Value::numeric(v.get()),
         ast::Expr::Str(v) => Value::Str(v.get().into()),
+        // Literals that may be invalid.
+        ast::Expr::Int(v) => Value::Int(v.get().ok()?),
+        ast::Expr::Decimal(v) => Value::Decimal(v.number_text().parse::<Decimal>().ok()?),
+        // Non-literals.
         _ => {
-            if node.kind() == SyntaxKind::Contextual
-                && let Some(child) = node.children().next_back()
-            {
-                return analyze_expr(world, &child);
-            }
-
-            if let Some(parent) = node.parent()
-                && matches!(
-                    parent.kind(),
-                    SyntaxKind::FieldAccess | SyntaxKind::MathFieldAccess
-                )
-                && node.index() > 0
-            {
-                return analyze_expr(world, parent);
-            }
-
-            return typst::trace::<PagedDocument>(world.upcast(), node.span());
+            assert!(!expr.is_literal());
+            return None;
         }
-    };
-
-    eco_vec![(val, None)]
+    })
 }
 
 /// Tries to determine a single value for an expression with tracing, falling
