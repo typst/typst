@@ -346,13 +346,18 @@ fn warn_on_float_literal(float: f64, engine: &mut Engine, span: Span) -> Option<
     if node.is::<ast::Float>() {
         assert!(float.is_finite(), "guaranteed by caller");
         let float_text = node.leaf_text().clone();
-        let number_text = if float_text.contains(['e', 'E']) {
-            // Decimal literals dont't work with exponent syntax.
-            // Luckily, the default float formatter doesn't output it!
+        let number_text = if float_text.contains(['e', 'E']) || float_text.ends_with('.')
+        {
+            // Decimal literal parsing doesnt't work with exponent syntax or
+            // trailing dots. Luckily, Rust's default float output uses neither!
             eco_format!("{float}")
         } else {
             float_text
         };
+        // Note that `number_text` can still fail `Decimal::from_str`, e.g. if
+        // it underflows like `1e-29` or `1.00000000000000000000000000001`, but
+        // we don't try to handle that right now since failing due to imprecise
+        // inputs is the whole point of this warning.
         engine.sink.warn(warning!(
             span,
             "creating a decimal using imprecise float literal";
