@@ -33,6 +33,19 @@
 // Error: 5-7 expected comma, but found numeric suffix
 // Hint: 5-7 if you meant to use a unit, try `1pt` instead
 #(1 pt,)
+// Error: 5-7 expected comma, but found numeric suffix
+// Hint: 5-7 if you meant to use a unit, try `1pt` instead
+#(1 pt 2pt)
+
+--- array-unit-spacing-inch eval ---
+// `in` is both a unit and an operator, so doesn't get a unit-spacing hint.
+// Error: 6 expected comma
+#(1in 2)
+#(1 in x) // No error, used as an operator.
+// Error: 7 expected expression
+#(1 in)
+// Error: 7 expected expression
+#(1 in,)
 
 --- array-unit-spacing-percent eval ---
 // Error: 5-6 expected comma, but found numeric suffix
