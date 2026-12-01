@@ -62,7 +62,8 @@ jobs:
           USE_GITHUB_ANNOTATIONS: ${{ startsWith(matrix.os, 'ubuntu-') && matrix.bits == 64 }}
 
       - name: Generate missing live output and regenerate the test report
-        if: always()
+        # Regenerate only on jobs that upload a report.
+        if: failure() || (success() && github.event_name == 'pull_request' && startsWith(matrix.os, 'ubuntu-') && matrix.bits == 64)
         run: cargo testit regen --rerun ${{ (job.status == 'success' && github.event_name == 'pull_request') && format('--base-revision={0}', github.event.pull_request.base.sha) || '' }}
 
       - name: Upload test store
