@@ -1,4 +1,5 @@
 use std::fmt::Write;
+use std::io::Cursor;
 
 use typst::World;
 use typst::foundations::Smart;
@@ -6,6 +7,7 @@ use typst::introspection::{Location, Tag};
 use typst::layout::{Frame, FrameItem};
 use typst::model::{Document, DocumentInfo};
 use typst_layout::PagedDocument;
+use typst_render::{PngFormat, RenderOptions};
 
 use crate::collect::Test;
 use crate::world::TestWorld;
@@ -28,6 +30,17 @@ pub fn check(test: &Test, world: &TestWorld, doc: Option<&PagedDocument>) -> Str
             let info = info(doc);
             test_eq!(sink, info.author, ["A", "B"]);
             test_eq!(sink, info.date, Smart::Custom(world.today(None)));
+        }
+        "document-set-full-metadata" | "page-fill-none" => {
+            if let Some(doc) = doc {
+                if let Err(message) =
+                    check_png_metadata(doc, test.name == "document-set-full-metadata")
+                {
+                    sink.push_str(&message);
+                }
+            } else {
+                sink.push_str("missing document");
+            }
         }
         "issue-4065-document-context" => {
             let info = info(doc);
@@ -55,6 +68,55 @@ pub fn check(test: &Test, world: &TestWorld, doc: Option<&PagedDocument>) -> Str
 /// Extract the document information.
 fn info(doc: Option<&PagedDocument>) -> DocumentInfo {
     doc.map(|doc| doc.info().clone()).unwrap_or_default()
+}
+
+/// Check that PNG export embeds the expected iTXt metadata chunks.
+fn check_png_metadata(doc: &PagedDocument, has_metadata: bool) -> Result<(), String> {
+    let page = doc.pages().first().ok_or("missing page")?;
+    let options = RenderOptions::default().resolve(doc.options().get::<PngFormat>());
+    let pixmap = typst_render::render(page, &options);
+    let png = typst_render::encode_png(pixmap, doc.info(), &options)
+        .map_err(|err| format!("failed to encode PNG: {err}"))?;
+
+    let decoder = png::Decoder::new(Cursor::new(png.as_slice()));
+    let reader = decoder
+        .read_info()
+        .map_err(|err| format!("failed to read PNG: {err}"))?;
+    let info = reader.info();
+
+    let expect = |keyword: &str, language: &str| {
+        info.utf8_text
+            .iter()
+            .filter(|chunk| chunk.keyword == keyword && chunk.language_tag == language)
+            .map(|chunk| chunk.get_text().expect("failed to decode PNG iTXt"))
+            .collect::<Vec<_>>()
+    };
+
+    let mut errors = String::new();
+    if has_metadata {
+        test_eq!(errors, expect("Title", "en"), ["Hope"]);
+        test_eq!(errors, expect("Author", "en"), ["Alice", "Bob"]);
+        test_eq!(errors, expect("Description", "en"), ["Here lies my hopes and dreams."]);
+        test_eq!(errors, expect("Creation Time", "en"), ["2002-08-11T00:00:00Z"]);
+        test_eq!(
+            errors,
+            expect("Software", "en"),
+            [format!("Typst {}", typst::utils::version().raw())]
+        );
+        test_eq!(
+            errors,
+            info.utf8_text.iter().any(|chunk| chunk.keyword == "Comment"),
+            false
+        );
+    } else {
+        test_eq!(
+            errors,
+            info.utf8_text.iter().any(|chunk| chunk.keyword == "Software"),
+            false
+        );
+    }
+
+    if errors.is_empty() { Ok(()) } else { Err(errors) }
 }
 
 /// Naive check for whether tags are balanced in the document.

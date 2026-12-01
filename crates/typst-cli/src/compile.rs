@@ -499,10 +499,11 @@ fn export_image(
         ImageExportFormat::Png => {
             let options =
                 png_options(config).resolve(document.options().get::<PngFormat>());
-            export_image_pages(config, document, |page, output| {
+            let info = document.info();
+            let export_hash = typst::utils::hash128(&(&options, info));
+            export_image_pages(config, document, export_hash, |page, output| {
                 let pixmap = typst_render::render(page, &options);
-                let buf = pixmap
-                    .encode_png()
+                let buf = typst_render::encode_png(pixmap, info, &options)
                     .map_err(|err| eco_format!("failed to encode PNG file ({err})"))?;
                 output
                     .write(&buf)
@@ -513,7 +514,8 @@ fn export_image(
         ImageExportFormat::Svg => {
             let options =
                 svg_options(config).resolve(document.options().get::<SvgFormat>());
-            export_image_pages(config, document, |page, output| {
+            let export_hash = typst::utils::hash128(&options);
+            export_image_pages(config, document, export_hash, |page, output| {
                 let svg = typst_svg::svg(page, &options);
                 output
                     .write(svg.as_bytes())
@@ -529,6 +531,7 @@ fn export_image(
 fn export_image_pages<F>(
     config: &CompileConfig,
     document: &PagedDocument,
+    export_hash: u128,
     export_image_page: F,
 ) -> StrResult<Vec<Output>>
 where
@@ -587,7 +590,7 @@ where
                     // If the frame is in the cache, skip it.
                     // If the file does not exist, always create it.
                     if config.watching
-                        && config.export_cache.is_cached(*i, page)
+                        && config.export_cache.is_cached(*i, page, export_hash)
                         && path.exists()
                     {
                         return Ok(Output::Path(path.to_owned()));
@@ -682,13 +685,13 @@ fn svg_options(config: &CompileConfig) -> SvgOptions {
 /// Creates options for PNG export.
 fn png_options(config: &CompileConfig) -> RenderOptions {
     RenderOptions {
+        timestamp: config.creation_timestamp.and_then(convert_datetime),
         render_bleed: false,
         format: PngFormatOptions { ppi: config.ppi.map(Scalar::new) },
     }
 }
 
-/// Caches exported files so that we can avoid re-exporting them if they haven't
-/// changed.
+/// Caches image exports by page and export options, including document metadata for PNGs.
 ///
 /// This is done by having a list of size `files.len()` that contains the hashes
 /// of the last rendered frame in each file. If a new frame is inserted, this
@@ -707,8 +710,8 @@ impl ExportCache {
 
     /// Returns true if the entry is cached and appends the new hash to the
     /// cache (for the next compilation).
-    pub fn is_cached(&self, i: usize, page: &Page) -> bool {
-        let hash = typst::utils::hash128(page);
+    pub fn is_cached(&self, i: usize, page: &Page, export_hash: u128) -> bool {
+        let hash = typst::utils::hash128(&(page, export_hash));
 
         let mut cache = self.cache.upgradable_read();
         if i >= cache.len() {

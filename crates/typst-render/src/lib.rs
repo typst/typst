@@ -8,13 +8,16 @@ mod text;
 
 pub use self::format::{FORMAT, PngFormat, PngFormatOptions};
 
+use time::format_description::well_known::Rfc3339;
 use tiny_skia as sk;
 use typst_layout::{Page, PagedDocument};
 use typst_library::format::{Complete, Fields, Partial};
+use typst_library::foundations::{Datetime, Smart};
 use typst_library::layout::{
     Abs, Axes, Frame, FrameItem, FrameKind, GroupItem, Point, Sides, Size, Transform,
 };
-use typst_library::model::Document;
+use typst_library::model::{Document, DocumentInfo};
+use typst_library::text::Locale;
 use typst_library::visualize::{Color, Geometry, Paint};
 
 /// Export a page into a raster image.
@@ -90,6 +93,83 @@ pub fn render_merged(
     canvas
 }
 
+/// Encode a pixmap as a PNG, embedding document metadata as PNG-3 `iTXt` chunks.
+///
+/// An explicit document date is interpreted as UTC, with midnight used for
+/// date-only values. A fallback UTC timestamp is used only for `date: auto`.
+pub fn encode_png(
+    pixmap: sk::Pixmap,
+    info: &DocumentInfo,
+    options: &RenderOptions<Complete>,
+) -> Result<Vec<u8>, png::EncodingError> {
+    let mut buf = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut buf, pixmap.width(), pixmap.height());
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+
+        let mut writer = encoder.write_header()?;
+        for chunk in png_text_chunks(info, options.timestamp) {
+            writer.write_text_chunk(&chunk)?;
+        }
+        writer.write_image_data(&pixmap.take_demultiplied())?;
+        writer.finish()?;
+    }
+    Ok(buf)
+}
+
+/// Build PNG `iTXt` chunks from document metadata.
+///
+/// See <https://www.w3.org/TR/png-3/#11textinfo>.
+fn png_text_chunks(
+    info: &DocumentInfo,
+    timestamp: Option<Datetime>,
+) -> Vec<png::text_metadata::ITXtChunk> {
+    let date = match info.date {
+        Smart::Custom(date) => date,
+        Smart::Auto => timestamp,
+    };
+
+    let language = info.locale.custom().map(Locale::rfc_3066);
+    let chunk = |keyword: &str, text: &str| {
+        let text = if text.contains('\0') {
+            text.replace('\0', "\u{fffd}")
+        } else {
+            text.to_owned()
+        };
+        let mut chunk = png::text_metadata::ITXtChunk::new(keyword, text);
+        if let Some(language) = &language {
+            chunk.language_tag = language.to_string();
+        }
+        chunk
+    };
+
+    let mut chunks = Vec::new();
+    if let Some(title) = &info.title {
+        chunks.push(chunk("Title", title));
+    }
+    for author in &info.author {
+        chunks.push(chunk("Author", author));
+    }
+    if let Some(description) = &info.description {
+        chunks.push(chunk("Description", description));
+    }
+    let timestamp = match date {
+        Some(Datetime::Date(date)) => Some(date.midnight().assume_utc()),
+        Some(Datetime::Datetime(date)) => Some(date.assume_utc()),
+        _ => None,
+    };
+
+    if let Some(timestamp) = timestamp.and_then(|date| date.format(&Rfc3339).ok()) {
+        chunks.push(chunk("Creation Time", &timestamp));
+    }
+    if !chunks.is_empty() {
+        chunks
+            .push(chunk("Software", &format!("Typst {}", typst_utils::version().raw())));
+    }
+    chunks
+}
+
 /// Settings for raster image export.
 #[derive(Debug, Default, Clone, Eq, PartialEq, Hash)]
 pub struct RenderOptions<F: Fields = Partial> {
@@ -99,6 +179,8 @@ pub struct RenderOptions<F: Fields = Partial> {
     /// margins. This field allows expanding the rendered area to include such
     /// bleed.
     pub render_bleed: bool,
+    /// Fallback UTC timestamp for PNG documents with an automatic date.
+    pub timestamp: Option<Datetime>,
     /// Format options that override the defaults set by the document.
     pub format: PngFormatOptions<F>,
 }
@@ -108,6 +190,7 @@ impl RenderOptions {
     pub fn resolve(&self, doc: &PngFormatOptions) -> RenderOptions<Complete> {
         RenderOptions {
             render_bleed: self.render_bleed,
+            timestamp: self.timestamp,
             format: self.format.resolve(doc),
         }
     }

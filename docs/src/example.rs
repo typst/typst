@@ -159,6 +159,7 @@ fn trim_page(page: &mut Page, Zoom { x, y, w, h }: &Zoom, styles: StyleChain) {
 fn page_to_image(page: Page) -> Content {
     // NOTE: This discards format options set by the document.
     let opts = RenderOptions::<Complete> {
+        timestamp: None,
         render_bleed: false,
         format: PngFormatOptions { ppi: SpannedValue::detached(Scalar::new(144.0)) },
     };

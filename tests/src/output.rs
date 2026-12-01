@@ -21,7 +21,7 @@ use typst_bundle::{BundleOptions, VirtualFs};
 use typst_html::{HtmlDocument, HtmlFormatOptions, HtmlOptions};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfFormatOptions, PdfOptions, PdfStandard, PdfStandards};
-use typst_render::{PngFormatOptions, RenderOptions};
+use typst_render::{PngFormat, PngFormatOptions, RenderOptions};
 use typst_svg::{SvgFormatOptions, SvgOptions};
 use typst_syntax::Span;
 use typst_utils::Scalar;
@@ -196,14 +196,10 @@ impl OutputType for Render {
     fn save_live(doc: &Self::Doc, live: &Self::Live) -> impl AsRef<[u8]> {
         // Save live version, possibly rerendering if different scale is
         // requested.
-        let mut pixmap_live = live;
-        let slot;
         let scale = crate::ARGS.scale;
-        if scale != 1.0 {
-            slot = render(doc, scale);
-            pixmap_live = &slot;
-        }
-        pixmap_live.encode_png().unwrap()
+        let pixmap = if scale == 1.0 { live.clone() } else { render(doc, scale) };
+        let options = RenderOptions::default().resolve(doc.options().get::<PngFormat>());
+        typst_render::encode_png(pixmap, doc.info(), &options).unwrap()
     }
 
     fn make_hash(live: &Self::Live) -> HashedRef {
@@ -610,7 +606,7 @@ fn render(document: &PagedDocument, pixel_per_pt: f32) -> sk::Pixmap {
     let ppi = pixel_per_pt * 72.0;
     let opts = typst_render::RenderOptions {
         format: PngFormatOptions { ppi: Some(Scalar::new(ppi as f64)) },
-        render_bleed: false,
+        ..Default::default()
     };
     let mut pixmap =
         typst_render::render_merged(document, &opts, gap, Some(Color::BLACK));
