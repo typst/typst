@@ -45,6 +45,30 @@ impl<'a> SvgElem<'a> {
         f(self);
         self
     }
+
+    /// Write an element with an XML 1.0 text value and no added whitespace.
+    pub fn text_elem(&mut self, name: &str, value: impl AsRef<str>) {
+        let mut escaped = EcoString::new();
+        for ch in value.as_ref().chars() {
+            match ch {
+                '&' => escaped.push_str("&amp;"),
+                '<' => escaped.push_str("&lt;"),
+                '>' => escaped.push_str("&gt;"),
+                '\r' => escaped.push_str("&#13;"),
+                '\u{0}'..='\u{8}'
+                | '\u{B}'..='\u{C}'
+                | '\u{E}'..='\u{1F}'
+                | '\u{FFFE}'
+                | '\u{FFFF}' => escaped.push('\u{FFFD}'),
+                ch => escaped.push(ch),
+            }
+        }
+        self.xml.start_element(name);
+        self.xml.set_preserve_whitespaces(true);
+        self.xml.write_text(&escaped);
+        self.xml.end_element();
+        self.xml.set_preserve_whitespaces(false);
+    }
 }
 
 impl Drop for SvgElem<'_> {
@@ -164,9 +188,10 @@ impl SvgWrite for SvgFormatter<'_, EcoString> {
 }
 
 /// Append `value` to a buffer, escaping the XML metacharacters that
-/// `xmlwriter`'s raw attribute writer leaves untouched (it only escapes the
-/// quotation mark). Otherwise a value such as a link URL containing `&` or `<`
-/// yields malformed SVG. Runs of non-escaped characters are appended in one go.
+/// `xmlwriter` leaves untouched, attributes only escape the quotation mark,
+/// and text nodes only escape `<`. Otherwise a value containing `&`, `<`, or
+/// `>` yields malformed or brittle SVG. Runs of non-escaped characters are
+/// appended in one go.
 fn escape_str(mut value: &str, mut append: impl FnMut(&str)) {
     while let Some((i, c)) = value
         .bytes()
@@ -191,6 +216,8 @@ enum EscapedChar {
     Amp,
     /// `<`
     Lt,
+    /// `>`
+    Gt,
 }
 
 impl EscapedChar {
@@ -198,6 +225,7 @@ impl EscapedChar {
         match byte {
             b'&' => Some(Self::Amp),
             b'<' => Some(Self::Lt),
+            b'>' => Some(Self::Gt),
             _ => None,
         }
     }
@@ -206,6 +234,7 @@ impl EscapedChar {
         match self {
             Self::Amp => "&amp;",
             Self::Lt => "&lt;",
+            Self::Gt => "&gt;",
         }
     }
 }

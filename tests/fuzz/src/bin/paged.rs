@@ -20,7 +20,7 @@ fuzz_target!(|text: &str| {
 
             let svg_options =
                 SvgOptions::default().resolve(document.options().get::<SvgFormat>());
-            std::hint::black_box(typst_svg::svg(page, &svg_options));
+            std::hint::black_box(typst_svg::svg(page, document.info(), &svg_options));
         }
         _ = std::hint::black_box(typst_pdf::pdf(&document, &PdfOptions::default()));
     }

@@ -127,6 +127,7 @@ fn export_svg(
     let options = options.resolve(doc.options().get::<SvgFormat>());
     Ok(Bytes::from_string(typst_svg::svg_in_bundle(
         &doc.pages()[0],
+        doc.info(),
         &options,
         &anchors,
         link_resolver,

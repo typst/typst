@@ -19,10 +19,12 @@ use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
 use typst_layout::{Page, PagedDocument};
 use typst_library::format::{Complete, Fields, Partial};
+use typst_library::foundations::{Datetime, Smart};
 use typst_library::layout::{
     Abs, Frame, FrameItem, FrameKind, GroupItem, Point, Ratio, Sides, Size, Transform,
 };
-use typst_library::model::{Destination, Document, LateLinkResolver};
+use typst_library::model::{Destination, Document, DocumentInfo, LateLinkResolver};
+use typst_library::text::Locale;
 use typst_library::visualize::{Geometry, Gradient, Tiling};
 use xmlwriter::XmlWriter;
 
@@ -32,12 +34,13 @@ use crate::write::{SvgDisplay, SvgElem, SvgTransform, SvgUrl, SvgWrite};
 
 /// Export a frame into an SVG file.
 #[typst_macros::time(name = "svg")]
-pub fn svg(page: &Page, opts: &SvgOptions<Complete>) -> String {
+pub fn svg(page: &Page, info: &DocumentInfo, opts: &SvgOptions<Complete>) -> String {
     let (size, ts) = page_bleed(page, opts);
 
     let mut renderer = SVGRenderer::new();
     let mut xml = XmlWriter::new(xml_options(opts.format.pretty.v));
     let mut svg = svg_header(&mut xml, size);
+    write_metadata(&mut svg, info, opts.timestamp);
 
     let state = State::new(size);
     renderer.render_page(&mut svg, &state, ts, page);
@@ -54,6 +57,7 @@ pub fn svg(page: &Page, opts: &SvgOptions<Complete>) -> String {
 #[typst_macros::time(name = "svg in bundle")]
 pub fn svg_in_bundle(
     page: &Page,
+    info: &DocumentInfo,
     opts: &SvgOptions<Complete>,
     anchors: &[(Point, EcoString)],
     link_resolver: Tracked<LateLinkResolver>,
@@ -63,6 +67,7 @@ pub fn svg_in_bundle(
     let mut renderer = SVGRenderer::with_options(Some(link_resolver));
     let mut xml = XmlWriter::new(xml_options(opts.format.pretty.v));
     let mut svg = svg_header(&mut xml, size);
+    write_metadata(&mut svg, info, opts.timestamp);
 
     let state = State::new(size);
     renderer.render_page(&mut svg, &state, ts, page);
@@ -138,6 +143,7 @@ pub fn svg_merged(document: &PagedDocument, opts: &SvgOptions, gap: Abs) -> Stri
     let mut renderer = SVGRenderer::new();
     let mut xml = XmlWriter::new(xml_options(opts.format.pretty.v));
     let mut svg = svg_header(&mut xml, size);
+    write_metadata(&mut svg, document.info(), opts.timestamp);
 
     let mut y = Abs::zero();
     for page in document.pages() {
@@ -184,6 +190,8 @@ pub struct SvgOptions<F: Fields = Partial> {
     /// margins. This field allows expanding the document area to include such
     /// bleed.
     pub render_bleed: bool,
+    /// Fallback UTC timestamp for SVG documents with an automatic date.
+    pub timestamp: Option<Datetime>,
     /// Format options that override the defaults set by the document.
     pub format: SvgFormatOptions<F>,
 }
@@ -193,6 +201,7 @@ impl SvgOptions<Partial> {
     pub fn resolve(&self, doc: &SvgFormatOptions) -> SvgOptions<Complete> {
         SvgOptions {
             render_bleed: self.render_bleed,
+            timestamp: self.timestamp,
             format: self.format.resolve(doc),
         }
     }
@@ -448,6 +457,97 @@ impl<'a> SVGRenderer<'a> {
                 svg.elem("path").attr("d", path);
             });
         }
+    }
+}
+
+/// Write SVG title and description elements, plus Dublin Core statements in
+/// RDF/XML. The empty RDF subject IRI resolves to the SVG document's base IRI.
+///
+/// See [SVG metadata](https://www.w3.org/TR/SVG2/struct.html#MetadataElement),
+/// [RDF/XML](https://www.w3.org/TR/rdf-syntax-grammar/), and
+/// [DCMI Metadata Terms](https://www.dublincore.org/specifications/dublin-core/dcmi-terms/).
+fn write_metadata(svg: &mut SvgElem, info: &DocumentInfo, timestamp: Option<Datetime>) {
+    if let Some(title) = &info.title {
+        svg.text_elem("title", title);
+    }
+
+    if let Some(description) = &info.description {
+        svg.text_elem("desc", description);
+    }
+
+    let date: Option<EcoString> = metadata_date(info.date, timestamp);
+    let language = info.locale.custom().map(Locale::rfc_3066);
+
+    if info.title.is_none()
+        && info.description.is_none()
+        && info.author.is_empty()
+        && info.keywords.is_empty()
+        && date.is_none()
+        && language.is_none()
+    {
+        return;
+    }
+
+    svg.elem("metadata").with(|metadata| {
+        metadata
+            .elem("rdf:RDF")
+            .attr("xmlns:rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")
+            .attr("xmlns:dc", "http://purl.org/dc/elements/1.1/")
+            .with(|rdf| {
+                rdf.elem("rdf:Description").attr("rdf:about", "").with(|description| {
+                    if let Some(title) = &info.title {
+                        description.text_elem("dc:title", title);
+                    }
+                    if let Some(desc) = &info.description {
+                        description.text_elem("dc:description", desc);
+                    }
+                    if !info.author.is_empty() {
+                        let mut creator = description.elem("dc:creator");
+                        let mut authors = creator.elem("rdf:Seq");
+                        for author in &info.author {
+                            authors.text_elem("rdf:li", author);
+                        }
+                    }
+                    if !info.keywords.is_empty() {
+                        let mut subject = description.elem("dc:subject");
+                        let mut keywords = subject.elem("rdf:Bag");
+                        for keyword in &info.keywords {
+                            keywords.text_elem("rdf:li", keyword);
+                        }
+                    }
+                    if let Some(date) = &date {
+                        description.text_elem("dc:date", date);
+                    }
+                    if let Some(language) = &language {
+                        description.text_elem("dc:language", language);
+                    }
+                });
+            });
+    });
+}
+
+/// Format the calendar date in ISO 8601, preserving the available precision.
+fn metadata_date(
+    date: Smart<Option<Datetime>>,
+    timestamp: Option<Datetime>,
+) -> Option<EcoString> {
+    let (date, utc) = match date {
+        Smart::Custom(date) => (date?, false),
+        Smart::Auto => (timestamp?, true),
+    };
+
+    let year = date.year().filter(|year| (0..=9999).contains(year))?;
+    let month = date.month()?;
+    let day = date.day()?;
+    if let (Some(hour), Some(minute), Some(second)) =
+        (date.hour(), date.minute(), date.second())
+    {
+        let zone = if utc { "Z" } else { "" };
+        Some(ecow::eco_format!(
+            "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}{zone}"
+        ))
+    } else {
+        Some(ecow::eco_format!("{year:04}-{month:02}-{day:02}"))
     }
 }
 

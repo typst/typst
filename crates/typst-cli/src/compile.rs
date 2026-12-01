@@ -499,7 +499,8 @@ fn export_image(
         ImageExportFormat::Png => {
             let options =
                 png_options(config).resolve(document.options().get::<PngFormat>());
-            export_image_pages(config, document, |page, output| {
+            let export_hash = typst::utils::hash128(&options);
+            export_image_pages(config, document, export_hash, |page, output| {
                 let pixmap = typst_render::render(page, &options);
                 let buf = pixmap
                     .encode_png()
@@ -513,8 +514,10 @@ fn export_image(
         ImageExportFormat::Svg => {
             let options =
                 svg_options(config).resolve(document.options().get::<SvgFormat>());
-            export_image_pages(config, document, |page, output| {
-                let svg = typst_svg::svg(page, &options);
+            let info = document.info();
+            let export_hash = typst::utils::hash128(&(&options, info));
+            export_image_pages(config, document, export_hash, |page, output| {
+                let svg = typst_svg::svg(page, info, &options);
                 output
                     .write(svg.as_bytes())
                     .map_err(|err| eco_format!("failed to write SVG file ({err})"))?;
@@ -529,6 +532,7 @@ fn export_image(
 fn export_image_pages<F>(
     config: &CompileConfig,
     document: &PagedDocument,
+    export_hash: u128,
     export_image_page: F,
 ) -> StrResult<Vec<Output>>
 where
@@ -587,7 +591,7 @@ where
                     // If the frame is in the cache, skip it.
                     // If the file does not exist, always create it.
                     if config.watching
-                        && config.export_cache.is_cached(*i, page)
+                        && config.export_cache.is_cached(*i, page, export_hash)
                         && path.exists()
                     {
                         return Ok(Output::Path(path.to_owned()));
@@ -674,6 +678,7 @@ fn pdf_options(config: &CompileConfig) -> PdfOptions {
 /// Creates options for SVG export.
 fn svg_options(config: &CompileConfig) -> SvgOptions {
     SvgOptions {
+        timestamp: config.creation_timestamp.and_then(convert_datetime),
         render_bleed: false,
         format: SvgFormatOptions { pretty: config.pretty },
     }
@@ -707,8 +712,8 @@ impl ExportCache {
 
     /// Returns true if the entry is cached and appends the new hash to the
     /// cache (for the next compilation).
-    pub fn is_cached(&self, i: usize, page: &Page) -> bool {
-        let hash = typst::utils::hash128(page);
+    pub fn is_cached(&self, i: usize, page: &Page, export_hash: u128) -> bool {
+        let hash = typst::utils::hash128(&(page, export_hash));
 
         let mut cache = self.cache.upgradable_read();
         if i >= cache.len() {

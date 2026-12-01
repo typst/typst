@@ -3268,6 +3268,7 @@ dependencies = [
  "parking_lot",
  "pathdiff",
  "rayon",
+ "roxmltree 0.21.1",
  "self-replace",
  "semver",
  "serde",
