@@ -811,6 +811,7 @@ a1266392fcdf3dcda426424b0725d49b issue-5503-cite-in-align
 0a410dcceec96f7f19f1e8b9b790be0d issue-5503-list-in-align
 a26ab7273a83d4bd26e90f6a77a132a9 issue-5503-terms-in-align
 318226769a79d34229586175963cc235 issue-5536-quote-inline-quotes-false
+76010eeed81467c2e886132c71acad5c issue-5543-linebreak-thai-justified-space
 83b458a5dcfb6d7a8188e7a578e5724b issue-5705-gradient-border-stroke
 fe611e9a2e921e8b024aad4f965ff635 issue-5719-enum-nested
 4589f13fb15caf56e19fb163091b6b09 issue-5719-heading-nested
@@ -858,6 +859,7 @@ dd4ae7847c8f91e65ff77f284adfca73 issue-7249-multiple-lookup-tables
 18e203288bbc32afdfa392ed6ad78086 issue-7437-math-accent-text-presentation
 aee17aa3505fce3191693f5b90a4cb4a issue-7541-justify-with-zero-width-space
 9b039e70eed64196973bfe87b63989b9 issue-758-link-repeat
+028a558ced84008f986623caf8331077 issue-7646-linebreak-thai-justified-punctuations
 5de5806da829a5f244c91f2ebe4b4ec7 issue-785-cite-locate
 7cebe3edfd995e8e8ff41448852673a3 issue-7872-negative-scale
 366fcb9e4d729259ba5ed7a60884efb4 issue-7901-rect-negative-dimensions-radius
@@ -1924,6 +1926,7 @@ b0d567f83f730d9375bb55f80deac21a text-tracking-changed-temporarily
 b46f146af48c1e4345feef93d586f620 text-tracking-mark-placement
 cb01ca96787162811c4990cbd8931559 text-tracking-negative
 889b9feeeaac95230204fbca723d2d55 text-unknown-font-family-warning
+5fcf1dba1d489ea452093e3af6059cb1 thai-word-joiner
 c8ea9b2a845f528dd8db2f99302c4c02 tiling-angle
 b8a5237815c0cf249cf5c2706125704b tiling-angle-with-offset
 0d6f8e3cbef1f3bc137fdda00e3e2a86 tiling-angle-with-relative-offset-and-spacing
