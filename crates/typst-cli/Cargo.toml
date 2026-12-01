@@ -75,6 +75,7 @@ features = [
 typst-dev-assets = { workspace = true }
 image = { workspace = true }
 memchr = { workspace = true }
+roxmltree = { workspace = true }
 tempfile = { workspace = true }
 
 [build-dependencies]

@@ -46,19 +46,28 @@ impl<'a> SvgElem<'a> {
         self
     }
 
-    /// Write a text node, escaping XML metacharacters via [`escape_str`].
-    ///
-    /// `xmlwriter`'s text writer only escapes `<`, so we apply the same escaping used for attribute values before handing the string off.
-    pub fn text(&mut self, value: impl AsRef<str>) -> &mut Self {
-        let value = value.as_ref();
-        if value.bytes().any(|b| EscapedChar::from_byte(b).is_some()) {
-            let mut escaped = EcoString::new();
-            escape_str(value, |s| escaped.push_str(s));
-            self.xml.write_text(&escaped);
-        } else {
-            self.xml.write_text(value);
+    /// Write an element with an XML 1.0 text value and no added whitespace.
+    pub fn text_elem(&mut self, name: &str, value: impl AsRef<str>) {
+        let mut escaped = EcoString::new();
+        for ch in value.as_ref().chars() {
+            match ch {
+                '&' => escaped.push_str("&amp;"),
+                '<' => escaped.push_str("&lt;"),
+                '>' => escaped.push_str("&gt;"),
+                '\r' => escaped.push_str("&#13;"),
+                '\u{0}'..='\u{8}'
+                | '\u{B}'..='\u{C}'
+                | '\u{E}'..='\u{1F}'
+                | '\u{FFFE}'
+                | '\u{FFFF}' => escaped.push('\u{FFFD}'),
+                ch => escaped.push(ch),
+            }
         }
-        self
+        self.xml.start_element(name);
+        self.xml.set_preserve_whitespaces(true);
+        self.xml.write_text(&escaped);
+        self.xml.end_element();
+        self.xml.set_preserve_whitespaces(false);
     }
 }
 
@@ -200,7 +209,7 @@ fn escape_str(mut value: &str, mut append: impl FnMut(&str)) {
     }
 }
 
-/// A character that should be escaped in XML attribute and text values.
+/// A character that should be escaped in XML attribute values.
 #[derive(Copy, Clone)]
 enum EscapedChar {
     /// `&`

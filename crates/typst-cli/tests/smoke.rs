@@ -90,6 +90,101 @@ fn test_compile_no_pdf_tags_deprecated() {
 }
 
 #[test]
+fn test_compile_svg_metadata() {
+    const SVG: &str = "http://www.w3.org/2000/svg";
+    const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    const DC: &str = "http://purl.org/dc/elements/1.1/";
+
+    let project = tempfs();
+    let input = project.write(
+        "metadata.typ",
+        r#"#set text(lang: "en", region: "au")
+#set document(
+  title: "A & <B>",
+  description: "D & <E>",
+  author: ("Z & <A>", "B\r\u{0}"),
+  keywords: ("X & <Y>", "W"),
+)
+Body"#,
+    );
+    let output = project.path().join("metadata.svg");
+    fn child<'a, 'input>(
+        node: roxmltree::Node<'a, 'input>,
+        name: (&str, &str),
+    ) -> roxmltree::Node<'a, 'input> {
+        node.children().find(|child| child.has_tag_name(name)).unwrap()
+    }
+
+    for pretty in [false, true] {
+        let mut command = exec();
+        command.arg("compile");
+        if pretty {
+            command.arg("--pretty");
+        }
+        command.arg(&input).arg(&output).must_succeed();
+
+        let svg = std::fs::read_to_string(&output).unwrap();
+        let xml = roxmltree::Document::parse(&svg).unwrap();
+        let root = xml.root_element();
+        assert_eq!(child(root, (SVG, "title")).text(), Some("A & <B>"));
+        assert_eq!(child(root, (SVG, "desc")).text(), Some("D & <E>"));
+
+        let rdf = child(child(root, (SVG, "metadata")), (RDF, "RDF"));
+        let subject = child(rdf, (RDF, "Description"));
+        assert_eq!(subject.attribute((RDF, "about")), Some(""));
+        assert_eq!(child(subject, (DC, "title")).text(), Some("A & <B>"));
+        assert_eq!(child(subject, (DC, "description")).text(), Some("D & <E>"));
+        assert_eq!(child(subject, (DC, "language")).text(), Some("en-AU"));
+        assert!(!subject.children().any(|node| node.has_tag_name((DC, "format"))));
+
+        let authors = child(child(subject, (DC, "creator")), (RDF, "Seq"));
+        let keywords = child(child(subject, (DC, "subject")), (RDF, "Bag"));
+        let entries = |node: roxmltree::Node<'_, '_>| {
+            node.children()
+                .filter(|node| node.has_tag_name((RDF, "li")))
+                .map(|node| node.text().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(entries(authors), ["Z & <A>", "B\r\u{FFFD}"]);
+        let mut keywords = entries(keywords);
+        keywords.sort_unstable();
+        assert_eq!(keywords, ["W", "X & <Y>"]);
+    }
+}
+
+#[test]
+fn test_compile_svg_creation_timestamp() {
+    let project = tempfs();
+    let output = project.path().join("timestamp.svg");
+    for (date, expected) in [
+        ("auto", Some("1970-01-01T00:00:01Z")),
+        ("none", None),
+        ("datetime(hour: 12, minute: 0, second: 0)", None),
+        ("datetime(year: 2002, month: 11, day: 8)", Some("2002-11-08")),
+        (
+            "datetime(year: 2002, month: 11, day: 8, hour: 9, minute: 4, second: 3)",
+            Some("2002-11-08T09:04:03"),
+        ),
+    ] {
+        let input =
+            project.write("timestamp.typ", format!("#set document(date: {date})"));
+        exec()
+            .arg("compile")
+            .arg("--creation-timestamp=1")
+            .arg(&input)
+            .arg(&output)
+            .must_succeed();
+        let svg = std::fs::read_to_string(&output).unwrap();
+        let xml = roxmltree::Document::parse(&svg).unwrap();
+        let date = xml
+            .descendants()
+            .find(|node| node.has_tag_name(("http://purl.org/dc/elements/1.1/", "date")))
+            .and_then(|node| node.text());
+        assert_eq!(date, expected);
+    }
+}
+
+#[test]
 fn test_compile_png_default_ppi() {
     let project = tempfs();
 
