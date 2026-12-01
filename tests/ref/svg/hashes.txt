@@ -1926,6 +1926,7 @@ b0d567f83f730d9375bb55f80deac21a text-tracking-changed-temporarily
 b46f146af48c1e4345feef93d586f620 text-tracking-mark-placement
 cb01ca96787162811c4990cbd8931559 text-tracking-negative
 889b9feeeaac95230204fbca723d2d55 text-unknown-font-family-warning
+5fcf1dba1d489ea452093e3af6059cb1 thai-word-joiner
 c8ea9b2a845f528dd8db2f99302c4c02 tiling-angle
 b8a5237815c0cf249cf5c2706125704b tiling-angle-with-offset
 0d6f8e3cbef1f3bc137fdda00e3e2a86 tiling-angle-with-relative-offset-and-spacing

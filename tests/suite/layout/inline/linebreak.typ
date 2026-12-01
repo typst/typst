@@ -207,3 +207,8 @@ Alternative »Anführungszeichen« in DE & AT.
 #set page(width: 100pt)
 #set par(justify: true)
 "ประโยค ที่หนึ่ง" ประโยคที่สอง ประโยคที่สาม ที่ห้า!
+
+--- thai-word-joiner paged ---
+#set page(width: 50pt)
+#set text(lang: "th")
+ประกัน\u{2060}ภัยดี
