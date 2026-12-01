@@ -75,7 +75,7 @@ fn check_png_metadata(doc: &PagedDocument, has_metadata: bool) -> Result<(), Str
     let page = doc.pages().first().ok_or("missing page")?;
     let options = RenderOptions::default().resolve(doc.options().get::<PngFormat>());
     let pixmap = typst_render::render(page, &options);
-    let png = typst_render::encode_png(&pixmap, doc.info(), &options)
+    let png = typst_render::encode_png(pixmap, doc.info(), &options)
         .map_err(|err| format!("failed to encode PNG: {err}"))?;
 
     let decoder = png::Decoder::new(Cursor::new(png.as_slice()));

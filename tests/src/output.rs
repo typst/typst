@@ -196,15 +196,10 @@ impl OutputType for Render {
     fn save_live(doc: &Self::Doc, live: &Self::Live) -> impl AsRef<[u8]> {
         // Save live version, possibly rerendering if different scale is
         // requested.
-        let mut pixmap_live = live;
-        let slot;
         let scale = crate::ARGS.scale;
-        if scale != 1.0 {
-            slot = render(doc, scale);
-            pixmap_live = &slot;
-        }
+        let pixmap = if scale == 1.0 { live.clone() } else { render(doc, scale) };
         let options = RenderOptions::default().resolve(doc.options().get::<PngFormat>());
-        typst_render::encode_png(pixmap_live, doc.info(), &options).unwrap()
+        typst_render::encode_png(pixmap, doc.info(), &options).unwrap()
     }
 
     fn make_hash(live: &Self::Live) -> HashedRef {

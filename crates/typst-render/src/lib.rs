@@ -98,7 +98,7 @@ pub fn render_merged(
 /// An explicit document date is interpreted as UTC, with midnight used for
 /// date-only values. A fallback UTC timestamp is used only for `date: auto`.
 pub fn encode_png(
-    pixmap: &sk::Pixmap,
+    pixmap: sk::Pixmap,
     info: &DocumentInfo,
     options: &RenderOptions<Complete>,
 ) -> Result<Vec<u8>, png::EncodingError> {
@@ -112,7 +112,7 @@ pub fn encode_png(
         for chunk in png_text_chunks(info, options.timestamp) {
             writer.write_text_chunk(&chunk)?;
         }
-        writer.write_image_data(&pixmap.clone().take_demultiplied())?;
+        writer.write_image_data(&pixmap.take_demultiplied())?;
         writer.finish()?;
     }
     Ok(buf)
@@ -132,6 +132,11 @@ fn png_text_chunks(
 
     let language = info.locale.custom().map(Locale::rfc_3066);
     let chunk = |keyword: &str, text: &str| {
+        let text = if text.contains('\0') {
+            text.replace('\0', "\u{fffd}")
+        } else {
+            text.to_owned()
+        };
         let mut chunk = png::text_metadata::ITXtChunk::new(keyword, text);
         if let Some(language) = &language {
             chunk.language_tag = language.to_string();

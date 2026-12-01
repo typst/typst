@@ -131,6 +131,20 @@ fn test_compile_png_translucent_pixel() {
 }
 
 #[test]
+fn test_compile_png_metadata_replaces_nul() {
+    let project = tempfs();
+    let input =
+        project.write("metadata.typ", r#"#set document(author: "before\u{0}after")"#);
+    let output = project.path().join("metadata.png");
+    exec().arg("compile").arg(&input).arg(&output).must_succeed();
+
+    project
+        .read("metadata.png")
+        .must_contain("before\u{fffd}after")
+        .must_not_contain("before\0after");
+}
+
+#[test]
 fn test_compile_png_default_ppi() {
     let project = tempfs();
 

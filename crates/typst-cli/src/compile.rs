@@ -503,7 +503,7 @@ fn export_image(
             let export_hash = typst::utils::hash128(&(&options, info));
             export_image_pages(config, document, export_hash, |page, output| {
                 let pixmap = typst_render::render(page, &options);
-                let buf = typst_render::encode_png(&pixmap, info, &options)
+                let buf = typst_render::encode_png(pixmap, info, &options)
                     .map_err(|err| eco_format!("failed to encode PNG file ({err})"))?;
                 output
                     .write(&buf)
