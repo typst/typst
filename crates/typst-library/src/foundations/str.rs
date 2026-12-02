@@ -648,6 +648,45 @@ impl Str {
         trimmed.into()
     }
 
+    /// Pads the string to a minimum length with a fill character.
+    ///
+    /// The length is measured in grapheme clusters. The fill character
+    /// must consist of exactly one grapheme cluster.
+    ///
+    /// ```example
+    /// #"7".pad(3, fill: "0") \
+    /// #"7".pad(3, fill: "0", at: end) \
+    /// #"é".pad(3, fill: "0") \
+    /// #"abc".pad(2)
+    /// ```
+    #[func(since = "0.16.0")]
+    pub fn pad(
+        &self,
+        /// The minimum length of the result, in grapheme clusters.
+        width: usize,
+        /// The grapheme cluster to pad with.
+        #[named]
+        #[default(" ".into())]
+        fill: Str,
+        /// Whether to pad at the `{start}` or `{end}` of the string. Defaults
+        /// to `{start}`.
+        #[named]
+        at: Option<StrSide>,
+    ) -> StrResult<Str> {
+        if fill.as_str().graphemes(true).count() != 1 {
+            bail!("fill must be exactly one grapheme cluster");
+        }
+
+        let len = self.as_str().graphemes(true).count();
+        let padding = fill.repeat(width.saturating_sub(len))?;
+
+        Ok(match at.unwrap_or(StrSide::Start) {
+            StrSide::Start => eco_format!("{}{}", padding.as_str(), self.as_str()),
+            StrSide::End => eco_format!("{}{}", self.as_str(), padding.as_str()),
+        }
+        .into())
+    }
+
     /// Splits a string at matches of a specified pattern and returns an array
     /// of the resulting parts.
     ///
