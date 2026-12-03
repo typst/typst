@@ -1534,7 +1534,7 @@ dependencies = [
 [[package]]
 name = "krilla"
 version = "0.8.2"
-source = "git+https://github.com/LaurenzV/krilla?rev=631e4645c9cdde1bd0bab652b9bf443d603d535a#631e4645c9cdde1bd0bab652b9bf443d603d535a"
+source = "git+https://github.com/LaurenzV/krilla?rev=09cd8eb1c527f1b4afbe145e40288f8d59b4529c#09cd8eb1c527f1b4afbe145e40288f8d59b4529c"
 dependencies = [
  "base64",
  "bumpalo",
@@ -1557,6 +1557,7 @@ dependencies = [
  "smallvec",
  "subsetter",
  "tiny-skia-path",
+ "xmlwriter",
  "xmp-writer",
  "yoke",
  "zune-jpeg",
@@ -1565,7 +1566,7 @@ dependencies = [
 [[package]]
 name = "krilla-svg"
 version = "0.8.1"
-source = "git+https://github.com/LaurenzV/krilla?rev=631e4645c9cdde1bd0bab652b9bf443d603d535a#631e4645c9cdde1bd0bab652b9bf443d603d535a"
+source = "git+https://github.com/LaurenzV/krilla?rev=09cd8eb1c527f1b4afbe145e40288f8d59b4529c#09cd8eb1c527f1b4afbe145e40288f8d59b4529c"
 dependencies = [
  "flate2",
  "fontdb",
@@ -4321,8 +4322,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 [[package]]
 name = "xmp-writer"
 version = "0.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
+source = "git+https://github.com/LaurenzV/xmp-writer?rev=a7be4a596d1c43f032b27ca1ded958b33c8cc038#a7be4a596d1c43f032b27ca1ded958b33c8cc038"
 
 [[package]]
 name = "xz2"
