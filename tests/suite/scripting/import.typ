@@ -347,6 +347,17 @@
 
 This is never reached.
 
+--- import-cyclic-eval-direct eval ---
+// Cylcic import via `eval` of this file.
+// Error: 7-32 cyclic import
+#eval("import \"./import.typ\"")
+
+--- import-cyclic-eval-indirect eval ---
+// Cylcic import via `eval` by importing another file which re-imports this
+// file.
+// Error: "tests/suite/scripting/modules/cycle3-eval.typ" 2:7-2:33 cyclic import
+#eval("import \"./modules/cycle3-eval.typ\"")
+
 --- import-renamed-old-name eval ---
 // Renaming does not import the old name (without items).
 #import "./modules/chap1.typ" as something
