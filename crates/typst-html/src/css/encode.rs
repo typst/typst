@@ -6,6 +6,7 @@ use std::ops::Deref;
 use ecow::{EcoString, EcoVec, eco_format};
 use typst_library::diag::WarningSink;
 use typst_library::layout::{Abs, Angle, Em, Length, Ratio, Rel};
+use typst_library::text::SmartQuotes;
 use typst_library::visualize::{
     Color, Hsl, LinearRgb, Oklab, Oklch, Paint, ProcessColor, Rgb,
 };
@@ -162,6 +163,25 @@ impl<'a> CssWriter<'a> {
 
     fn write_fmt(&mut self, value: impl Display) {
         write!(&mut self.buf, "{value}").unwrap();
+    }
+
+    /// Writes a CSS `<string>` token enclosed in single quotes.
+    ///
+    /// Ref <https://www.w3.org/TR/cssom-1/#serialize-a-string>
+    fn write_string(&mut self, value: &str) {
+        self.buf.push('\'');
+        for c in value.chars() {
+            match c {
+                '\0' => self.buf.push('\u{FFFD}'),
+                '\'' => self.buf.push_str("\\'"),
+                '\\' => self.buf.push_str("\\\\"),
+                '\x01'..='\x1f' | '\x7f' => {
+                    write!(&mut self.buf, "\\{:x} ", c as u32).unwrap();
+                }
+                _ => self.buf.push(c),
+            }
+        }
+        self.buf.push('\'');
     }
 
     fn ignored(&mut self, what: &str) {
@@ -481,6 +501,18 @@ impl ToCss for Hsl {
 impl ToCss for property::Display {
     fn emit(&self, w: &mut CssWriter) {
         w.write(self.as_str());
+    }
+}
+
+impl ToCss for SmartQuotes<'_> {
+    fn emit(&self, w: &mut CssWriter) {
+        w.write_string(self.double_open);
+        w.write(" ");
+        w.write_string(self.double_close);
+        w.write(" ");
+        w.write_string(self.single_open);
+        w.write(" ");
+        w.write_string(self.single_close);
     }
 }
 

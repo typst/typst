@@ -389,6 +389,13 @@ pub struct SmartQuoteDict {
     single: Smart<SmartQuoteSet>,
 }
 
+impl SmartQuoteDict {
+    /// Whether both double and single quotes are set to `auto`.
+    pub fn is_auto(&self) -> bool {
+        self.double.is_auto() && self.single.is_auto()
+    }
+}
+
 cast! {
     SmartQuoteDict,
     self => dict! { "double" => self.double, "single" => self.single }.into_value(),
