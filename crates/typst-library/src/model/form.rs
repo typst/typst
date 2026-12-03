@@ -1092,15 +1092,15 @@ pub enum TextboxKind {
 ///
 /// // Dropdown
 /// #form.choice(
-///    options: options,
-///    value: "Chocolate",
+///   options: options,
+///   value: "Chocolate",
 /// )
 ///
 /// // Listbox
 /// #form.choice(
-///    options: options,
-///    multiple: true,
-///    value: ("Chocolate", "Raspberry"),
+///   options: options,
+///   multiple: true,
+///   value: ("Chocolate", "Raspberry"),
 /// )
 /// >>> ]
 /// ```
