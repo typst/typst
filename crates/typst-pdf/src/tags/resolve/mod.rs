@@ -1,8 +1,7 @@
 use std::num::NonZeroU16;
 
 use ecow::EcoVec;
-use krilla::tagging::{self as kt, Node, Tag, TagKind};
-use krilla::tagging::{Identifier, TagTree};
+use krilla::tagging::{self as kt, Identifier, Node, Tag, TagKind, TagTree};
 use smallvec::SmallVec;
 use typst_library::diag::{At, SourceDiagnostic, SourceResult, error};
 use typst_library::format::Complete;
@@ -282,8 +281,7 @@ fn build_group_tag(rs: &mut Resolver, group: &Group) -> Option<TagKind> {
         GroupKind::Artifact(_) => return None,
         GroupKind::LogicalParent(_) => return None,
         GroupKind::LogicalChild(_, _) => return None,
-        GroupKind::Outline(_, _) => Tag::TOC.into(),
-        GroupKind::OutlineEntry(_, _) => Tag::TOCI.into(),
+        GroupKind::OutlineEntry(_) => Tag::TOCI.into(),
         GroupKind::Table(id, _, _) => rs.ctx.tables.get(*id).build_tag(),
         GroupKind::TableCell(_, tag, _) => rs.tags.take(*tag),
         GroupKind::Grid(_, _) => Tag::Div.into(),
@@ -307,6 +305,7 @@ fn build_group_tag(rs: &mut Resolver, group: &Group) -> Option<TagKind> {
             Tag::Formula(alt).with_placement(placement).into()
         }
         GroupKind::Link(_, _) => Tag::Link.into(),
+        GroupKind::FormField(_) => Tag::Form.into(),
         GroupKind::CodeBlock(_) => {
             Tag::Code.with_placement(Some(kt::Placement::Block)).into()
         }

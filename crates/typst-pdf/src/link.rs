@@ -5,12 +5,12 @@ use krilla::geom as kg;
 use typst_library::diag::{At, ExpectInternal, SourceResult, bail};
 use typst_library::introspection::PagedPosition;
 use typst_library::layout::{Abs, Point, Size};
-use typst_library::model::{Destination, ResolvedLink};
+use typst_library::model::{Destination, Linkage, ResolvedLink};
 use typst_syntax::Span;
 
 use crate::convert::{FrameContext, GlobalContext, PageIndexConverter};
 use crate::tags::{self, AnnotationId, GroupId};
-use crate::util::PointExt;
+use crate::util::{PointExt, RectExt, bounding_box};
 
 pub(crate) struct LinkAnnotation {
     pub kind: LinkAnnotationKind,
@@ -28,12 +28,12 @@ pub(crate) enum LinkAnnotationKind {
 }
 
 pub(crate) fn handle_link(
-    fc: &mut FrameContext,
     gc: &mut GlobalContext,
-    dest: &Destination,
+    fc: &mut FrameContext,
+    link: &Linkage,
     size: Size,
 ) -> SourceResult<()> {
-    let target = match dest {
+    let target = match &link.dest {
         Destination::Url(u) => {
             Target::Action(Action::Link(LinkAction::new(u.to_string())))
         }
@@ -74,9 +74,18 @@ pub(crate) fn handle_link(
         }
     };
 
-    let rect = bounding_box(fc, size);
+    let rect = bounding_box(fc, size).to_krilla().unwrap();
 
     if tags::disabled(gc) {
+        if let Some(widget_span) = gc.tags.in_widget {
+            bail!(
+                widget_span,
+                "form fields may not contain links";
+                hint: "a link was used within this form field";
+                hint: "references, citations, and footnotes \
+                       are also considered links in PDF";
+            );
+        }
         if gc.tags.in_tiling
             && let Some(accessibility) = gc.options.validators().accessibility()
         {
@@ -103,7 +112,7 @@ pub(crate) fn handle_link(
         return Ok(());
     }
 
-    let (group_id, link) = (gc.tags.tree.parent_link())
+    let (group_id, link) = (gc.tags.tree.parent_link(link.origin))
         .expect_internal("expected link ancestor in logical tree")
         .at(Span::detached())?;
     let alt = link.alt.as_ref().map(Into::into);
@@ -163,32 +172,6 @@ pub(crate) fn handle_link(
     }
 
     Ok(())
-}
-
-/// Compute the bounding box of the transformed rectangle for this frame.
-fn bounding_box(fc: &FrameContext, size: Size) -> kg::Rect {
-    let pos = Point::zero();
-    let points = [
-        pos + Point::with_y(size.y),
-        pos + size.to_point(),
-        pos + Point::with_x(size.x),
-        pos,
-    ];
-
-    let mut min_x = f32::INFINITY;
-    let mut min_y = f32::INFINITY;
-    let mut max_x = f32::NEG_INFINITY;
-    let mut max_y = f32::NEG_INFINITY;
-
-    for point in points {
-        let p = point.transform(fc.state().transform()).to_krilla();
-        min_x = min_x.min(p.x);
-        min_y = min_y.min(p.y);
-        max_x = max_x.max(p.x);
-        max_y = max_y.max(p.y);
-    }
-
-    kg::Rect::from_ltrb(min_x, min_y, max_x, max_y).unwrap()
 }
 
 /// Turns a position link into a PDF XYZ destination.

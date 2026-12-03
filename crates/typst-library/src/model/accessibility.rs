@@ -1,7 +1,6 @@
 use typst_macros::{Cast, elem};
 
-use crate::diag::SourceResult;
-use crate::diag::bail;
+use crate::diag::{SourceResult, bail};
 use crate::engine::Engine;
 use crate::foundations::{Args, Construct, Content, NativeElement};
 
@@ -131,7 +130,7 @@ macro_rules! pdf_marker_tag {
 
 pdf_marker_tag! {
     /// `TOC`.
-    OutlineBody,
+    Outline,
     /// `L` bibliography list.
     Bibliography(numbered: bool),
     /// `LBody` wrapping `BibEntry`.

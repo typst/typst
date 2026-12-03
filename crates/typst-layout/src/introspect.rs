@@ -196,10 +196,17 @@ impl PagedIntrospectorBuilder {
                         self.discover_frame(&group.frame, ts, to_pos);
                     }
                 }
-                FrameItem::Link(dest, _) => {
-                    if let Destination::Location(loc) = dest {
-                        self.frame_link_targets.insert(*loc);
+                FrameItem::Link(link, _) => {
+                    if let Destination::Location(loc) = link.dest {
+                        self.frame_link_targets.insert(loc);
                     }
+                }
+                FrameItem::FormField(widget) => {
+                    self.discover_frame(
+                        &widget.appearance.primary_body().normal,
+                        ts,
+                        to_pos,
+                    );
                 }
                 FrameItem::Text(..) | FrameItem::Shape(..) | FrameItem::Image(..) => {}
             }

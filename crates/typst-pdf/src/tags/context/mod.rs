@@ -4,39 +4,36 @@ use ecow::EcoString;
 use krilla::geom as kg;
 use krilla::tagging::{BBox, Identifier, Node, TagKind};
 use typst_library::layout::{Abs, Point, Rect};
+use typst_syntax::Span;
 
 use crate::convert::FrameContext;
 use crate::tags::context::figure::build_figure;
 use crate::tags::context::grid::build_grid;
 use crate::tags::context::table::build_table;
 use crate::tags::groups::GroupKind;
-use crate::tags::tree::ResolvedTextAttrs;
-use crate::tags::tree::Tree;
+use crate::tags::tree::{ResolvedTextAttrs, Tree};
 use crate::tags::util::{Id, IdVec, PropertyOptRef};
-use crate::util::AbsExt;
 
 pub use crate::tags::context::figure::FigureCtx;
 pub use crate::tags::context::grid::GridCtx;
 pub use crate::tags::context::list::ListCtx;
-pub use crate::tags::context::outline::OutlineCtx;
 pub use crate::tags::context::table::TableCtx;
 
 mod figure;
 mod grid;
 mod list;
-mod outline;
 mod table;
 
 pub type TableId = Id<TableCtx>;
 pub type GridId = Id<GridCtx>;
 pub type FigureId = Id<FigureCtx>;
 pub type ListId = Id<ListCtx>;
-pub type OutlineId = Id<OutlineCtx>;
 pub type BBoxId = Id<BBoxCtx>;
 pub type TagId = Id<TagKind>;
 pub type AnnotationId = Id<krilla::annotation::Annotation>;
 
 pub struct Tags {
+    pub in_widget: Option<Span>,
     pub in_tiling: bool,
     pub tree: Tree,
     /// A list of placeholders for annotations in the tag tree.
@@ -46,6 +43,7 @@ pub struct Tags {
 impl Tags {
     pub fn new(tree: Tree) -> Self {
         Self {
+            in_widget: None,
             in_tiling: false,
             tree,
             annotations: Annotations::new(),
@@ -68,7 +66,6 @@ pub struct Ctx {
     pub grids: IdVec<GridCtx>,
     pub figures: IdVec<FigureCtx>,
     pub lists: IdVec<ListCtx>,
-    pub outlines: IdVec<OutlineCtx>,
     pub bboxes: IdVec<BBoxCtx>,
 }
 
@@ -79,7 +76,6 @@ impl Ctx {
             grids: IdVec::new(),
             figures: IdVec::new(),
             lists: IdVec::new(),
-            outlines: IdVec::new(),
             bboxes: IdVec::new(),
         }
     }
@@ -200,10 +196,10 @@ impl BBoxCtx {
     pub fn to_krilla(&self) -> Option<BBox> {
         let (page_idx, rect) = self.rect?;
         let rect = kg::Rect::from_ltrb(
-            rect.min.x.to_f32(),
-            rect.min.y.to_f32(),
-            rect.max.x.to_f32(),
-            rect.max.y.to_f32(),
+            rect.min.x.to_pt_f32(),
+            rect.min.y.to_pt_f32(),
+            rect.max.x.to_pt_f32(),
+            rect.max.y.to_pt_f32(),
         )
         .unwrap();
         Some(BBox::new(page_idx, rect))

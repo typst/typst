@@ -17,6 +17,7 @@ use typst_library::foundations::Packed;
 use typst_library::introspection::Location;
 use typst_library::layout::Inherit;
 use typst_library::model::LinkMarker;
+use typst_syntax::Span;
 
 pub use build::build;
 pub use text::{ResolvedTextAttrs, TextAttr, resolve_text_attrs};
@@ -50,19 +51,32 @@ impl Tree {
         self.progressions[self.prog_cursor]
     }
 
-    /// Find the lowest link ancestor in the tree.
-    pub fn parent_link(&self) -> Option<(GroupId, &Packed<LinkMarker>)> {
-        let mut current = self.current();
+    /// Find a link ancestor in the tree.
+    pub fn parent_link(&self, loc: Location) -> Option<(GroupId, &Packed<LinkMarker>)> {
+        let located = self.groups.by_loc(&loc)?;
 
+        // Links are breakable, thus there can be multiple groups that are
+        // mapped to the same location. So we look for a group that is both an
+        // ancestor *and* in the list of groups associated with the location.
+        let mut current = self.current();
         while current != GroupId::INVALID {
             let group = self.groups.get(current);
-            if let Some(link) = group.kind.as_link() {
+            if let Some(link) = group.kind.as_link()
+                && located.ids().contains(&current)
+            {
                 return Some((current, link));
             }
             current = group.parent;
         }
 
         None
+    }
+
+    /// Find the form field ancestor in the tree (must be the current group).
+    pub fn parent_form_field(&self) -> Option<(GroupId, Span)> {
+        let current = self.current();
+        let group = self.groups.get(current);
+        group.kind.is_form_field().then_some((current, group.span))
     }
 
     /// Find the highest artifact ancestor in the tree.
@@ -438,7 +452,7 @@ fn close_group(tree: &mut Tree, surface: &mut Surface, id: GroupId) -> GroupId {
             // multiple parent groups with the same location, only insert the
             // children for the first parent group.
             if let Some(located) = tree.groups.by_loc(&loc)
-                && located.id == id
+                && located.id() == id
                 && let Some(children) = tree.logical_children.get(&loc)
             {
                 tree.groups.push_groups(id, children);
@@ -479,19 +493,8 @@ fn close_group(tree: &mut Tree, surface: &mut Surface, id: GroupId) -> GroupId {
                 tree.groups.push_group(direct_parent, id);
             }
         }
-        GroupKind::Outline(..) => {
+        GroupKind::OutlineEntry(_) => {
             tree.groups.push_group(direct_parent, id);
-        }
-        GroupKind::OutlineEntry(entry, _) => {
-            if let GroupKind::Outline(outline, _) = tree.groups.get(semantic_parent).kind
-            {
-                let outline_ctx = tree.ctx.outlines.get_mut(outline);
-                let entry = entry.clone();
-                tree.groups.get_mut(id).parent = semantic_parent;
-                outline_ctx.insert(&mut tree.groups, semantic_parent, entry, id);
-            } else {
-                tree.groups.push_group(direct_parent, id);
-            }
         }
         GroupKind::Table(..) => {
             tree.groups.push_group(direct_parent, id);
@@ -605,6 +608,9 @@ fn close_group(tree: &mut Tree, surface: &mut Surface, id: GroupId) -> GroupId {
                 parent = tree.groups.push_tag(parent, Tag::Reference);
             }
             tree.groups.push_group(parent, id);
+        }
+        GroupKind::FormField(..) => {
+            tree.groups.push_group(direct_parent, id);
         }
         GroupKind::CodeBlock(..) => {
             tree.groups.push_group(direct_parent, id);
