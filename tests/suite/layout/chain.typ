@@ -149,6 +149,11 @@
 #chain.slot("story", width: 4em, height: 25pt)
 #text(size: 5pt, chain.slot("story", width: 8em, height: 25pt))
 
+--- chain-html html ---
+// In HTML, the content stays where the chain is written.
+#chain("story")[= Story]
+#chain.slot("story", width: 20pt, height: 20pt)
+
 --- chain-footnote paged ---
 // Footnotes in a chain move to the page of the slot that shows them.
 #set page(width: 120pt, height: 100pt, margin: 5pt)

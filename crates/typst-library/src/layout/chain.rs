@@ -19,6 +19,9 @@ use crate::layout::{Length, Size};
 /// active at a slot do not. A @colbreak in the content moves the rest of it to
 /// the next slot.
 ///
+/// In HTML export, the content of a chain stays where the chain is written and
+/// its slots show nothing.
+///
 /// = Example <example>
 /// ```example
 /// #set page(height: 130pt)
