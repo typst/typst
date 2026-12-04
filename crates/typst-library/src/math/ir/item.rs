@@ -726,14 +726,10 @@ pub struct ScriptsItem<'a> {
     pub top: Option<MathItem<'a>>,
     /// The bottom attachment (limit below).
     pub bottom: Option<MathItem<'a>>,
-    /// The top-left attachment (pre-superscript).
-    pub top_left: Option<MathItem<'a>>,
-    /// The bottom-left attachment (pre-subscript).
-    pub bottom_left: Option<MathItem<'a>>,
-    /// The top-right attachment (post-superscript).
-    pub top_right: Option<MathItem<'a>>,
-    /// The bottom-right attachment (post-subscript).
-    pub bottom_right: Option<MathItem<'a>>,
+    /// The columns of scripts before the base, from left to right.
+    pub pre: Vec<ScriptColumn<'a>>,
+    /// The columns of scripts after the base, from left to right.
+    pub post: Vec<ScriptColumn<'a>>,
 }
 
 impl<'a> ScriptsItem<'a> {
@@ -744,23 +740,33 @@ impl<'a> ScriptsItem<'a> {
         base: MathItem<'a>,
         top: Option<MathItem<'a>>,
         bottom: Option<MathItem<'a>>,
-        top_left: Option<MathItem<'a>>,
-        bottom_left: Option<MathItem<'a>>,
-        top_right: Option<MathItem<'a>>,
-        bottom_right: Option<MathItem<'a>>,
+        pre: Vec<ScriptColumn<'a>>,
+        post: Vec<ScriptColumn<'a>>,
         styles: StyleChain<'a>,
     ) -> MathItem<'a> {
         let props = MathProperties::new(styles, base.raw_class(), Span::detached());
-        let kind = MathKind::Scripts(Box::new(Self {
-            base,
-            top,
-            bottom,
-            top_left,
-            bottom_left,
-            top_right,
-            bottom_right,
-        }));
+        let kind = MathKind::Scripts(Box::new(Self { base, top, bottom, pre, post }));
         MathComponent { kind, props, styles }.into()
+    }
+}
+
+/// A superscript stacked over a subscript, one column of a [`ScriptsItem`].
+#[derive(Debug)]
+pub struct ScriptColumn<'a> {
+    /// The superscript.
+    pub sup: Option<MathItem<'a>>,
+    /// The subscript.
+    pub sub: Option<MathItem<'a>>,
+}
+
+impl<'a> ScriptColumn<'a> {
+    /// The columns for at most one superscript and one subscript on one side
+    /// of the base: none if both are absent and one otherwise.
+    pub(crate) fn single(
+        sup: Option<MathItem<'a>>,
+        sub: Option<MathItem<'a>>,
+    ) -> Vec<Self> {
+        if sup.is_none() && sub.is_none() { vec![] } else { vec![Self { sup, sub }] }
     }
 }
 

@@ -585,10 +585,8 @@ fn resolve_inner_attach<'a>(
         base,
         top,
         bottom,
-        top_left,
-        bottom_left,
-        top_right,
-        bottom_right,
+        ScriptColumn::single(top_left, bottom_left),
+        ScriptColumn::single(top_right, bottom_right),
         styles,
     ))
 }
@@ -1579,30 +1577,12 @@ fn resolve_underoverspreader<'a>(
         Position::Below => {
             let under_styles = ctx.chain_styles(styles, style_for_subscript(styles));
             let annotation = ctx.resolve_into_item(annotation, under_styles)?;
-            ScriptsItem::create(
-                base,
-                None,
-                Some(annotation),
-                None,
-                None,
-                None,
-                None,
-                styles,
-            )
+            ScriptsItem::create(base, None, Some(annotation), vec![], vec![], styles)
         }
         Position::Above => {
             let over_styles = ctx.chain_styles(styles, style_for_superscript(styles));
             let annotation = ctx.resolve_into_item(annotation, over_styles)?;
-            ScriptsItem::create(
-                base,
-                Some(annotation),
-                None,
-                None,
-                None,
-                None,
-                None,
-                styles,
-            )
+            ScriptsItem::create(base, Some(annotation), None, vec![], vec![], styles)
         }
     };
 
