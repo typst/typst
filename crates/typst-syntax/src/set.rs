@@ -108,6 +108,7 @@ pub const ATOMIC_CODE_EXPR: SyntaxSet = syntax_set!(
     Show,
     Context,
     If,
+    Match,
     While,
     For,
     Import,
@@ -153,6 +154,15 @@ pub const PATTERN: SyntaxSet =
 
 /// Syntax kinds that can start a pattern leaf.
 pub const PATTERN_LEAF: SyntaxSet = ATOMIC_CODE_EXPR;
+
+/// Syntax kinds that can start a pattern in a match arm.
+pub const MATCH_PATTERN: SyntaxSet = PATTERN.add(SyntaxKind::Minus);
+
+/// Syntax kinds that can start a destructuring item in a match arm.
+pub const MATCH_DESTRUCTURING_ITEM: SyntaxSet = MATCH_PATTERN.add(SyntaxKind::Dots);
+
+/// Syntax kinds that can start a pattern leaf in a match arm.
+pub const MATCH_PATTERN_LEAF: SyntaxSet = PATTERN_LEAF.add(SyntaxKind::Minus);
 
 #[cfg(test)]
 mod tests {

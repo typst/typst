@@ -141,6 +141,7 @@ impl Eval for ast::Expr<'_> {
             Self::ShowRule(_) => bail!(forbidden("show")),
             Self::Contextual(v) => v.eval(vm).map(Value::Content),
             Self::Conditional(v) => v.eval(vm),
+            Self::Match(v) => v.eval(vm),
             Self::WhileLoop(v) => v.eval(vm),
             Self::ForLoop(v) => v.eval(vm),
             Self::ModuleImport(v) => v.eval(vm),

@@ -243,6 +243,7 @@ pub fn highlight(node: &LinkedNode) -> Option<Tag> {
         SyntaxKind::SlashEq => Some(Tag::Operator),
         SyntaxKind::Dots => Some(Tag::Operator),
         SyntaxKind::Arrow => Some(Tag::Operator),
+        SyntaxKind::Pipe => Some(Tag::Operator),
         SyntaxKind::Root => Some(Tag::MathOperator),
         SyntaxKind::Bang => None,
 
@@ -257,6 +258,7 @@ pub fn highlight(node: &LinkedNode) -> Option<Tag> {
         SyntaxKind::Context => Some(Tag::Keyword),
         SyntaxKind::If => Some(Tag::Keyword),
         SyntaxKind::Else => Some(Tag::Keyword),
+        SyntaxKind::Match => Some(Tag::Keyword),
         SyntaxKind::For => Some(Tag::Keyword),
         SyntaxKind::In => Some(Tag::Keyword),
         SyntaxKind::While => Some(Tag::Keyword),
@@ -294,6 +296,8 @@ pub fn highlight(node: &LinkedNode) -> Option<Tag> {
         SyntaxKind::ShowRule => None,
         SyntaxKind::Contextual => None,
         SyntaxKind::Conditional => None,
+        SyntaxKind::MatchExpr => None,
+        SyntaxKind::MatchArm => None,
         SyntaxKind::WhileLoop => None,
         SyntaxKind::ForLoop => None,
         SyntaxKind::ModuleImport => None,
@@ -305,6 +309,7 @@ pub fn highlight(node: &LinkedNode) -> Option<Tag> {
         SyntaxKind::LoopContinue => None,
         SyntaxKind::FuncReturn => None,
         SyntaxKind::Destructuring => None,
+        SyntaxKind::OrPattern => None,
         SyntaxKind::DestructAssignment => None,
 
         SyntaxKind::Shebang => Some(Tag::Comment),

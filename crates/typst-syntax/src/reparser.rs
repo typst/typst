@@ -650,6 +650,19 @@ mod tests {
             Incr("{//\n g(x) \n}"),
         );
         test("a#[]b", Edit::After("["), "[hey]", Incr("[[hey]]"));
+        test("a #match x {\n 1 => [b] \n} c", Edit::After("b"), "d", Incr("[bd]"));
+        test(
+            "a #match x { 1 => 2 } c",
+            Edit::After("1"),
+            " | 3",
+            Incr("a #match x { 1 | 3 => 2 } "),
+        );
+        test(
+            "#{ match x { y if y => 2 } }",
+            Edit::After("if y"),
+            " > 0",
+            Incr("{ match x { y if y > 0 => 2 } }"),
+        );
     }
 
     /// Test unclosed strings/blocks in embedded code.

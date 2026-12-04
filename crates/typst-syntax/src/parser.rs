@@ -668,7 +668,7 @@ fn code_primary(p: &mut Parser, atomic: bool) {
     match p.current() {
         SyntaxKind::Ident => {
             p.eat();
-            if !atomic && p.at(SyntaxKind::Arrow) {
+            if !atomic && !p.arrow_ends_expr && p.at(SyntaxKind::Arrow) {
                 p.wrap(m, SyntaxKind::Params);
                 p.assert(SyntaxKind::Arrow);
                 code_expr(p);
@@ -677,7 +677,7 @@ fn code_primary(p: &mut Parser, atomic: bool) {
         }
         SyntaxKind::Underscore if !atomic => {
             p.eat();
-            if p.at(SyntaxKind::Arrow) {
+            if !p.arrow_ends_expr && p.at(SyntaxKind::Arrow) {
                 p.wrap(m, SyntaxKind::Params);
                 p.eat();
                 code_expr(p);
@@ -699,6 +699,7 @@ fn code_primary(p: &mut Parser, atomic: bool) {
         SyntaxKind::Show => show_rule(p),
         SyntaxKind::Context => contextual(p, atomic),
         SyntaxKind::If => conditional(p),
+        SyntaxKind::Match => match_expr(p),
         SyntaxKind::While => while_loop(p),
         SyntaxKind::For => for_loop(p),
         SyntaxKind::Import => module_import(p),
@@ -781,7 +782,7 @@ fn let_binding(p: &mut Parser) {
             closure = true;
         }
     } else {
-        pattern(p, false, &mut FxHashSet::default(), None);
+        pattern(p, PatternMode::Binding, &mut FxHashSet::default(), None);
         other = true;
     }
 
@@ -859,6 +860,58 @@ fn conditional(p: &mut Parser) {
     p.wrap(m, SyntaxKind::Conditional);
 }
 
+/// Parses a match expression: `match x { 0 => "zero", n => "other" }`.
+fn match_expr(p: &mut Parser) {
+    let m = p.marker();
+    p.assert(SyntaxKind::Match);
+    code_expr(p);
+
+    if p.at(SyntaxKind::LeftBrace) {
+        let open = p.marker();
+        p.with_nl_mode(AtNewline::Continue, |p| {
+            p.assert(SyntaxKind::LeftBrace);
+
+            while !p.current().is_terminator() {
+                if !p.at_set(set::MATCH_PATTERN) {
+                    p.unexpected();
+                    continue;
+                }
+
+                match_arm(p);
+
+                if !p.current().is_terminator() {
+                    p.expect(SyntaxKind::Comma);
+                }
+            }
+
+            p.expect_closing_delimiter(open, SyntaxKind::RightBrace);
+        });
+    } else {
+        p.expected("match arms");
+    }
+
+    p.wrap(m, SyntaxKind::MatchExpr);
+}
+
+/// Parses a match arm: `n if n > 0 => "positive"`.
+fn match_arm(p: &mut Parser) {
+    let m = p.marker();
+    pattern(p, PatternMode::Match, &mut FxHashSet::default(), None);
+
+    if p.eat_if(SyntaxKind::If) {
+        p.arrow_ends_expr = true;
+        code_expr(p);
+        p.arrow_ends_expr = false;
+    }
+
+    // Parse the body even without an arrow, assuming it was forgotten.
+    if p.expect(SyntaxKind::Arrow) || p.at_set(set::CODE_EXPR) {
+        code_expr(p);
+    }
+
+    p.wrap(m, SyntaxKind::MatchArm);
+}
+
 /// Parses a while loop: `while x { y }`.
 fn while_loop(p: &mut Parser) {
     let m = p.marker();
@@ -874,14 +927,14 @@ fn for_loop(p: &mut Parser) {
     p.assert(SyntaxKind::For);
 
     let mut seen = FxHashSet::default();
-    pattern(p, false, &mut seen, None);
+    pattern(p, PatternMode::Binding, &mut seen, None);
 
     if p.at(SyntaxKind::Comma) {
         let node = p.eat_and_get();
         node.unexpected();
         node.hint("destructuring patterns must be wrapped in parentheses");
         if p.at_set(set::PATTERN) {
-            pattern(p, false, &mut seen, None);
+            pattern(p, PatternMode::Binding, &mut seen, None);
         }
     }
 
@@ -1022,7 +1075,7 @@ fn expr_with_paren(p: &mut Parser, atomic: bool) {
     // again, we can then just restore this result. In this way, no
     // parenthesized expression is parsed more than twice, leading to a worst
     // case running time of O(2n).
-    if p.at(SyntaxKind::Arrow) {
+    if p.at(SyntaxKind::Arrow) && !p.arrow_ends_expr {
         p.restore(checkpoint);
         let m = p.marker();
         params(p);
@@ -1034,7 +1087,11 @@ fn expr_with_paren(p: &mut Parser, atomic: bool) {
     } else if p.at(SyntaxKind::Eq) && kind != SyntaxKind::Parenthesized {
         p.restore(checkpoint);
         let m = p.marker();
-        destructuring_or_parenthesized(p, true, &mut FxHashSet::default());
+        destructuring_or_parenthesized(
+            p,
+            PatternMode::Reassignment,
+            &mut FxHashSet::default(),
+        );
         if !p.expect(SyntaxKind::Eq) {
             return;
         }
@@ -1279,7 +1336,7 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
     // Parses argument sink: `..sink`.
     if p.eat_if(SyntaxKind::Dots) {
         if p.at_set(set::PATTERN_LEAF) {
-            pattern_leaf(p, false, seen, Some("parameter"));
+            pattern_leaf(p, PatternMode::Binding, seen, Some("parameter"));
         }
         p.wrap(m, SyntaxKind::Spread);
         if mem::replace(sink, true) {
@@ -1290,7 +1347,7 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
 
     // Parses a normal positional parameter or a parameter name.
     let was_at_pat = p.at_set(set::PATTERN);
-    pattern(p, false, seen, Some("parameter"));
+    pattern(p, PatternMode::Binding, seen, Some("parameter"));
 
     // Parses a named parameter: `thickness: 12pt`.
     if p.eat_if(SyntaxKind::Colon) {
@@ -1304,10 +1361,101 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
     }
 }
 
-/// Parses a binding or reassignment pattern.
+/// What a pattern is used for, which decides what its leaves may be.
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+enum PatternMode {
+    /// A `let`, `for`, or parameter pattern. Leaves are identifiers to bind.
+    Binding,
+    /// A destructuring assignment. Leaves are expressions to assign to.
+    Reassignment,
+    /// A match arm. Leaves are identifiers to bind or literals to compare
+    /// against, and alternatives can be joined with `|`.
+    Match,
+}
+
+impl PatternMode {
+    /// The kinds that can start a pattern in this mode.
+    fn start_set(self) -> SyntaxSet {
+        match self {
+            Self::Match => set::MATCH_PATTERN,
+            Self::Binding | Self::Reassignment => set::PATTERN,
+        }
+    }
+
+    /// The kinds that can start a destructuring item in this mode.
+    fn item_set(self) -> SyntaxSet {
+        match self {
+            Self::Match => set::MATCH_DESTRUCTURING_ITEM,
+            Self::Binding | Self::Reassignment => set::DESTRUCTURING_ITEM,
+        }
+    }
+
+    /// The kinds that can start a pattern leaf in this mode.
+    fn leaf_set(self) -> SyntaxSet {
+        match self {
+            Self::Match => set::MATCH_PATTERN_LEAF,
+            Self::Binding | Self::Reassignment => set::PATTERN_LEAF,
+        }
+    }
+}
+
+/// Parses a pattern.
 fn pattern<'s>(
     p: &mut Parser<'s>,
-    reassignment: bool,
+    mode: PatternMode,
+    seen: &mut FxHashSet<&'s str>,
+    dupe: Option<&'s str>,
+) {
+    if mode == PatternMode::Match {
+        or_pattern(p, seen);
+    } else {
+        single_pattern(p, mode, seen, dupe);
+    }
+}
+
+/// Parses a match pattern with optional alternatives: `1 | 2 | n`.
+fn or_pattern<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>) {
+    let m = p.marker();
+    let outer = seen.clone();
+    let mut first: Option<FxHashSet<&'s str>> = None;
+    let mut count = 0;
+
+    loop {
+        let alt = p.marker();
+        let mut alt_seen = outer.clone();
+        single_pattern(p, PatternMode::Match, &mut alt_seen, None);
+        count += 1;
+
+        let names: FxHashSet<&'s str> = alt_seen.difference(&outer).copied().collect();
+        match &first {
+            None => first = Some(names),
+            Some(expected) => {
+                let mut unbound: Vec<_> =
+                    expected.symmetric_difference(&names).copied().collect();
+                unbound.sort_unstable();
+                if let Some(name) = unbound.first() {
+                    p[alt].convert_to_error(eco_format!(
+                        "variable `{name}` is not bound in all alternatives"
+                    ));
+                }
+            }
+        }
+
+        if !p.eat_if(SyntaxKind::Pipe) {
+            break;
+        }
+    }
+
+    seen.extend(first.unwrap_or_default());
+    if count > 1 {
+        p.wrap(m, SyntaxKind::OrPattern);
+    }
+}
+
+/// Parses a pattern without alternatives.
+fn single_pattern<'s>(
+    p: &mut Parser<'s>,
+    mode: PatternMode,
     seen: &mut FxHashSet<&'s str>,
     dupe: Option<&'s str>,
 ) {
@@ -1315,15 +1463,15 @@ fn pattern<'s>(
 
     match p.current() {
         SyntaxKind::Underscore => p.eat(),
-        SyntaxKind::LeftParen => destructuring_or_parenthesized(p, reassignment, seen),
-        _ => pattern_leaf(p, reassignment, seen, dupe),
+        SyntaxKind::LeftParen => destructuring_or_parenthesized(p, mode, seen),
+        _ => pattern_leaf(p, mode, seen, dupe),
     }
 }
 
 /// Parses a destructuring pattern or just a parenthesized pattern.
 fn destructuring_or_parenthesized<'s>(
     p: &mut Parser<'s>,
-    reassignment: bool,
+    mode: PatternMode,
     seen: &mut FxHashSet<&'s str>,
 ) {
     let mut sink = false;
@@ -1335,12 +1483,12 @@ fn destructuring_or_parenthesized<'s>(
         p.assert(SyntaxKind::LeftParen);
 
         while !p.current().is_terminator() {
-            if !p.at_set(set::DESTRUCTURING_ITEM) {
+            if !p.at_set(mode.item_set()) {
                 p.unexpected();
                 continue;
             }
 
-            destructuring_item(p, reassignment, seen, &mut maybe_just_parens, &mut sink);
+            destructuring_item(p, mode, seen, &mut maybe_just_parens, &mut sink);
             count += 1;
 
             if !p.current().is_terminator() && p.expect(SyntaxKind::Comma) {
@@ -1361,7 +1509,7 @@ fn destructuring_or_parenthesized<'s>(
 /// Parses an item in a destructuring pattern.
 fn destructuring_item<'s>(
     p: &mut Parser<'s>,
-    reassignment: bool,
+    mode: PatternMode,
     seen: &mut FxHashSet<&'s str>,
     maybe_just_parens: &mut bool,
     sink: &mut bool,
@@ -1370,8 +1518,11 @@ fn destructuring_item<'s>(
 
     // Parse destructuring sink: `..rest`.
     if p.eat_if(SyntaxKind::Dots) {
-        if p.at_set(set::PATTERN_LEAF) {
-            pattern_leaf(p, reassignment, seen, None);
+        // A sink in a match pattern collects the rest, so it can only bind.
+        let sink_mode =
+            if mode == PatternMode::Match { PatternMode::Binding } else { mode };
+        if p.at_set(sink_mode.leaf_set()) {
+            pattern_leaf(p, sink_mode, seen, None);
         }
         p.wrap(m, SyntaxKind::Spread);
         if mem::replace(sink, true) {
@@ -1381,14 +1532,14 @@ fn destructuring_item<'s>(
     }
 
     // Parse a normal positional pattern or a destructuring key.
-    let was_at_pat = p.at_set(set::PATTERN);
+    let was_at_pat = p.at_set(mode.start_set());
 
     // We must use a full checkpoint here (can't just clone the lexer) because
     // there may be trivia between the identifier and the colon we need to skip.
     let checkpoint = p.checkpoint();
     if !(p.eat_if(SyntaxKind::Ident) && p.at(SyntaxKind::Colon)) {
         p.restore(checkpoint);
-        pattern(p, reassignment, seen, None);
+        pattern(p, mode, seen, None);
     }
 
     // Parse named destructuring item.
@@ -1398,24 +1549,26 @@ fn destructuring_item<'s>(
             p[m].expected("identifier");
         }
 
-        pattern(p, reassignment, seen, None);
+        pattern(p, mode, seen, None);
         p.wrap(m, SyntaxKind::Named);
         *maybe_just_parens = false;
     }
 }
 
-/// Parses a leaf in a pattern - either an identifier or an expression
-/// depending on whether it's a binding or reassignment pattern.
+/// Parses a leaf in a pattern. Depending on the mode, that is an identifier,
+/// an expression, or an identifier or literal.
 fn pattern_leaf<'s>(
     p: &mut Parser<'s>,
-    reassignment: bool,
+    mode: PatternMode,
     seen: &mut FxHashSet<&'s str>,
     dupe: Option<&'s str>,
 ) {
-    if p.current().is_keyword() {
+    let literal_keyword = mode == PatternMode::Match
+        && matches!(p.current(), SyntaxKind::None | SyntaxKind::Auto);
+    if p.current().is_keyword() && !literal_keyword {
         p.eat_and_get().expected("pattern");
         return;
-    } else if !p.at_set(set::PATTERN_LEAF) {
+    } else if !p.at_set(mode.leaf_set()) {
         p.expected("pattern");
         return;
     }
@@ -1423,23 +1576,48 @@ fn pattern_leaf<'s>(
     let m = p.marker();
     let text = p.current_text();
 
-    // We parse an atomic expression even though we only want an identifier for
-    // better error recovery. We can mark the whole expression as unexpected
-    // instead of going through its pieces one by one.
-    code_expr_prec(p, true, 0);
+    // Negative numbers are the only literals that aren't atomic expressions.
+    if mode == PatternMode::Match && p.eat_if(SyntaxKind::Minus) {
+        code_expr_prec(p, true, 0);
+        p.wrap(m, SyntaxKind::Unary);
+    } else {
+        // We parse an atomic expression even though we only want an
+        // identifier or literal for better error recovery. We can mark the
+        // whole expression as unexpected instead of going through its pieces
+        // one by one.
+        code_expr_prec(p, true, 0);
+    }
 
-    if !reassignment {
-        let node = &mut p[m];
-        if node.kind() == SyntaxKind::Ident {
+    if mode == PatternMode::Reassignment {
+        return;
+    }
+
+    let node = &mut p[m];
+    match node.cast::<ast::Expr>() {
+        Some(ast::Expr::Ident(_)) => {
             if !seen.insert(text) {
                 node.convert_to_error(eco_format!(
                     "duplicate {}: {text}",
                     dupe.unwrap_or("binding"),
                 ));
             }
-        } else {
-            node.expected("pattern");
         }
+        Some(expr) if mode == PatternMode::Match && is_literal_pattern(expr) => {}
+        _ => node.expected("pattern"),
+    }
+}
+
+/// Whether the expression is a literal that a match pattern compares with.
+fn is_literal_pattern(expr: ast::Expr) -> bool {
+    match expr {
+        ast::Expr::Unary(unary) => {
+            unary.op() == ast::UnOp::Neg
+                && matches!(
+                    unary.expr(),
+                    ast::Expr::Int(_) | ast::Expr::Float(_) | ast::Expr::Numeric(_)
+                )
+        }
+        _ => expr.is_literal(),
     }
 }
 
@@ -1503,6 +1681,11 @@ struct Parser<'s> {
     memo: MemoArena,
     /// The current expression nesting depth.
     depth: u32,
+    /// Whether `=>` ends the current expression instead of making the
+    /// preceding identifier or group a closure's parameters. Set for match
+    /// guards, which the arm's arrow follows. Every delimited group resets it
+    /// through [`Self::with_nl_mode`].
+    arrow_ends_expr: bool,
 }
 
 /// A single token returned from the lexer with a cached [`SyntaxKind`] and a
@@ -1613,6 +1796,7 @@ impl<'s> Parser<'s> {
             nodes,
             memo: MemoArena::default(),
             depth: 0,
+            arrow_ends_expr: false,
         }
     }
 
@@ -1811,9 +1995,11 @@ impl<'s> Parser<'s> {
     /// This function effectively repurposes the call stack as a stack of modes.
     fn with_nl_mode(&mut self, mode: AtNewline, func: impl FnOnce(&mut Parser<'s>)) {
         let previous = self.nl_mode;
+        let arrow_ends_expr = mem::replace(&mut self.arrow_ends_expr, false);
         self.nl_mode = mode;
         func(self);
         self.nl_mode = previous;
+        self.arrow_ends_expr = arrow_ends_expr;
         if let Some(newline) = self.token.newline
             && mode != previous
         {
@@ -1989,6 +2175,7 @@ impl Parser<'_> {
     /// Produce an error that the given `thing` was expected. If the parser is
     /// at an erroneous token, this will instead eat that token and continue.
     fn expected(&mut self, thing: &str) {
+        self.demote_pipe();
         if self.token.kind.is_error() {
             // If we encounter an erroneous token when something was expected,
             // we need to actually consume the token. If we don't, and we then
@@ -2032,9 +2219,21 @@ impl Parser<'_> {
     /// Consume the next token (if any) and produce an error stating that it was
     /// unexpected.
     fn unexpected(&mut self) {
+        self.demote_pipe();
         self.trim_errors();
         self.balanced &= !self.token.kind.is_grouping();
         self.eat_and_get().unexpected();
+    }
+
+    /// Turn a `|` that doesn't separate alternatives into the error the lexer
+    /// reports for other invalid characters in code.
+    fn demote_pipe(&mut self) {
+        if self.at(SyntaxKind::Pipe) {
+            self.token
+                .node
+                .convert_to_error("the character `|` is not valid in code");
+            self.token.kind = SyntaxKind::Error;
+        }
     }
 
     /// Remove trailing errors with zero length.

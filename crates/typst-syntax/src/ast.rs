@@ -373,6 +373,8 @@ pub enum Expr<'a> {
     Contextual(Contextual<'a>),
     /// An if-else conditional: `if x { y } else { z }`.
     Conditional(Conditional<'a>),
+    /// A match expression: `match x { 0 => "zero", n => "other" }`.
+    Match(MatchExpr<'a>),
     /// A while loop: `while x { y }`.
     WhileLoop(WhileLoop<'a>),
     /// A for loop: `for x in y { z }`.
@@ -467,6 +469,7 @@ impl<'a> AstNode<'a> for Expr<'a> {
             SyntaxKind::ShowRule => Some(Self::ShowRule(ShowRule(node))),
             SyntaxKind::Contextual => Some(Self::Contextual(Contextual(node))),
             SyntaxKind::Conditional => Some(Self::Conditional(Conditional(node))),
+            SyntaxKind::MatchExpr => Some(Self::Match(MatchExpr(node))),
             SyntaxKind::WhileLoop => Some(Self::WhileLoop(WhileLoop(node))),
             SyntaxKind::ForLoop => Some(Self::ForLoop(ForLoop(node))),
             SyntaxKind::ModuleImport => Some(Self::ModuleImport(ModuleImport(node))),
@@ -538,6 +541,7 @@ impl<'a> AstNode<'a> for Expr<'a> {
             Self::ShowRule(v) => v.to_untyped(),
             Self::Contextual(v) => v.to_untyped(),
             Self::Conditional(v) => v.to_untyped(),
+            Self::Match(v) => v.to_untyped(),
             Self::WhileLoop(v) => v.to_untyped(),
             Self::ForLoop(v) => v.to_untyped(),
             Self::ModuleImport(v) => v.to_untyped(),
@@ -578,6 +582,7 @@ impl Expr<'_> {
                 | Self::ShowRule(_)
                 | Self::Contextual(_)
                 | Self::Conditional(_)
+                | Self::Match(_)
                 | Self::WhileLoop(_)
                 | Self::ForLoop(_)
                 | Self::ModuleImport(_)
@@ -2283,6 +2288,8 @@ pub enum Pattern<'a> {
     Parenthesized(Parenthesized<'a>),
     /// A destructuring pattern: `(x, _, ..y)`.
     Destructuring(Destructuring<'a>),
+    /// A pattern with alternatives: `1 | 2 | 3`.
+    Or(OrPattern<'a>),
 }
 
 impl<'a> AstNode<'a> for Pattern<'a> {
@@ -2291,6 +2298,7 @@ impl<'a> AstNode<'a> for Pattern<'a> {
             SyntaxKind::Underscore => Some(Self::Placeholder(Underscore(node))),
             SyntaxKind::Parenthesized => Some(Self::Parenthesized(Parenthesized(node))),
             SyntaxKind::Destructuring => Some(Self::Destructuring(Destructuring(node))),
+            SyntaxKind::OrPattern => Some(Self::Or(OrPattern(node))),
             _ => node.cast().map(Self::Normal),
         }
     }
@@ -2301,6 +2309,7 @@ impl<'a> AstNode<'a> for Pattern<'a> {
             Self::Placeholder(v) => v.to_untyped(),
             Self::Parenthesized(v) => v.to_untyped(),
             Self::Destructuring(v) => v.to_untyped(),
+            Self::Or(v) => v.to_untyped(),
         }
     }
 
@@ -2316,8 +2325,22 @@ impl<'a> Pattern<'a> {
             Self::Normal(Expr::Ident(ident)) => vec![ident],
             Self::Parenthesized(v) => v.pattern().bindings(),
             Self::Destructuring(v) => v.bindings(),
+            // All alternatives bind the same names, so the first one suffices.
+            Self::Or(v) => v.alternatives().next().map_or(vec![], Pattern::bindings),
             _ => vec![],
         }
+    }
+}
+
+node! {
+    /// A pattern with alternatives: `1 | 2 | 3`.
+    struct OrPattern
+}
+
+impl<'a> OrPattern<'a> {
+    /// The alternatives, of which the first matching one applies.
+    pub fn alternatives(self) -> impl DoubleEndedIterator<Item = Pattern<'a>> {
+        self.0.children().filter_map(SyntaxNode::cast)
     }
 }
 
@@ -2529,6 +2552,54 @@ impl<'a> Conditional<'a> {
     /// The expression to evaluate if the condition is false.
     pub fn else_body(self) -> Option<Expr<'a>> {
         self.0.children().filter_map(SyntaxNode::cast).nth(2)
+    }
+}
+
+node! {
+    /// A match expression: `match x { 0 => "zero", n => "other" }`.
+    struct MatchExpr
+}
+
+impl<'a> MatchExpr<'a> {
+    /// The value to match against the arms' patterns.
+    pub fn scrutinee(self) -> Expr<'a> {
+        self.0.cast_first()
+    }
+
+    /// The arms, in the order they are tried.
+    pub fn arms(self) -> impl DoubleEndedIterator<Item = MatchArm<'a>> {
+        self.0.children().filter_map(SyntaxNode::cast)
+    }
+}
+
+node! {
+    /// An arm of a match expression: `n if n > 0 => "positive"`.
+    struct MatchArm
+}
+
+impl<'a> MatchArm<'a> {
+    /// The pattern the value must match.
+    pub fn pattern(self) -> Pattern<'a> {
+        self.0.cast_first()
+    }
+
+    /// The condition that must additionally hold, with the pattern's bindings
+    /// in scope.
+    pub fn guard(self) -> Option<Expr<'a>> {
+        self.0
+            .children()
+            .skip_while(|&c| c.kind() != SyntaxKind::If)
+            .take_while(|&c| c.kind() != SyntaxKind::Arrow)
+            .find_map(SyntaxNode::cast)
+    }
+
+    /// The expression to evaluate if the arm applies.
+    pub fn body(self) -> Expr<'a> {
+        self.0
+            .children()
+            .skip_while(|&c| c.kind() != SyntaxKind::Arrow)
+            .find_map(SyntaxNode::cast)
+            .unwrap_or_else(Expr::placeholder)
     }
 }
 

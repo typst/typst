@@ -4,7 +4,7 @@ use typst_syntax::ast::{self, AstNode};
 use typst_syntax::{Span, SyntaxKind, SyntaxNode};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{Eval, Vm, destructure};
+use crate::{Bindings, Eval, Leaves, Matched, Vm, define, destructure, match_pattern};
 
 /// The maximum number of loop iterations.
 const MAX_ITERATIONS: usize = 10_000;
@@ -58,6 +58,56 @@ impl Eval for ast::Conditional<'_> {
 
         Ok(output)
     }
+}
+
+impl Eval for ast::MatchExpr<'_> {
+    type Output = Value;
+
+    fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
+        let value = self.scrutinee().eval(vm)?;
+        let mut output = Value::None;
+
+        for arm in self.arms() {
+            let Matched::Yes(bindings) =
+                match_pattern(vm, arm.pattern(), value.clone(), Leaves::Literals)?
+            else {
+                continue;
+            };
+
+            vm.scopes.enter();
+            let applied = eval_arm(vm, arm, bindings);
+            vm.scopes.exit();
+
+            if let Some(value) = applied? {
+                output = value;
+                break;
+            }
+        }
+
+        // Mark the return as conditional.
+        if let Some(FlowEvent::Return(_, _, conditional)) = &mut vm.flow {
+            *conditional = true;
+        }
+
+        Ok(output)
+    }
+}
+
+/// Defines an arm's bindings and evaluates its body, unless its guard fails.
+fn eval_arm(
+    vm: &mut Vm,
+    arm: ast::MatchArm,
+    bindings: Bindings,
+) -> SourceResult<Option<Value>> {
+    define(vm, bindings)?;
+
+    if let Some(guard) = arm.guard()
+        && !guard.eval(vm)?.cast::<bool>().at(guard.span())?
+    {
+        return Ok(None);
+    }
+
+    arm.body().eval(vm).map(Some)
 }
 
 impl Eval for ast::WhileLoop<'_> {

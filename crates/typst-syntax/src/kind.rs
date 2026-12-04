@@ -194,8 +194,11 @@ pub enum SyntaxKind {
     SlashEq,
     /// Indicates a spread or sink: `..`.
     Dots,
-    /// An arrow between a closure's parameters and body: `=>`.
+    /// An arrow between a closure's parameters and body or between a match
+    /// arm's pattern and body: `=>`.
     Arrow,
+    /// Separates the alternatives of an or-pattern: `|`.
+    Pipe,
     /// A root: `√`, `∛` or `∜`.
     Root,
     /// An exclamation mark; groups with directly preceding text in math: `!`.
@@ -223,6 +226,8 @@ pub enum SyntaxKind {
     If,
     /// The `else` keyword.
     Else,
+    /// The `match` keyword.
+    Match,
     /// The `for` keyword.
     For,
     /// The `in` keyword.
@@ -296,6 +301,10 @@ pub enum SyntaxKind {
     Contextual,
     /// An if-else conditional: `if x { y } else { z }`.
     Conditional,
+    /// A match expression: `match x { 0 => "zero", n => "other" }`.
+    MatchExpr,
+    /// An arm of a match expression: `n if n > 0 => "positive"`.
+    MatchArm,
     /// A while loop: `while x { y }`.
     WhileLoop,
     /// A for loop: `for x in y { z }`.
@@ -318,6 +327,8 @@ pub enum SyntaxKind {
     FuncReturn,
     /// A destructuring pattern: `(x, _, ..y)`.
     Destructuring,
+    /// A pattern with alternatives: `1 | 2 | 3`.
+    OrPattern,
     /// A destructuring assignment expression: `(x, y) = (1, 2)`.
     DestructAssignment,
 }
@@ -380,6 +391,7 @@ impl SyntaxKind {
                 | Self::Context
                 | Self::If
                 | Self::Else
+                | Self::Match
                 | Self::For
                 | Self::In
                 | Self::While
@@ -503,6 +515,7 @@ impl SyntaxKind {
             Self::SlashEq => "divide-assign operator",
             Self::Dots => "dots",
             Self::Arrow => "arrow",
+            Self::Pipe => "pipe",
             Self::Root => "root",
             Self::Bang => "exclamation mark",
             Self::Not => "operator `not`",
@@ -516,6 +529,7 @@ impl SyntaxKind {
             Self::Context => "keyword `context`",
             Self::If => "keyword `if`",
             Self::Else => "keyword `else`",
+            Self::Match => "keyword `match`",
             Self::For => "keyword `for`",
             Self::In => "keyword `in`",
             Self::While => "keyword `while`",
@@ -552,6 +566,8 @@ impl SyntaxKind {
             Self::ShowRule => "`show` expression",
             Self::Contextual => "`context` expression",
             Self::Conditional => "`if` expression",
+            Self::MatchExpr => "`match` expression",
+            Self::MatchArm => "match arm",
             Self::WhileLoop => "while-loop expression",
             Self::ForLoop => "for-loop expression",
             Self::ModuleImport => "`import` expression",
@@ -563,6 +579,7 @@ impl SyntaxKind {
             Self::LoopContinue => "`continue` expression",
             Self::FuncReturn => "`return` expression",
             Self::Destructuring => "destructuring pattern",
+            Self::OrPattern => "or-pattern",
             Self::DestructAssignment => "destructuring assignment expression",
         }
     }
@@ -705,6 +722,7 @@ impl SyntaxKind {
             Self::SlashEq => Known(Code),
             Self::Dots => Parent, // code/math: Spread
             Self::Arrow => Known(Code),
+            Self::Pipe => Known(Code),
             Self::Root => Known(Math),
             Self::Bang => Known(Math),
 
@@ -719,6 +737,7 @@ impl SyntaxKind {
             Self::Context => Known(Code),
             Self::If => Known(Code),
             Self::Else => Known(Code),
+            Self::Match => Known(Code),
             Self::For => Known(Code),
             Self::In => Known(Code),
             Self::While => Known(Code),
@@ -756,6 +775,8 @@ impl SyntaxKind {
             Self::ShowRule => Known(Code),
             Self::Contextual => Known(Code),
             Self::Conditional => Known(Code),
+            Self::MatchExpr => Known(Code),
+            Self::MatchArm => Known(Code),
             Self::WhileLoop => Known(Code),
             Self::ForLoop => Known(Code),
             Self::ModuleImport => Known(Code),
@@ -767,6 +788,7 @@ impl SyntaxKind {
             Self::LoopContinue => Known(Code),
             Self::FuncReturn => Known(Code),
             Self::Destructuring => Known(Code),
+            Self::OrPattern => Known(Code),
             Self::DestructAssignment => Known(Code),
         }
     }

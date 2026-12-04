@@ -227,8 +227,8 @@
 // Compute the sum of all timestamps in the text.
 #let timesum(text) = {
   let time = 0
-  for match in text.matches(regex("(\\d+):(\\d+)")) {
-    let caps = match.captures
+  for m in text.matches(regex("(\\d+):(\\d+)")) {
+    let caps = m.captures
     time += 60 * int(caps.at(0)) + int(caps.at(1))
   }
   str(int(time / 60)) + ":" + str(calc.rem(time, 60))

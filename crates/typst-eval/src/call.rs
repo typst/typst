@@ -866,6 +866,23 @@ impl<'a> CapturesVisitor<'a> {
                 self.internal.exit();
             }
 
+            // Each match arm binds the names in its pattern. These are active in
+            // the arm's guard and body.
+            Some(ast::Expr::Match(expr)) => {
+                self.visit(expr.scrutinee().to_untyped());
+                for arm in expr.arms() {
+                    self.internal.enter();
+                    for ident in arm.pattern().bindings() {
+                        self.bind(ident);
+                    }
+                    if let Some(guard) = arm.guard() {
+                        self.visit(guard.to_untyped());
+                    }
+                    self.visit(arm.body().to_untyped());
+                    self.internal.exit();
+                }
+            }
+
             // An import contains items, but these are active only after the
             // path is evaluated.
             Some(ast::Expr::ModuleImport(expr)) => {
@@ -982,6 +999,12 @@ mod tests {
         test(s, "#for x in y { x + z }", &["y", "z"]);
         test(s, "#for (x, y) in y { x + y }", &["y"]);
         test(s, "#for x in y {} #x", &["x", "y"]);
+
+        // Match.
+        test(s, "#match x { y => y + z }", &["x", "z"]);
+        test(s, "#match x { (y, ..z) if y > z.len() => f(y, z) }", &["f", "x"]);
+        test(s, "#match x { (1, y) | (y, 2) => y, _ => y }", &["x", "y"]);
+        test(s, "#match x { y => 1 } #y", &["x", "y"]);
 
         // Import.
         test(s, "#import z: x, y", &["z"]);

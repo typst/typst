@@ -894,6 +894,8 @@ impl Lexer<'_> {
             '=' => SyntaxKind::Eq,
             '<' => SyntaxKind::Lt,
             '>' => SyntaxKind::Gt,
+            // `||` and a `|` right after a hash stay errors with their hints.
+            '|' if !self.s.at('|') && self.s.scout(-2) != Some('#') => SyntaxKind::Pipe,
 
             c if is_id_start(c) => self.ident(start),
 
@@ -1105,6 +1107,7 @@ fn keyword(ident: &str) -> Option<SyntaxKind> {
         "context" => SyntaxKind::Context,
         "if" => SyntaxKind::If,
         "else" => SyntaxKind::Else,
+        "match" => SyntaxKind::Match,
         "for" => SyntaxKind::For,
         "in" => SyntaxKind::In,
         "while" => SyntaxKind::While,
