@@ -783,12 +783,12 @@ fn let_binding(p: &mut Parser) {
         if p.directly_at(SyntaxKind::LeftParen) {
             params(p);
             closure = true;
-        } else if binding_type_hint(p, m2) {
+        } else if binding_type_hint(p, m2, false) {
             p.wrap(m2, SyntaxKind::TypedPattern);
         }
     } else {
         pattern(p, PatternMode::Binding, &mut FxHashSet::default(), None);
-        if binding_type_hint(p, m2) {
+        if binding_type_hint(p, m2, false) {
             p.wrap(m2, SyntaxKind::TypedPattern);
         }
         other = true;
@@ -1346,7 +1346,7 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
         if p.at_set(set::PATTERN_LEAF) {
             let leaf = p.marker();
             pattern_leaf(p, PatternMode::Binding, seen, Some("parameter"));
-            binding_type_hint(p, leaf);
+            binding_type_hint(p, leaf, false);
         }
         p.wrap(m, SyntaxKind::Spread);
         if mem::replace(sink, true) {
@@ -1358,7 +1358,7 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
     // Parses a normal positional parameter or a parameter name.
     let was_at_pat = p.at_set(set::PATTERN);
     pattern(p, PatternMode::Binding, seen, Some("parameter"));
-    let hinted = binding_type_hint(p, m);
+    let hinted = binding_type_hint(p, m, false);
 
     // Parses a named parameter: `thickness: 12pt`.
     if p.eat_if(SyntaxKind::Colon) {
@@ -1374,17 +1374,17 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
     }
 }
 
-/// Parses the type hint of a `let` binding or parameter, if there is one:
-/// `is int`. The pattern starting at the marker must be an identifier or
-/// `_`. Returns whether there was a hint.
-fn binding_type_hint(p: &mut Parser, pattern: Marker) -> bool {
+/// Parses the type hint of a `let` binding, parameter or match pattern, if
+/// there is one: `is int`. The pattern starting at the marker must be an
+/// identifier or `_`. Returns whether there was a hint.
+fn binding_type_hint(p: &mut Parser, pattern: Marker, atomic: bool) -> bool {
     if !p.at(SyntaxKind::Is) {
         return false;
     }
 
     let valid = matches!(p[pattern].kind(), SyntaxKind::Ident | SyntaxKind::Underscore);
     let m = p.marker();
-    type_hint(p, false);
+    type_hint(p, atomic);
     if !valid {
         p[m].convert_to_error("a type hint must follow an identifier or `_`");
     }
@@ -1462,6 +1462,7 @@ fn or_pattern<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>) {
     let outer = seen.clone();
     let mut first: Option<FxHashSet<&'s str>> = None;
     let mut count = 0;
+    let mut after_hint = false;
 
     loop {
         let alt = p.marker();
@@ -1480,9 +1481,16 @@ fn or_pattern<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>) {
                     p[alt].convert_to_error(eco_format!(
                         "variable `{name}` is not bound in all alternatives"
                     ));
+                    if after_hint {
+                        p[alt].hint(
+                            "to match a union, wrap it in parentheses: `is (a | b)`",
+                        );
+                    }
                 }
             }
         }
+
+        after_hint |= p[alt].kind() == SyntaxKind::TypedPattern;
 
         if !p.eat_if(SyntaxKind::Pipe) {
             break;
@@ -1504,10 +1512,16 @@ fn single_pattern<'s>(
 ) {
     let Some(p) = &mut p.increase_depth() else { return };
 
+    let m = p.marker();
     match p.current() {
         SyntaxKind::Underscore => p.eat(),
         SyntaxKind::LeftParen => destructuring_or_parenthesized(p, mode, seen),
         _ => pattern_leaf(p, mode, seen, dupe),
+    }
+
+    // The hint is atomic so that `|` still separates alternatives.
+    if mode == PatternMode::Match && binding_type_hint(p, m, true) {
+        p.wrap(m, SyntaxKind::TypedPattern);
     }
 }
 

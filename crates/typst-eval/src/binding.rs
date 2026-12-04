@@ -242,17 +242,23 @@ fn collect_dict<'a>(
 
     for p in destruct.items() {
         match p {
-            // Shorthand for a direct identifier.
-            ast::DestructuringItem::Pattern(ast::Pattern::Normal(ast::Expr::Ident(
-                ident,
-            ))) => {
+            // Shorthand for a direct identifier, maybe with a type hint.
+            ast::DestructuringItem::Pattern(pattern) => {
+                let Some(ident) = shorthand(pattern) else {
+                    return Ok(Err(error!(
+                        pattern.span(),
+                        "cannot destructure unnamed pattern from dictionary"
+                    )));
+                };
                 let v = match dict.get(&ident) {
-                    Ok(v) => v,
+                    Ok(v) => v.clone(),
                     Err(message) => {
                         return Ok(Err(SourceDiagnostic::error(ident.span(), message)));
                     }
                 };
-                out.push((ast::Expr::Ident(ident), v.clone()));
+                if let Err(diag) = collect(vm, pattern, v, leaves, out)? {
+                    return Ok(Err(diag));
+                }
                 used.insert(ident.get().clone());
             }
             ast::DestructuringItem::Named(named) => {
@@ -269,12 +275,6 @@ fn collect_dict<'a>(
                 used.insert(name.get().clone());
             }
             ast::DestructuringItem::Spread(spread) => sink = spread.sink_expr(),
-            ast::DestructuringItem::Pattern(expr) => {
-                return Ok(Err(error!(
-                    expr.span(),
-                    "cannot destructure unnamed pattern from dictionary"
-                )));
-            }
         }
     }
 
@@ -289,6 +289,16 @@ fn collect_dict<'a>(
     }
 
     Ok(Ok(()))
+}
+
+/// The key that a shorthand item in a dictionary destructuring binds: `a`
+/// or `a is int`.
+fn shorthand(pattern: ast::Pattern) -> Option<ast::Ident> {
+    match pattern {
+        ast::Pattern::Normal(ast::Expr::Ident(ident)) => Some(ident),
+        ast::Pattern::Typed(typed) => shorthand(typed.pattern()),
+        _ => None,
+    }
 }
 
 /// The error message when the number of elements of the destructuring and the

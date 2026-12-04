@@ -281,3 +281,74 @@
 #let f(x, size: 1pt) = x
 // Error: 2-5 missing argument: x
 #f()
+
+--- match-type eval ---
+#let kind(x) = match x {
+  n is int => "int " + str(n),
+  s is str => "str " + s,
+  _ is none => "none",
+  _ => "other",
+}
+#test(kind(5), "int 5")
+#test(kind("a"), "str a")
+#test(kind(none), "none")
+#test(kind(1.5), "other")
+
+--- match-type-exact eval ---
+// Arms test exactly, without converting.
+#test(match 5 { x is float => "float", _ => "other" }, "other")
+
+--- match-type-union eval ---
+#let number(x) = match x {
+  n is (int | float) => n,
+  _ => none,
+}
+#test(number(1), 1)
+#test(number(1.5), 1.5)
+#test(number("1"), none)
+
+--- match-type-union-unparenthesized eval ---
+// Error: 23-28 variable `float` is not bound in all alternatives
+// Hint: 23-28 to match a union, wrap it in parentheses: `is (a | b)`
+#match 1 { n is int | float => n }
+
+--- match-type-alternatives eval ---
+#let text-of(x) = match x {
+  s is str | s is symbol => str(s),
+  _ => none,
+}
+#test(text-of("a"), "a")
+#test(text-of(sym.arrow), "→")
+#test(text-of(1), none)
+
+--- match-type-element eval ---
+#let level(it) = match it {
+  h is heading => h.level,
+  _ => 0,
+}
+#test(level(heading(level: 3)[A]), 3)
+#test(level(strong[A]), 0)
+
+--- match-type-nested eval ---
+#let pair(x) = match x {
+  (a is int, b is str) => "int-str",
+  (a: n is int) => "dict",
+  (a is int, b) => "int-any",
+  _ => "other",
+}
+#test(pair((1, "a")), "int-str")
+#test(pair((1, 2)), "int-any")
+#test(pair((a: 1)), "dict")
+#test(pair(("a", 1)), "other")
+
+--- match-type-dict-shorthand eval ---
+#test(match (a: 1) { (a is int,) => a, _ => none }, 1)
+#test(match (a: "x") { (a is int,) => a, _ => none }, none)
+
+--- match-type-guard eval ---
+#test(match 5 { n is int if n > 3 => "big", _ => "small" }, "big")
+#test(match 2 { n is int if n > 3 => "big", _ => "small" }, "small")
+
+--- match-type-on-literal eval ---
+// Error: 14-20 a type hint must follow an identifier or `_`
+#match 1 { 1 is int => 1 }

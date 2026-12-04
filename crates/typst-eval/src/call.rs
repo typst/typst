@@ -1099,6 +1099,8 @@ mod tests {
         test(s, "#match x { (y, ..z) if y > z.len() => f(y, z) }", &["f", "x"]);
         test(s, "#match x { (1, y) | (y, 2) => y, _ => y }", &["x", "y"]);
         test(s, "#match x { y => 1 } #y", &["x", "y"]);
+        test(s, "#match x { y is z => y }", &["x", "z"]);
+        test(s, "#match x { (y is y, z) => z }", &["x", "y"]);
 
         // Import.
         test(s, "#import z: x, y", &["z"]);
