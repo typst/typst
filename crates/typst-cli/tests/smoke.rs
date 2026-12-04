@@ -413,6 +413,50 @@ fn test_package_resolved() {
 }
 
 #[test]
+fn test_logs() {
+    let project = tempfs();
+    let package = tempfs();
+    let main = project.write(
+        "main.typ",
+        "#import \"@local/demo:0.1.0\": f; #f(); #log(\"project log\")",
+    );
+    package.write(
+        "local/demo/0.1.0/typst.toml",
+        r#"[package]
+           name = "demo"
+           version = "0.1.0"
+           entrypoint = "lib.typ""#,
+    );
+    package.write(
+        "local/demo/0.1.0/lib.typ",
+        "#let f() = { log(\"package log\"); warn(\"package warning\") }",
+    );
+    let compile = |logs: &[&str]| {
+        exec()
+            .arg("compile")
+            .arg(&main)
+            .arg("--package-path")
+            .arg(package.path())
+            .args(logs)
+            .must_succeed()
+            .stderr
+    };
+
+    compile(&[])
+        .must_contain("note: project log")
+        .must_not_contain("note: package log")
+        .must_contain("warning: package warning");
+    compile(&["--logs", "all"])
+        .must_contain("note: project log")
+        .must_contain("note: package log")
+        .must_contain("warning: package warning");
+    compile(&["--logs", "none"])
+        .must_not_contain("note: project log")
+        .must_not_contain("note: package log")
+        .must_contain("warning: package warning");
+}
+
+#[test]
 fn test_package_unresolved() {
     let project = tempfs();
     let package = tempfs();

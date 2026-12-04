@@ -48,8 +48,14 @@ pub fn query(command: &'static QueryCommand) -> HintedStrResult<()> {
             let data = retrieve(&world, command, output.introspector())?;
             let serialized = format(data, command)?;
             println!("{serialized}");
-            print_diagnostics(&world, &[], &warnings, command.process.diagnostic_format)
-                .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
+            print_diagnostics(
+                &world,
+                &[],
+                &warnings,
+                command.process.diagnostic_format,
+                command.process.logs,
+            )
+            .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
         }
 
         // Print diagnostics.
@@ -60,6 +66,7 @@ pub fn query(command: &'static QueryCommand) -> HintedStrResult<()> {
                 &errors,
                 &warnings,
                 command.process.diagnostic_format,
+                command.process.logs,
             )
             .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
         }

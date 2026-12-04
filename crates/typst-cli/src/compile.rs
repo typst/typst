@@ -12,7 +12,7 @@ use typst::diag::{
 use typst::foundations::{Datetime, Smart};
 use typst::layout::{PageRange, PageRanges};
 use typst::model::Document;
-use typst::syntax::Span;
+use typst::syntax::{Span, VirtualRoot};
 use typst_bundle::{Bundle, BundleOptions, VirtualFs};
 use typst_html::{HtmlDocument, HtmlFormatOptions, HtmlOptions};
 use typst_kit::diagnostics::DiagnosticWorld;
@@ -24,8 +24,8 @@ use typst_svg::{SvgFormat, SvgFormatOptions, SvgOptions};
 use typst_utils::Scalar;
 
 use crate::args::{
-    self, CompileArgs, CompileCommand, DepsFormat, DiagnosticFormat, Input, Output,
-    OutputFormat, WatchCommand,
+    self, CompileArgs, CompileCommand, DepsFormat, DiagnosticFormat, Input, LogFilter,
+    Output, OutputFormat, WatchCommand,
 };
 use crate::deps::write_deps;
 use crate::watch::Status;
@@ -70,6 +70,8 @@ pub struct CompileConfig {
     pub creation_timestamp: Option<DateTime<Utc>>,
     /// The format to emit diagnostics in.
     pub diagnostic_format: DiagnosticFormat,
+    /// Whose `log` messages to show.
+    pub logs: LogFilter,
     /// Opens the output file with the default viewer or a specific program after
     /// compilation.
     pub open: Option<Option<String>>,
@@ -270,6 +272,7 @@ impl CompileConfig {
                 .transpose()?,
             ppi: args.ppi,
             diagnostic_format: args.process.diagnostic_format,
+            logs: args.process.logs,
             open: args.open.clone(),
             export_cache: ExportCache::new(),
             deps,
@@ -313,8 +316,14 @@ pub fn compile_once(
                 }
             }
 
-            print_diagnostics(world, &[], &warnings, config.diagnostic_format)
-                .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
+            print_diagnostics(
+                world,
+                &[],
+                &warnings,
+                config.diagnostic_format,
+                config.logs,
+            )
+            .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
 
             open_output(config)?;
         }
@@ -327,8 +336,14 @@ pub fn compile_once(
                 Status::Error.print(config).unwrap();
             }
 
-            print_diagnostics(world, errors, &warnings, config.diagnostic_format)
-                .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
+            print_diagnostics(
+                world,
+                errors,
+                &warnings,
+                config.diagnostic_format,
+                config.logs,
+            )
+            .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
         }
     }
 
@@ -770,16 +785,35 @@ pub fn print_diagnostics(
     errors: &[SourceDiagnostic],
     warnings: &[SourceDiagnostic],
     format: DiagnosticFormat,
+    logs: LogFilter,
 ) -> Result<(), codespan_reporting::files::Error> {
     typst_kit::diagnostics::emit(
         &mut terminal::out(),
         world,
-        errors.iter().chain(warnings),
+        errors.iter().chain(warnings).filter(|diag| logs.shows(diag)),
         match format {
             DiagnosticFormat::Human => typst_kit::diagnostics::DiagnosticFormat::Human,
             DiagnosticFormat::Short => typst_kit::diagnostics::DiagnosticFormat::Short,
         },
     )
+}
+
+impl LogFilter {
+    /// Whether a diagnostic passes the filter. Only infos, which come from
+    /// `log`, are filtered.
+    fn shows(self, diag: &SourceDiagnostic) -> bool {
+        if diag.severity != Severity::Info {
+            return true;
+        }
+        match self {
+            Self::Project => diag
+                .span
+                .id()
+                .is_none_or(|id| !matches!(id.get().root(), VirtualRoot::Package(_))),
+            Self::All => true,
+            Self::None => false,
+        }
+    }
 }
 
 impl From<args::PdfStandard> for typst_pdf::PdfStandard {

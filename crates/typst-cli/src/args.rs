@@ -524,6 +524,10 @@ pub struct ProcessArgs {
     /// The format to emit diagnostics in.
     #[clap(long, default_value_t, env = "TYPST_DIAGNOSTIC_FORMAT")]
     pub diagnostic_format: DiagnosticFormat,
+
+    /// Whose `log` messages to show. Warnings are always shown.
+    #[clap(long, default_value_t)]
+    pub logs: LogFilter,
 }
 
 /// Arguments related to where packages are stored in the system.
@@ -722,6 +726,20 @@ pub enum DiagnosticFormat {
 }
 
 display_possible_values!(DiagnosticFormat);
+
+/// Whose `log` messages to show.
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq, ValueEnum)]
+pub enum LogFilter {
+    /// Shows messages from the project, but not from packages.
+    #[default]
+    Project,
+    /// Shows all messages, including those from packages.
+    All,
+    /// Hides all messages.
+    None,
+}
+
+display_possible_values!(LogFilter);
 
 /// An in-development feature that may be changed or removed at any time.
 #[derive(Debug, Copy, Clone, Eq, PartialEq, ValueEnum, Serialize)]

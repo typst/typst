@@ -181,7 +181,9 @@ pub fn log(
     #[variadic]
     values: Vec<Value>,
 ) -> NoneValue {
-    engine.sink.warn(SourceDiagnostic::info(span, display_values(&values)));
+    engine
+        .sink
+        .warn(SourceDiagnostic::info(span, display_values(&values)));
     NoneValue
 }
 
@@ -205,7 +207,9 @@ pub fn warn(
     #[variadic]
     values: Vec<Value>,
 ) -> NoneValue {
-    engine.sink.warn(SourceDiagnostic::warning(span, display_values(&values)));
+    engine
+        .sink
+        .warn(SourceDiagnostic::warning(span, display_values(&values)));
     NoneValue
 }
 

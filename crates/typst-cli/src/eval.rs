@@ -109,6 +109,7 @@ pub fn eval(command: &'static EvalCommand) -> HintedStrResult<()> {
                 errors,
                 &warnings,
                 command.process.diagnostic_format,
+                command.process.logs,
             )
             .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
         }
@@ -121,6 +122,7 @@ pub fn eval(command: &'static EvalCommand) -> HintedStrResult<()> {
                 &errors,
                 &warnings,
                 command.process.diagnostic_format,
+                command.process.logs,
             )
             .map_err(|err| eco_format!("failed to print diagnostics ({err})"))?;
         }

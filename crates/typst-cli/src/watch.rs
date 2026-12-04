@@ -181,6 +181,6 @@ fn warn_watching_std(world: &SystemWorld, config: &CompileConfig) -> StrResult<(
         hint: "to recompile on changes, watch a regular file instead";
         hint: "to compile once and exit, please use `typst compile` instead";
     );
-    print_diagnostics(world, &[], &[warning], config.diagnostic_format)
+    print_diagnostics(world, &[], &[warning], config.diagnostic_format, config.logs)
         .map_err(|err| eco_format!("failed to print diagnostics ({err})"))
 }
