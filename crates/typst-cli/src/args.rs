@@ -695,6 +695,7 @@ pub enum OutputFormat {
     Svg,
     Html,
     Bundle,
+    Epub,
 }
 
 impl OutputFormat {

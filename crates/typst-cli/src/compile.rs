@@ -126,6 +126,7 @@ impl CompileConfig {
                 Some(ext) if ext.eq_ignore_ascii_case("png") => OutputFormat::Png,
                 Some(ext) if ext.eq_ignore_ascii_case("svg") => OutputFormat::Svg,
                 Some(ext) if ext.eq_ignore_ascii_case("html") => OutputFormat::Html,
+                Some(ext) if ext.eq_ignore_ascii_case("epub") => OutputFormat::Epub,
                 _ => bail!(
                     "could not infer output format for path {}.\n\
                      consider providing the format manually with `--format/-f`",
@@ -147,6 +148,7 @@ impl CompileConfig {
                     OutputFormat::Svg => "svg",
                     OutputFormat::Html => "html",
                     OutputFormat::Bundle => "",
+                    OutputFormat::Epub => "epub",
                 },
             ))
         });
@@ -402,6 +404,7 @@ fn compile_and_export(
         }
         OutputFormat::Bundle => typst::compile::<Bundle>(world)
             .and_then(|bundle| export_bundle(bundle, config)),
+        OutputFormat::Epub => crate::epub::compile_and_export(world, config),
     }
 }
 
@@ -436,7 +439,7 @@ fn export_paged(
         OutputFormat::Svg => export_image(document, config, ImageExportFormat::Svg)
             .at(Span::detached())
             .into(),
-        OutputFormat::Html | OutputFormat::Bundle => unreachable!(),
+        OutputFormat::Html | OutputFormat::Bundle | OutputFormat::Epub => unreachable!(),
     }
 }
 
@@ -461,14 +464,7 @@ fn export_bundle(
     bundle: Bundle,
     config: &CompileConfig,
 ) -> Warned<SourceResult<Vec<Output>>> {
-    let options = BundleOptions {
-        html: html_options(config),
-        pdf: pdf_options(config),
-        png: png_options(config),
-        svg: svg_options(config),
-    };
-
-    typst_bundle::export(&bundle, &options).and_then(|fs| {
+    typst_bundle::export(&bundle, &bundle_options(config)).and_then(|fs| {
         let root = match &config.output {
             Output::Path(path) => path,
             Output::Stdout => {
@@ -485,6 +481,16 @@ fn export_bundle(
 
         Ok(outputs)
     })
+}
+
+/// Creates options for exporting the documents of a bundle.
+pub(crate) fn bundle_options(config: &CompileConfig) -> BundleOptions {
+    BundleOptions {
+        html: html_options(config),
+        pdf: pdf_options(config),
+        png: png_options(config),
+        svg: svg_options(config),
+    }
 }
 
 /// Writes a bundle's files to disk.
@@ -511,7 +517,7 @@ fn write_virtual_fs(root: &Path, fs: &VirtualFs) -> StrResult<Vec<Output>> {
 }
 
 /// Convert [`chrono::DateTime`] to [`Datetime`]
-fn convert_datetime<Tz: chrono::TimeZone>(
+pub(crate) fn convert_datetime<Tz: chrono::TimeZone>(
     date_time: chrono::DateTime<Tz>,
 ) -> Option<Datetime> {
     Datetime::from_ymd_hms(

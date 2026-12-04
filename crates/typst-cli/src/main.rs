@@ -3,6 +3,7 @@ mod compile;
 mod completions;
 mod deps;
 mod download;
+mod epub;
 mod eval;
 mod fonts;
 mod greet;
