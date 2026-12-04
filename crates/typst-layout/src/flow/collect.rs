@@ -625,6 +625,7 @@ impl<'a> MultiChild<'a> {
             spill = Some(MultiSpill {
                 exist_non_empty_frame,
                 multi: self,
+                width: regions.size.x,
                 full: regions.full,
                 first: regions.size.y,
                 backlog: vec![],
@@ -698,6 +699,9 @@ fn layout_multi_impl(
 pub struct MultiSpill<'a, 'b> {
     pub(super) exist_non_empty_frame: bool,
     multi: &'b MultiChild<'a>,
+    /// The width of the region the block started in. The block keeps it in
+    /// later regions, even if they are wider or narrower.
+    width: Abs,
     first: Abs,
     full: Abs,
     backlog: Vec<Abs>,
@@ -728,7 +732,7 @@ impl MultiSpill<'_, '_> {
 
         // Build the pod with the merged regions.
         let pod = Regions {
-            size: Size::new(regions.size.x, self.first),
+            size: Size::new(self.width, self.first),
             expand: regions.expand,
             full: self.full,
             backlog: &backlog,

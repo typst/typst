@@ -1720,6 +1720,13 @@ f61704ec42e803b78e89a7f8b232cf16 page-marginal-style-text-call-code
 e30759bcce6bd3cce4f7e2550f836dba page-marginal-style-text-set
 dae49660d5aa0d9a713b0343e343cf2a page-marginal-style-text-set-first
 ce4fcf3e9cb89176c1a852e81ad3ebd7 page-marginals
+5f7c8dc8f9b79b67c7d1be3be2f1a280 page-next-columns-balanced
+62cada59ae2b72633a01bb700ffd77d6 page-next-columns-count
+d583aec63b9ef55742fd384b68551e08 page-next-margin-baseline-grid
+945ec3063fd401e11ed5f62388e98d4a page-next-margin-block
+f6c075440e97ea53bee19fc55c1f6623 page-next-margin-list
+3430f239c022b6d0e194cd3226272e41 page-next-margin-two-sided
+cf6bfe563a3c9f17ffbc3fc10b72f433 page-next-margin-x
 df21ece28b888bcf29608be85ea63410 page-next-until-pagebreak
 14f02009a822e99b13455e1860353a6e page-number-align-bottom-left
 e0f39953b179b147308623a9e74fa2ef page-number-align-top-right
@@ -1738,8 +1745,12 @@ d11e43c282b2787a6bdf343e6b038e8d page-this-auto-height
 4b42293cbcfc473fa0162abdf8868813 page-this-background-foreground
 8601a55293ac9230fd467153dae934c9 page-this-chapter
 9f1c6f263d4b7c2018d36ae7f8ac686e page-this-columns
+7997c97acaddf04cc4a376887efc4f3b page-this-columns-count
 ba1fcd2224451f2ea8b19e797acd6cfd page-this-later-page
 9c5bbecbde4178f3c7d131f6703ee254 page-this-latest-wins
+57bf0010c19eebfa8874767f8622441e page-this-margin-all
+0d2e1a5c6772ab2702105f8a748e981f page-this-margin-relative-x
+7880b20a794a96e000f2379852ba4cac page-this-margin-x
 8b96fa2b015888104aa23a617206e076 page-this-margin-y
 b235f90e7a6e6e124e7529f02a5b033a page-this-moves-itself
 0f7ac2f1904c5f10f64d2a9f89edc41c page-this-numbering

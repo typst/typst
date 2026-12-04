@@ -215,8 +215,10 @@ fn layout_page_run_impl(
         background: styles.get_cloned(PageElem::background),
         foreground: styles.get_cloned(PageElem::foreground),
         margin,
+        two_sided: margin_two_sided,
+        columns: styles.get(PageElem::columns),
     };
-    let adjustments = collect_adjustments(children, default, size.y);
+    let adjustments = collect_adjustments(children, default, size);
     let area = size - margin.sum_by_axis();
     let columns = || ColumnOptions {
         count: styles.get(PageElem::columns),
@@ -231,8 +233,8 @@ fn layout_page_run_impl(
     let mut attempt = 1;
     let mut last = adjustments.is_empty();
     let (plan, fragment, mut locator) = loop {
-        let plan = Plan::new(&base, &adjustments, &found, size.y);
-        let regions = plan.regions(area.x, area.map(Abs::is_finite));
+        let plan = Plan::new(&base, &adjustments, &found, size);
+        let regions = plan.regions(area.map(Abs::is_finite));
         let mut locator = Locator::link(&link).split();
         if last {
             let fragment = layout_flow(
@@ -243,6 +245,7 @@ fn layout_page_run_impl(
                 regions,
                 columns(),
                 FlowMode::Root,
+                Some(plan.shapes()),
             )?;
             break (plan, fragment, locator);
         }
@@ -264,6 +267,7 @@ fn layout_page_run_impl(
             regions,
             columns(),
             FlowMode::Root,
+            Some(plan.shapes()),
         );
 
         let fragment = match fragment {
@@ -315,7 +319,8 @@ fn layout_page_run_impl(
         .iter()
         .enumerate()
         .map(|(i, inner)| {
-            let margin = plan.page(i).margin;
+            let props = plan.page(i);
+            let margin = props.margin;
             let full = inner.size() + margin.sum_by_axis();
             let placed = layout_page_placed(
                 &mut engine,
@@ -325,13 +330,8 @@ fn layout_page_run_impl(
                 full,
                 margin.top,
             )?;
-            let notes = layout_margin_notes(
-                &mut engine,
-                inner,
-                styles,
-                margin,
-                margin_two_sided,
-            )?;
+            let notes =
+                layout_margin_notes(&mut engine, inner, styles, margin, props.two_sided)?;
             Ok((placed, notes))
         })
         .collect::<SourceResult<Vec<_>>>()?;
@@ -377,7 +377,7 @@ fn layout_page_run_impl(
             background: layout_marginal(&background, full_size, mid)?,
             foreground: layout_marginal(&props.foreground, full_size, mid)?,
             margin,
-            margin_two_sided,
+            margin_two_sided: props.two_sided,
             bleed,
             bleed_two_sided,
             binding,

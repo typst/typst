@@ -1,6 +1,7 @@
-use crate::diag::bail;
-use crate::foundations::{Content, Dict, Smart, Value, cast, elem};
-use crate::layout::{Length, Rel};
+use std::num::NonZeroUsize;
+
+use crate::foundations::{Content, Smart, elem};
+use crate::layout::{Length, Margin, Rel};
 use crate::model::Numbering;
 use crate::visualize::Paint;
 
@@ -11,10 +12,9 @@ use crate::visualize::Paint;
 /// it is called, while the text flows on without interruption. A typical use
 /// is to hide the header on the first page of a chapter.
 ///
-/// Arguments that are not given keep the page's value. Only properties that
-/// keep the width of the text area can change this way: the header, the
-/// footer, the numbering, the fill, the background, the foreground, and the
-/// top and bottom margins.
+/// Arguments that are not given keep the page's value. The page's size and
+/// the other properties that a @page set rule has but these arguments don't
+/// can only change with a page break.
 ///
 /// ```example
 /// >>> #set page(width: 160pt, height: 120pt)
@@ -108,12 +108,16 @@ pub struct PageThisElem {
     /// ```
     pub foreground: Smart<Option<Content>>,
 
-    /// The page's top and bottom margins.
+    /// The page's margins.
     ///
-    /// A dictionary with the keys `top`, `bottom`, and `y`. Margins that are
-    /// not given keep their value and `{auto}` restores the default margin.
-    /// The left and right margins can only change with a page break, because
-    /// they change the width of the text.
+    /// Takes the same values as the @page.margin[margin of a page]. Margins
+    /// that are not given keep their value and `{auto}` restores the default
+    /// margin.
+    ///
+    /// When the left and right margins change, the text area of the page
+    /// becomes wider or narrower. A paragraph that breaks across pages of
+    /// different widths is broken into lines anew for each page. A breakable
+    /// block keeps the width of the page it starts on.
     ///
     /// ```example
     /// >>> #set page(width: 160pt, height: 120pt)
@@ -121,7 +125,24 @@ pub struct PageThisElem {
     /// #page.this(margin: (top: 50pt))
     /// #lorem(20)
     /// ```
-    pub margin: VerticalMargins,
+    ///
+    /// ```example
+    /// >>> #set page(width: 160pt, height: 100pt)
+    /// #page.this(margin: (x: 10pt))
+    /// #lorem(40)
+    /// ```
+    pub margin: Margin<Smart<Rel<Length>>>,
+
+    /// The number of columns on the page.
+    ///
+    /// `{auto}` keeps the page's number of columns.
+    ///
+    /// ```example
+    /// >>> #set page(width: 180pt, height: 100pt)
+    /// #page.this(columns: 2)
+    /// #lorem(40)
+    /// ```
+    pub columns: Smart<NonZeroUsize>,
 }
 
 /// Changes the following pages without a page break.
@@ -203,54 +224,25 @@ pub struct PageNextElem {
     /// ```
     pub foreground: Smart<Option<Content>>,
 
-    /// The top and bottom margins of the following pages.
+    /// The margins of the following pages.
     ///
     /// Takes the same values as @page.this.margin[`page.this`].
     ///
     /// ```example
     /// >>> #set page(width: 160pt, height: 70pt)
-    /// #page.next(margin: (top: 10pt))
-    /// #lorem(20)
+    /// #page.next(margin: (top: 10pt, x: 15pt))
+    /// #lorem(30)
     /// ```
-    pub margin: VerticalMargins,
-}
+    pub margin: Margin<Smart<Rel<Length>>>,
 
-/// The top and bottom margins that @page.this and @page.next change.
-///
-/// A margin of `{none}` keeps the page's margin.
-#[derive(Debug, Default, Copy, Clone, Eq, PartialEq, Hash)]
-pub struct VerticalMargins {
-    pub top: Option<Smart<Rel<Length>>>,
-    pub bottom: Option<Smart<Rel<Length>>>,
-}
-
-cast! {
-    VerticalMargins,
-    self => {
-        let mut dict = Dict::new();
-        if let Some(top) = self.top {
-            dict.insert("top".into(), top.into_value());
-        }
-        if let Some(bottom) = self.bottom {
-            dict.insert("bottom".into(), bottom.into_value());
-        }
-        dict.into_value()
-    },
-    v: Dict => {
-        let mut dict = v;
-        for key in ["left", "right", "x", "inside", "outside", "rest"] {
-            if dict.contains(key) {
-                bail!(
-                    "the `{key}` margin cannot change without a page break";
-                    hint: "use a `page` set rule to change it from the next page on";
-                );
-            }
-        }
-        let mut take = |key| dict.take(key).ok().map(Value::cast).transpose();
-        let y = take("y")?;
-        let top = take("top")?.or(y);
-        let bottom = take("bottom")?.or(y);
-        dict.finish(&["top", "bottom", "y"])?;
-        Self { top, bottom }
-    },
+    /// The number of columns on the following pages.
+    ///
+    /// `{auto}` keeps the number of columns.
+    ///
+    /// ```example
+    /// >>> #set page(width: 180pt, height: 70pt)
+    /// #page.next(columns: 2)
+    /// #lorem(45)
+    /// ```
+    pub columns: Smart<NonZeroUsize>,
 }

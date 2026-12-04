@@ -170,6 +170,7 @@ fn layout_fragment_impl(
         regions,
         column,
         kind.into(),
+        None,
     )
 }
 
@@ -195,6 +196,10 @@ impl From<FragmentKind> for FlowMode {
 }
 
 /// Lays out realized content into regions, potentially with columns.
+///
+/// With `shapes`, each region takes its width and number of columns from
+/// them instead of from `regions` and `column`.
+#[expect(clippy::too_many_arguments)]
 pub fn layout_flow<'a>(
     engine: &mut Engine,
     children: &[Pair<'a>],
@@ -203,9 +208,18 @@ pub fn layout_flow<'a>(
     mut regions: Regions,
     column: ColumnOptions,
     mode: FlowMode,
+    shapes: Option<&RegionShapes>,
 ) -> SourceResult<Fragment> {
-    // Prepare configuration that is shared across the whole flow.
-    let config = configuration(shared, regions, column, mode);
+    // Prepare the configuration of a region.
+    let configure = |regions: &mut Regions, index: usize| {
+        let mut column = column.clone();
+        if let Some(shape) = shapes.map(|shapes| shapes.get(index)) {
+            regions.size.x = shape.width;
+            column.count = shape.columns;
+        }
+        configuration(shared, *regions, column, mode)
+    };
+    let mut config = configure(&mut regions, 0);
 
     // Collect the elements into pre-processed children. These are much easier
     // to handle than the raw elements.
@@ -225,6 +239,9 @@ pub fn layout_flow<'a>(
 
     // This loop runs once per region produced by the flow layout.
     loop {
+        if shapes.is_some() && !finished.is_empty() {
+            config = configure(&mut regions, finished.len());
+        }
         let frame = compose(engine, &mut work, &config, locator.next(&()), regions)?;
         finished.push(frame);
 
@@ -377,8 +394,34 @@ impl<'a, 'b> Work<'a, 'b> {
     }
 }
 
+/// The width and number of columns of a region of a flow.
+#[derive(Debug, Copy, Clone, PartialEq, Hash)]
+pub struct RegionShape {
+    /// The width of the region.
+    pub width: Abs,
+    /// The number of columns in the region.
+    pub columns: NonZeroUsize,
+}
+
+/// The shapes of the regions of a flow whose regions differ in width or number
+/// of columns.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub struct RegionShapes {
+    /// The shapes of the first regions.
+    pub first: Vec<RegionShape>,
+    /// The shape of all regions after `first`.
+    pub last: RegionShape,
+}
+
+impl RegionShapes {
+    /// The shape of the region with the given index.
+    pub fn get(&self, index: usize) -> RegionShape {
+        self.first.get(index).copied().unwrap_or(self.last)
+    }
+}
+
 /// Options defining the column layout.
-#[derive(Hash)]
+#[derive(Clone, Hash)]
 pub struct ColumnOptions {
     /// The number of columns.
     pub count: NonZeroUsize,
