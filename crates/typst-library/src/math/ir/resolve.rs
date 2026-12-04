@@ -716,7 +716,7 @@ fn resolve_frac<'a>(
             styles,
             &elem.num,
             std::slice::from_ref(&elem.denom),
-            true,
+            Some(elem.stroke.resolve(styles)),
             (None, None),
             elem.shrink.get(styles),
             elem.span(),
@@ -735,7 +735,7 @@ fn resolve_binom<'a>(
         styles,
         &elem.upper,
         &elem.lower,
-        false,
+        None,
         (Some('('), Some(')')),
         elem.shrink.get(styles),
         elem.span(),
@@ -754,7 +754,7 @@ fn resolve_atop<'a>(
         styles,
         &elem.upper,
         std::slice::from_ref(&elem.lower),
-        false,
+        None,
         (delim.open(), delim.close()),
         elem.shrink.get(styles),
         elem.span(),
@@ -763,15 +763,16 @@ fn resolve_atop<'a>(
 
 /// Resolve a vertical fraction, binomial, or atop.
 ///
-/// The lower parts are joined with commas. Delimiters stretch to the height of
-/// the stack.
+/// The lower parts are joined with commas. Without a line, the parts are
+/// stacked with binomial spacing. Delimiters stretch to the height of the
+/// stack.
 #[expect(clippy::too_many_arguments)]
 fn resolve_vertical_frac_like<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
     num: &'a Content,
     denom: &[Content],
-    line: bool,
+    line: Option<RuleStroke>,
     (open, close): (Option<char>, Option<char>),
     shrink: bool,
     span: Span,
@@ -1319,7 +1320,8 @@ fn resolve_underline<'a>(
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
     let base = ctx.resolve_into_item(&elem.body, styles)?;
-    ctx.push(LineItem::create(base, Position::Below, styles, elem.span()));
+    let stroke = elem.stroke.resolve(styles);
+    ctx.push(LineItem::create(base, Position::Below, stroke, styles, elem.span()));
     Ok(())
 }
 
@@ -1333,7 +1335,8 @@ fn resolve_overline<'a>(
 ) -> SourceResult<()> {
     let cramped_styles = ctx.chain_styles(styles, style_cramped());
     let base = ctx.resolve_into_item(&elem.body, cramped_styles)?;
-    ctx.push(LineItem::create(base, Position::Above, styles, elem.span()));
+    let stroke = elem.stroke.resolve(styles);
+    ctx.push(LineItem::create(base, Position::Above, stroke, styles, elem.span()));
     Ok(())
 }
 

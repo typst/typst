@@ -5,7 +5,7 @@ use ecow::{EcoString, eco_format, eco_vec};
 use typst_assets::mathml::*;
 use typst_library::diag::{SourceResult, warning};
 use typst_library::engine::Engine;
-use typst_library::foundations::{Content, NativeElement, StyleChain, StyledElem};
+use typst_library::foundations::{Content, NativeElement, Smart, StyleChain, StyledElem};
 use typst_library::introspection::TagElem;
 use typst_library::layout::{Axis, Em, FixedAlignment};
 use typst_library::math::ir::{
@@ -701,7 +701,13 @@ fn handle_fraction(
         .with_css(ctx.css.depth_auto_add().style_compact().shift_compact(), |ctx| {
             ctx.handle_into_node(&item.denominator)
         })?;
-    let line = (!item.line).then_some("0");
+    let line = match &item.line {
+        None | Some(Smart::Custom(None)) => Some("0".into()),
+        Some(Smart::Custom(Some(stroke))) => {
+            stroke.thickness.custom().map(|t| t.to_css(()))
+        }
+        Some(Smart::Auto) => None,
+    };
     Ok(HtmlElem::new(tag::mfrac)
         .with_body(Some(num + denom))
         .with_optional_attr(attr::linethickness, line)

@@ -19,7 +19,7 @@ use crate::layout::{
 use crate::math::{
     Augment, CancelAngle, EquationElem, LeftRightAlternator, Limits, MathSize,
 };
-use crate::visualize::FixedStroke;
+use crate::visualize::{FixedStroke, Stroke};
 
 /// An element in the resolver's item stream: either a math item, or a
 /// `Linebreak` or `Align` item that only exist during resolution.
@@ -610,8 +610,11 @@ pub struct FractionItem<'a> {
     pub numerator: MathItem<'a>,
     /// The item in the bottom part of the fraction.
     pub denominator: MathItem<'a>,
-    /// Whether to draw a fraction line between the numerator and denominator.
-    pub line: bool,
+    /// The line between the numerator and denominator.
+    ///
+    /// If `None`, there is no line and the parts are stacked with the tighter
+    /// spacing of a binomial.
+    pub line: Option<RuleStroke>,
     /// The amount of padding added before and after the fraction.
     pub padding: Em,
 }
@@ -621,7 +624,7 @@ impl<'a> FractionItem<'a> {
     pub(crate) fn create(
         numerator: MathItem<'a>,
         denominator: MathItem<'a>,
-        line: bool,
+        line: Option<RuleStroke>,
         padding: Em,
         styles: StyleChain<'a>,
         span: Span,
@@ -838,6 +841,8 @@ pub struct LineItem<'a> {
     pub base: MathItem<'a>,
     /// Whether the line is drawn above or below the base.
     pub position: Position,
+    /// How to stroke the line.
+    pub stroke: RuleStroke,
 }
 
 impl<'a> LineItem<'a> {
@@ -847,14 +852,21 @@ impl<'a> LineItem<'a> {
     pub(crate) fn create(
         base: MathItem<'a>,
         position: Position,
+        stroke: RuleStroke,
         styles: StyleChain<'a>,
         span: Span,
     ) -> MathItem<'a> {
         let props = MathProperties::new(styles, base.raw_class(), span);
-        let kind = MathKind::Line(Box::new(Self { base, position }));
+        let kind = MathKind::Line(Box::new(Self { base, position, stroke }));
         MathComponent { kind, props, styles }.into()
     }
 }
+
+/// How to stroke a rule drawn by math layout, like a fraction line.
+///
+/// `Auto` takes the thickness from the font and the paint from the text.
+/// `None` hides the rule but keeps its space.
+pub type RuleStroke = Smart<Option<Stroke<Abs>>>;
 
 /// The prime character used by [`PrimesItem`].
 pub const PRIME_CHAR: char = '′';

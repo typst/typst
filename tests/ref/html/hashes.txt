@@ -253,6 +253,7 @@ e5c6e8790f998b379aaeff6e36af8c64 math-frac-line-fill-stroke
 95d4acda5a0ec0959f29972f27318bf8 math-frac-precedence
 2bb9f01e2b1614fef96b6688b5db9e74 math-frac-shrink
 2fe49a2e34e7598cb22a642f155e18bc math-frac-shrink-inline
+e4e77bd8c489035e314e501391214a4a math-frac-stroke
 7ad4a4df0b1883cfe0dfbe6911bbc066 math-frac-tan-sin-cos
 122f879080823703b0deea6f6df97539 math-glyph-show-rule
 6c801ff06403ce544285d0e6f2de5079 math-linebreaking-empty

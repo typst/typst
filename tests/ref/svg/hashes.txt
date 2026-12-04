@@ -1251,6 +1251,8 @@ ceb250274654168b12f0533e84da1a51 math-frac-paren-removal
 759cb0edd26c3d2e69a69e2eb650bbc6 math-frac-shrink-inline
 5dc45fbbebde0484d352dc3569168256 math-frac-shrink-skewed
 7cd5f3a473a23adfd73eff3ea01d9de0 math-frac-skewed
+65c600d7f05bf7c3fe62501973b551c0 math-frac-stroke
+a25c99a861383b35200fd5eeef26c83e math-frac-stroke-set
 3326585733d71bc147a40b3723b63c4f math-frac-styles-inline
 69cfff9677413c12ca81b1a87c275e96 math-frac-tan-sin-cos
 d89fb5ede740145a07a4897186f77b04 math-glyph-show-rule
@@ -1429,6 +1431,7 @@ e401a7dd19e293f7fd36f843b4143fd3 math-text-color
 8c9b6bbb0574bc2ee4f15cc4277845e4 math-text-single-grapheme-cluster
 19704fa4998848f5ff25cf5151bd7478 math-text-size
 d0aba4f0218f9b5c7eb70aeceaa575d1 math-text-styled-num
+f3b396d911b188f2a794c81cb3054741 math-underline-overline-stroke
 60fa717af6d1810a311b33697933e92a math-underover-brace
 8d23a035f21b161814dd8809fa5ce40d math-underover-brackets
 375cd01058e2b2dad4a9ac6649e9b675 math-underover-line-bracket

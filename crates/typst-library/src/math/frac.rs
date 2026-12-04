@@ -1,9 +1,10 @@
 use typst_syntax::Spanned;
 
 use crate::diag::bail;
-use crate::foundations::{Cast, Content, Value, elem};
+use crate::foundations::{Cast, Content, Smart, Value, elem};
 use crate::layout::Em;
 use crate::math::{DelimiterPair, Mathy};
+use crate::visualize::Stroke;
 
 /// How much padding to add around each side of a fraction.
 pub const FRAC_PADDING: Em = Em::new(0.1);
@@ -128,6 +129,27 @@ pub struct FracElem {
     /// )
     #[default(true)]
     pub shrink: bool,
+
+    /// How to stroke the fraction line.
+    ///
+    /// When `{auto}`, the line takes its thickness from the font and its paint
+    /// from the text. A stroke that leaves out the thickness or the paint
+    /// takes the missing part from there, too. When `{none}`, no line is
+    /// drawn, but the fraction keeps its spacing. Use @math.atop to stack two
+    /// expressions with the tighter spacing of a binomial.
+    ///
+    /// This only applies to vertical fractions.
+    ///
+    /// #example(
+    ///   title: "Styling the line",
+    ///   ```
+    ///   $ frac(a, b, stroke: #red) quad
+    ///     frac(a, b, stroke: #1.5pt) quad
+    ///     frac(a, b, stroke: #none) $
+    ///   ```
+    /// )
+    #[fold]
+    pub stroke: Smart<Option<Stroke>>,
 
     /// Whether the numerator was originally surrounded by parentheses that were
     /// stripped by the parser.

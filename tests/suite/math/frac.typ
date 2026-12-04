@@ -169,3 +169,14 @@ $atop(a, b) quad atop(a, b, shrink: #false)$
 --- math-atop-delim-invalid eval ---
 // Error: 21-24 invalid delimiter: "a"
 $ atop(n, k, delim: "a") $
+
+--- math-frac-stroke paged html ---
+// Test styling the fraction line.
+$ frac(a, b, stroke: #red) quad frac(a, b, stroke: #2pt)
+  quad frac(a, b, stroke: #(paint: blue, dash: "dashed"))
+  quad frac(a, b, stroke: #none) quad a/b $
+
+--- math-frac-stroke-set paged ---
+// Test setting the fraction line's stroke.
+#set math.frac(stroke: green)
+$ 1/(1 + 1/x) $
