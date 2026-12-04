@@ -340,6 +340,23 @@ pub struct PdfFormat {
     #[default]
     pub tagged: Smart<bool>,
 
+    /// An ICC profile that describes the CMYK device the document is printed
+    /// on, given as raw bytes.
+    ///
+    /// When set, all CMYK colors of the document are written with this
+    /// profile attached instead of as device-dependent colors. This tells PDF
+    /// readers how to display them and is required for using CMYK colors in
+    /// PDF/A documents. Ask your print shop which profile they expect.
+    ///
+    /// The profile must describe a CMYK device. Other colors are not affected.
+    ///
+    /// ```typ
+    /// #set pdf(output-profile: read("ISOcoated_v2.icc", encoding: none))
+    /// #rect(fill: cmyk(0%, 80%, 80%, 10%))
+    /// ```
+    #[default]
+    pub output_profile: Option<Bytes>,
+
     /// Whether to pretty-print the produced PDF document.
     ///
     /// This formats the output in a more human-readable, but less
@@ -843,6 +860,8 @@ pub struct PdfFormatOptions<F: Fields = Complete> {
     /// circumstances, for example when trying to reduce the size of a document,
     /// it can be desirable to disable tagged PDF.
     pub tagged: F::Value<PdfFormat, { PdfFormat::tagged.index() }>,
+    /// The ICC profile of the CMYK output device.
+    pub output_profile: F::Value<PdfFormat, { PdfFormat::output_profile.index() }>,
     /// Wether to format the PDF in a human readable way.
     pub pretty: F::Value<PdfFormat, { PdfFormat::pretty.index() }>,
 }
@@ -853,6 +872,7 @@ impl Populate for PdfFormatOptions {
         self.pages.populate(styles);
         self.standard.populate(styles);
         self.tagged.populate(styles);
+        self.output_profile.populate(styles);
         self.pretty.populate(styles);
     }
 }
@@ -864,6 +884,10 @@ impl PdfFormatOptions<Partial> {
             pages: Partial::resolve_cloned(&self.pages, &default.pages),
             standard: Partial::resolve_cloned(&self.standard, &default.standard),
             tagged: Partial::resolve(self.tagged, default.tagged),
+            output_profile: Partial::resolve_cloned(
+                &self.output_profile,
+                &default.output_profile,
+            ),
             pretty: Partial::resolve(self.pretty, default.pretty),
         }
     }

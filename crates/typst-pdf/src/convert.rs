@@ -7,6 +7,7 @@ use krilla::destination::NamedDestination;
 use krilla::embed::EmbedError;
 use krilla::error::{KrillaError, LimitError};
 use krilla::geom::{PathBuilder, Rect};
+use krilla::icc::ICCProfile;
 use krilla::page::{PageLabel, PageSettings};
 use krilla::pdf::PdfError;
 use krilla::surface::Surface;
@@ -25,7 +26,7 @@ use typst_library::introspection::{Introspector, Location, PagedPosition, Tag};
 use typst_library::layout::{Abs, Frame, FrameItem, GroupItem, Sides, Size, Transform};
 use typst_library::model::{Document as _, HeadingElem, LateLinkResolver};
 use typst_library::text::FontInstance;
-use typst_library::visualize::{Geometry, Paint, SpotColorantName};
+use typst_library::visualize::{Geometry, OutputProfile, Paint, SpotColorantName};
 use typst_syntax::Span;
 
 use crate::attach::attach_files;
@@ -61,7 +62,7 @@ pub fn convert(
         no_device_cs: true,
         ascii_compatible: options.format.pretty.v,
         xmp_metadata: true,
-        cmyk_profile: None,
+        cmyk_profile: cmyk_profile(&options)?,
         configuration: options.format.standard.v.config,
         enable_tagging: options.tagged(),
         render_svg_glyph_fn: render_svg_glyph,
@@ -361,6 +362,17 @@ impl<'a> GlobalContext<'a> {
     }
 }
 
+/// Parses the output profile, which CMYK colors are written with.
+fn cmyk_profile(options: &PdfOptions<Complete>) -> SourceResult<Option<ICCProfile<4>>> {
+    let Some(data) = &options.format.output_profile.v else { return Ok(None) };
+    let span = options.format.output_profile.span;
+    let profile = OutputProfile::new(data.clone()).at(span)?;
+    ICCProfile::new(profile.data())
+        .ok_or("failed to read ICC profile header")
+        .at(span)
+        .map(Some)
+}
+
 #[typst_macros::time(name = "handle page")]
 pub(crate) fn handle_frame(
     gc: &mut GlobalContext,
@@ -628,7 +640,7 @@ fn convert_validation_error(
         ValidationError::MissingCMYKProfile => error!(
             Span::detached(),
             "{prefix} the PDF is missing a CMYK profile";
-            hint: "CMYK colors are not yet supported in this export mode";
+            hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition";
         ),
         ValidationError::InconsistentSeparationFallback(colorant) => {
             let repr = Option::<SpotColorantName>::from_krilla(colorant).repr();

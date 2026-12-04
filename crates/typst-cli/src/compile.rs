@@ -682,6 +682,7 @@ fn pdf_options(config: &CompileConfig) -> PdfOptions {
             standard: config.pdf_standards.clone(),
             tagged: config.tagged.map(Smart::Custom),
             pretty: config.pretty,
+            ..PdfFormatOptions::default()
         },
     }
 }
