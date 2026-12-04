@@ -33,6 +33,7 @@ typst-svg = { path = "crates/typst-svg", version = "0.15.1" }
 typst-syntax = { path = "crates/typst-syntax", version = "0.15.1", features = ["timing"] }
 typst-timing = { path = "crates/typst-timing", version = "0.15.1" }
 typst-utils = { path = "crates/typst-utils", version = "0.15.1", default-features = false }
+typstyle-core = { path = "crates/typstyle-core", version = "0.15.1" }
 typst-assets = { git = "https://github.com/typst/typst-assets", rev = "94dcb99" }
 typst-dev-assets = { git = "https://github.com/typst/typst-dev-assets", rev = "e26d7ca" }
 arrayvec = "0.7.4"
@@ -74,6 +75,8 @@ icu_provider_blob = "2.2.0"
 icu_segmenter = { version = "2.2.0", features = ["serde"] }
 image = { version = "0.25.5", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 indexmap = { version = "2", features = ["serde", "rayon"] }
+insta = "1.48"
+itertools = "0.15"
 infer = { version = "0.19.0", default-features = false }
 itoa = "1"
 kamadak-exif = "0.6"
@@ -100,6 +103,7 @@ phf = { version = "0.13", features = ["macros"] }
 pixglyph = "0.6.1"
 png = "0.18"
 portable-atomic = "1.6"
+prettyless = "0.4"
 proc-macro2 = "1"
 quote = "1"
 rayon = "1.7.0"
@@ -128,6 +132,7 @@ syntect = { version = "5.3", default-features = false, features = ["parsing", "r
 tar = "0.4.46"
 tempfile = "3.7.0"
 thin-vec = "0.2.18"
+thiserror = "2"
 time = { version = "0.3.55", features = ["formatting", "macros", "parsing"] }
 tiny_http = "0.12"
 tiny-skia = "0.12"
@@ -142,6 +147,7 @@ unicode-math-class = "0.1"
 unicode-normalization = "0.1.24"
 unicode-script = "0.5"
 unicode-segmentation = "1"
+unicode-width = "0.2.2"
 unscanny = "0.1"
 ureq = { version = "2", default-features = false, features = ["native-tls", "gzip", "json"] }
 url = "2.5"

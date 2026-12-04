@@ -6,6 +6,7 @@ mod deps;
 mod doc;
 mod download;
 mod eval;
+mod fmt;
 mod fonts;
 mod greet;
 mod info;
@@ -81,6 +82,7 @@ fn dispatch() -> HintedStrResult<()> {
         Command::Fonts(command) => crate::fonts::fonts(command),
         Command::Update(command) => crate::update::update(command)?,
         Command::Completions(command) => crate::completions::completions(command),
+        Command::Fmt(command) => crate::fmt::fmt(command)?,
         Command::Info(command) => crate::info::info(command)?,
     }
     Ok(())

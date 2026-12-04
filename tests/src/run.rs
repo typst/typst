@@ -8,7 +8,7 @@ use typst::model::Document;
 use typst_bundle::Bundle;
 use typst_html::HtmlDocument;
 use typst_layout::PagedDocument;
-use typst_syntax::{DiagSpan, Spanned};
+use typst_syntax::{DiagSpan, Source, Spanned};
 
 use crate::collect::{
     FileSize, Test, TestEval, TestOutput, TestOutputKind, TestStage, TestStages,
@@ -25,7 +25,37 @@ use crate::{ARGS, STORE_PATH, custom, git, output};
 ///
 /// Returns whether the test passed.
 pub fn run(hashes: &[RwLock<HashedRefs>], test: &mut Test) -> TestResult {
-    Runner::new(hashes, test).run()
+    let mut fmt_error = None;
+    if ARGS.fmt {
+        fmt_error = format_source(test).err();
+    }
+    let mut result = Runner::new(hashes, test).run();
+    if let Some(error) = fmt_error {
+        writeln!(result.errors, "{error}").unwrap();
+    }
+    result
+}
+
+/// Replaces the test's source with its formatted version.
+///
+/// Tests with syntax errors stay as they are, since the formatter only accepts
+/// valid syntax.
+fn format_source(test: &mut Test) -> Result<(), String> {
+    let source = &test.body.source;
+    if source.root().diagnosis().errors {
+        return Ok(());
+    }
+    let typstyle = typstyle_core::Typstyle::new(typstyle_core::Config::new());
+    let formatted = typstyle
+        .format_source(source.clone())
+        .render()
+        .map_err(|err| format!("formatting failed: {err}"))?;
+    let formatted = Source::new(source.id(), formatted);
+    if formatted.root().diagnosis().errors {
+        return Err(format!("formatted source has syntax errors:\n{}", formatted.text()));
+    }
+    test.body.source = formatted;
+    Ok(())
 }
 
 /// Write all hashed references that have been updated
@@ -207,7 +237,9 @@ impl<'a> Runner<'a> {
         }
 
         self.handle_empty();
-        self.handle_annotations();
+        if !ARGS.fmt {
+            self.handle_annotations();
+        }
 
         self.result
     }

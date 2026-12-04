@@ -118,6 +118,9 @@ pub enum Command {
     /// Generates shell completion scripts.
     Completions(CompletionsCommand),
 
+    /// Formats Typst source files.
+    Fmt(FmtCommand),
+
     /// Displays debugging information about Typst.
     Info(InfoCommand),
 }
@@ -336,6 +339,77 @@ pub struct CompletionsCommand {
     /// The shell to generate completions for.
     #[arg(value_enum)]
     pub shell: Shell,
+}
+
+/// Formats Typst source files.
+///
+/// Style options not given here are read from the `[tool.typstyle]` section
+/// of the closest `typst.toml` or from the closest `typstyle.toml`, looking
+/// upwards from each file.
+#[derive(Debug, Clone, Parser)]
+pub struct FmtCommand {
+    /// Files or directories to format. Directories are searched recursively
+    /// for `.typ` files. Use `-` to format stdin to stdout.
+    #[clap(required = true, value_hint = ValueHint::AnyPath)]
+    pub paths: Vec<PathBuf>,
+
+    /// Only checks whether the files are formatted, without changing them.
+    /// Fails if a file needs formatting.
+    #[arg(long, conflicts_with = "diff")]
+    pub check: bool,
+
+    /// Like `--check`, but also shows a diff of the changes formatting would
+    /// make.
+    #[arg(long)]
+    pub diff: bool,
+
+    /// The maximum width of a line [default: 80].
+    #[arg(long, short = 'l')]
+    pub line_width: Option<usize>,
+
+    /// The number of spaces per indentation level [default: 2].
+    #[arg(long, short = 't')]
+    pub indent_width: Option<usize>,
+
+    /// How to wrap text in markup [default: none].
+    #[arg(long, value_enum)]
+    pub wrap_text: Option<FmtWrapText>,
+
+    /// Which line endings to write [default: preserve].
+    #[arg(long, value_enum)]
+    pub line_ending: Option<FmtLineEnding>,
+
+    /// Keeps the order of import items instead of sorting them.
+    #[arg(long)]
+    pub no_reorder_import_items: bool,
+}
+
+/// How `typst fmt` wraps text in markup.
+#[derive(Debug, Copy, Clone, Eq, PartialEq, ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FmtWrapText {
+    /// Keeps line breaks as they are.
+    None,
+    /// Fills lines up to the line width.
+    Fill,
+    /// Puts each sentence on its own line.
+    Sentence,
+    /// Puts each sentence on its own line and fills long ones up to the line
+    /// width.
+    FillSentence,
+}
+
+/// Which line endings `typst fmt` writes.
+#[derive(Debug, Copy, Clone, Eq, PartialEq, ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FmtLineEnding {
+    /// Line feeds.
+    Lf,
+    /// Carriage returns followed by line feeds.
+    Crlf,
+    /// Carriage returns with line feeds if the file uses them throughout,
+    /// line feeds otherwise.
+    Preserve,
 }
 
 /// Which shell to generate completions for.

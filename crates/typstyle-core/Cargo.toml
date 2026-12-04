@@ -1,0 +1,34 @@
+[package]
+name = "typstyle-core"
+description = "A pretty printer for Typst, vendored from typstyle 0.15.3 and adapted to this fork's syntax."
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = ["The Typstyle Developers", "The Typst Project Developers"]
+edition = { workspace = true }
+homepage = "https://github.com/typstyle-rs/typstyle"
+repository = { workspace = true }
+license = { workspace = true }
+categories = { workspace = true }
+keywords = { workspace = true }
+
+[dependencies]
+typst-syntax = { workspace = true }
+icu_segmenter = { workspace = true }
+itertools = { workspace = true }
+prettyless = { workspace = true }
+rustc-hash = { workspace = true }
+serde = { workspace = true, optional = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+unicode-width = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+serde_json = { workspace = true }
+
+[features]
+serde = ["dep:serde"]
+mapping = []
+
+[lints]
+workspace = true
