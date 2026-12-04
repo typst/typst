@@ -16,8 +16,8 @@ use crate::introspection::{
 };
 use crate::math::{EquationElem, EquationLine, EquationNumber, EquationNumberingMode};
 use crate::model::{
-    BibliographyElem, CiteElem, DirectLinkElem, EnumItem, EnumItemBody, Figurable,
-    FootnoteElem, ListElem, ListItem, Numbering, TermItem, TermsElem,
+    BibliographyElem, CiteElem, DirectLinkElem, EndnoteElem, EnumItem, EnumItemBody,
+    Figurable, FootnoteElem, ListElem, ListItem, Numbering, TermItem, TermsElem,
 };
 use crate::text::TextElem;
 
@@ -287,6 +287,10 @@ impl Packed<RefElem> {
 
         if let Some(footnote) = elem.to_packed::<FootnoteElem>() {
             return Ok(footnote.into_ref(self.target).pack().spanned(span));
+        }
+
+        if let Some(endnote) = elem.to_packed::<EndnoteElem>() {
+            return Ok(endnote.into_ref(self.target).pack().spanned(span));
         }
 
         let elem = elem.clone();

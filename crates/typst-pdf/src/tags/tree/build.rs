@@ -33,11 +33,11 @@ use typst_library::layout::{
 };
 use typst_library::math::EquationElem;
 use typst_library::model::{
-    ArtifactElem, Document, EmphElem, EnumElem, FigureCaption, FigureElem, FootnoteElem,
-    FootnoteEntry, FormButton, FormCheckbox, FormChoice, FormRadioButton, FormSignature,
-    FormTextbox, HeadingElem, LinkMarker, ListElem, Outlinable, OutlineEntry, ParElem,
-    PdfMarkerTag, PdfMarkerTagKind, QuoteElem, StrongElem, TableCell, TableElem,
-    TermsElem, TitleElem,
+    ArtifactElem, Document, EmphElem, EndnoteEntry, EnumElem, FigureCaption, FigureElem,
+    FootnoteElem, FootnoteEntry, FormButton, FormCheckbox, FormChoice, FormRadioButton,
+    FormSignature, FormTextbox, HeadingElem, LinkMarker, ListElem, Outlinable,
+    OutlineEntry, ParElem, PdfMarkerTag, PdfMarkerTagKind, QuoteElem, StrongElem,
+    TableCell, TableElem, TermsElem, TitleElem,
 };
 use typst_library::text::{
     HighlightElem, OverlineElem, RawElem, RawLine, StrikeElem, SubElem, SuperElem,
@@ -492,7 +492,7 @@ fn progress_tree_start(tree: &mut TreeBuilder, elem: &Content) -> GroupId {
         push_tag(tree, elem, Tag::Hn(level, Some(title)))
     } else if let Some(_) = elem.to_packed::<FootnoteElem>() {
         push_located(tree, elem, GroupKind::LogicalParent(elem.clone()))
-    } else if let Some(_) = elem.to_packed::<FootnoteEntry>() {
+    } else if elem.is::<FootnoteEntry>() || elem.is::<EndnoteEntry>() {
         push_tag(tree, elem, Tag::Note)
     } else if let Some(quote) = elem.to_packed::<QuoteElem>() {
         // TODO: should the attribution be handled somehow?

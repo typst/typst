@@ -19,13 +19,14 @@ use typst_library::math::ir::resolve_equation;
 use typst_library::model::{
     Attribution, BibliographyElem, ButtonAction, CiteElem, CiteGroup, ContentType,
     CslIndentElem, CslLightElem, Destination, DirectLinkElem, DividerElem,
-    EarlyLinkResolver, EmphElem, EnumElem, FigureCaption, FigureElem, FootnoteContainer,
-    FootnoteElem, FootnoteEntry, FootnoteMarker, FormButton, FormCheckbox, FormChoice,
-    FormElem, FormLabel, FormRadioButton, FormRadioGroup, FormTextbox, HeadingElem,
-    HttpMethod, LinkElem, LinkTarget, ListElem, OutlineElem, OutlineEntry, OutlineNode,
-    ParElem, ParbreakElem, QuoteElem, RefElem, ResolvedLink, StrongElem, TableCell,
-    TableElem, TermsElem, TextboxKind, TitleElem, Works, assert_not_inside_form_field,
-    form_fields_selector, gen_field_name,
+    EarlyLinkResolver, EmphElem, EndnoteElem, EndnoteEntry, EndnotesElem, EnumElem,
+    FigureCaption, FigureElem, FootnoteContainer, FootnoteElem, FootnoteEntry,
+    FootnoteMarker, FormButton, FormCheckbox, FormChoice, FormElem, FormLabel,
+    FormRadioButton, FormRadioGroup, FormTextbox, HeadingElem, HttpMethod, LinkElem,
+    LinkTarget, ListElem, OutlineElem, OutlineEntry, OutlineNode, ParElem, ParbreakElem,
+    QuoteElem, RefElem, ResolvedLink, StrongElem, TableCell, TableElem, TermsElem,
+    TextboxKind, TitleElem, Works, assert_not_inside_form_field, form_fields_selector,
+    gen_field_name,
 };
 use typst_library::routines::Arenas;
 use typst_library::text::{
@@ -62,6 +63,9 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Html, FOOTNOTE_MARKER_RULE);
     rules.register(Html, FOOTNOTE_CONTAINER_RULE);
     rules.register(Html, FOOTNOTE_ENTRY_RULE);
+    rules.register(Html, ENDNOTE_RULE);
+    rules.register(Html, ENDNOTE_ENTRY_RULE);
+    rules.register(Html, ENDNOTES_RULE);
     rules.register(Html, OUTLINE_RULE);
     rules.register(Html, OUTLINE_ENTRY_RULE);
     rules.register(Html, REF_RULE);
@@ -442,6 +446,55 @@ const FOOTNOTE_ENTRY_RULE: ShowFn<FootnoteEntry> = |elem, engine, styles| {
     // appropriately modelled as ARIA endnotes. This is also in line with how
     // Pandoc handles footnotes.
     Ok(prefix + body)
+};
+
+const ENDNOTE_RULE: ShowFn<EndnoteElem> = |elem, engine, styles| {
+    let link = elem.realize(engine, styles)?;
+    let sup = SuperElem::new(link)
+        .pack()
+        .styled(HtmlElem::role.set(Some("doc-noteref".into())))
+        .spanned(elem.span());
+    Ok(HElem::hole().clone() + sup)
+};
+
+const ENDNOTE_ENTRY_RULE: ShowFn<EndnoteEntry> = |elem, engine, styles| {
+    let (sup, body) = elem.realize(engine, styles)?;
+    let prefix = sup
+        .styled(HtmlElem::role.set(Some("doc-backlink".into())))
+        .spanned(elem.span());
+    Ok(prefix + body)
+};
+
+/// Uses the same DOM as the footnote container.
+const ENDNOTES_RULE: ShowFn<EndnotesElem> = |elem, engine, styles| {
+    let items = elem.notes(engine).into_iter().map(|note| {
+        let loc = note.location().unwrap();
+        let span = note.span();
+        HtmlElem::new(tag::li)
+            .with_body(Some(EndnoteEntry::new(note).pack().spanned(span)))
+            .with_parent(loc)
+            .pack()
+            .located(loc.variant(1))
+            .spanned(span)
+    });
+
+    let mut items = items.peekable();
+    if items.peek().is_none() {
+        return Ok(Content::empty());
+    }
+
+    let list = HtmlElem::new(tag::ol)
+        .with_css(css::Properties::new().with("list-style-type", "none"))
+        .with_body(Some(Content::sequence(items)))
+        .pack();
+
+    Ok(BlockElem::packed(
+        HtmlElem::new(tag::section)
+            .with_attr(attr::role, "doc-endnotes")
+            .with_body(Some(elem.realize_title(styles).unwrap_or_default() + list))
+            .pack()
+            .spanned(elem.span()),
+    ))
 };
 
 const OUTLINE_RULE: ShowFn<OutlineElem> = |elem, engine, styles| {

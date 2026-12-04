@@ -19,6 +19,8 @@ a435ca208442488e4e2aabe6e6099ba0 disable-tags-artifact
 5d6260377cd49d4dea5f6e9657c23990 disable-tags-hide
 3aac7b296f56f38b0fcc052600ee7f4e disable-tags-partially-hidden-list
 43634e3eaf8b049944de5d91b422d4f4 disable-tags-tiling
+f4a1a9d63339ef3a210681bf0e7e36e1 endnote-tags-basic
+60b241790a3bbb56cc52142e7552fdd4 endnote-tags-unlisted
 859ace8e2c8a260057c11b2977712425 enum-number-override-nested
 9c0f9599408bfaaba63dccf83734ecff figure-basic
 cb9571403237411f8d62aa142f1f5c80 figure-tags-additional-caption-inside-body
