@@ -203,7 +203,9 @@ enum PatternSyntax {
     /// systems in such a pattern have a shorthand.
     Legacy,
     /// Only braced shorthands and names like `{1}` or `{arabic}` count, and
-    /// `{{` and `}}` are literal braces.
+    /// `{{` and `}}` are literal braces. The text after a counting symbol up to
+    /// the next one is that level's separator when the level is displayed on
+    /// its own, so `{1}.{a})` displays `1.` and `a)`.
     Braced,
 }
 
@@ -310,8 +312,19 @@ impl NumberingPattern {
                 apply_system_with_fallback(engine, span, *system, number);
             write!(fmt, "{represented_number}").unwrap();
         }
-        fmt.push_str(&self.suffix);
+        fmt.push_str(self.kth_separator(k));
         fmt
+    }
+
+    /// The text that follows the k-th counting symbol when it is displayed on
+    /// its own.
+    fn kth_separator(&self, k: usize) -> &str {
+        match self.syntax {
+            PatternSyntax::Legacy => &self.suffix,
+            PatternSyntax::Braced => {
+                self.pieces.get(k + 1).map_or(&self.suffix, |(prefix, _)| prefix)
+            }
+        }
     }
 
     /// How many counting symbols this pattern has.

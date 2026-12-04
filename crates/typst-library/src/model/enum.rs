@@ -96,6 +96,19 @@ pub struct EnumElem {
     /// to nested enums. If given a function, the function receives one argument
     /// if `full` is `{false}` and multiple arguments if `full` is `{true}`.
     ///
+    /// Unless `full` is `{true}`, every level of a pattern ends with the
+    /// pattern's suffix. In a pattern with braced counting symbols, each level
+    /// instead ends with the text up to the next counting symbol. With
+    /// `{"{1}.{a})"}`, top-level items are numbered `1.` and nested items `a)`.
+    ///
+    /// ```example
+    /// #set enum(numbering: "{1}.{a})")
+    /// + Braced
+    ///   + Nested
+    ///   + Items
+    /// + Pattern
+    /// ```
+    ///
     /// ```example
     /// #set enum(numbering: "1.a)")
     /// + Different

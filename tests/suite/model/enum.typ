@@ -283,3 +283,14 @@ a + 0.
 + #text(48pt)[E]
 + #block(inset: 10pt, stroke: red)[Hello world!]
 + #rect[Hello world!]
+
+--- issue-905-enum-numbering-braced-separators paged ---
+// Braced patterns end each level with the text up to the next counting symbol.
+#set enum(numbering: "{1}.{a})")
++ First
+  + Nested
+    + Deep
++ Second
+#set enum(full: true)
++ Full
+  + Nested
