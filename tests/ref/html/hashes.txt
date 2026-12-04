@@ -43,6 +43,7 @@ e87734ba4dba7fed32967be69484478c col-row-gutter-table
 c3adb00220cf56685a91e1bd4d93f3b4 divider-html
 51bc0feb18dfc54b51463fa6374d9a21 document-multiple-authors-html
 ec72df663ab6b4fe6aedaec1ab3f2165 document-multiple-keywords-html
+e4c3c82c1b87d65b65b6f990eda2ccc2 drop-cap-html
 4131a1789df95f853768971f54e850a9 enum-par
 c56b0f84c0e5c8f8236f0dd0d191e98c enum-ref
 db55fffeacc2af0ddba7aca0f14e4bad enum-ref-nested
@@ -168,10 +169,10 @@ a4f9811cc3639437e056b0f4a88a2608 math-align-column-gap-group
 411271e25af223edfcc3b76b97159190 math-align-wider-first-column
 900113e594386f7551cfd969870a6fb4 math-at-par-end
 1a5cdeaec63a7252c851b6f024cbfc50 math-at-par-start
-5815685dcb74430ae6cffee67c16867b math-attach-align-point
 15dd78170584c3b7ad21a7bdac1070f3 math-atop
 ca4d2faa9145fa7dc8211d1cec41e7b7 math-atop-delim
 926b311de2ff21d849cf52da5db73eff math-atop-shrink
+5815685dcb74430ae6cffee67c16867b math-attach-align-point
 b7d6ba97dcafabe29173da826e25ec0c math-attach-default-placement
 23e62413cab17006bc9e60f213103ecb math-attach-descender-collision
 a7b51372d828f112ff9214ebc00d824f math-attach-double-chain
@@ -329,12 +330,12 @@ b9541091c460527350cb08b2057e87c9 math-multiline-no-trailing-linebreak
 96e3f78c27f5cb31ee200da4f56563a3 math-multiline-string
 0d1141a087085d1fcd1727ff5c6d312c math-multiline-string-alignment
 9568e5ad7c415b0a2c0964c59af75b9f math-multiline-trailing-linebreak
-d236ce1ab45c56a4a68964b309c8b731 math-numbering-html
 2913a7fb72cacb93e58f1ce62896ccb9 math-multiscripts-empty
 854d8859c8548f8d4f6abaa02aaf0b07 math-multiscripts-limits
 b043b3f5b299653dbf686b0e77fc9f87 math-multiscripts-prescripts
 a1f8cf6257b947409038976af55e00d1 math-multiscripts-single-column
 9ef428e83316c95e26abda9e32bd6a00 math-multiscripts-tensor
+d236ce1ab45c56a4a68964b309c8b731 math-numbering-html
 0f73880fca615b9c83b40f306a5e8587 math-op-call
 28bb3a3b0b8f0509e0da274d7d785a2c math-op-custom
 7eb5e7ad5f82a26af9f5bf3165313d7d math-op-font

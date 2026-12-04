@@ -29,7 +29,7 @@ use typst_library::model::{
 };
 use typst_library::routines::Arenas;
 use typst_library::text::{
-    HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, RubyElem,
+    DropCapElem, HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, RubyElem,
     SmallcapsElem, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem, TextSize,
     UnderlineElem,
 };
@@ -91,6 +91,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Html, RAW_RULE);
     rules.register(Html, RAW_LINE_RULE);
     rules.register(Html, RUBY_RULE);
+    rules.register(Html, DROP_CAP_RULE);
 
     // Visualize.
     rules.register(Html, IMAGE_RULE);
@@ -1161,6 +1162,16 @@ const RUBY_RULE: ShowFn<RubyElem> = |elem, engine, styles| {
         ruby = ruby.with_css(css::Properties::new().with("ruby-position", "under"));
     }
     Ok(ruby.with_body(Some(Content::sequence(body))).pack())
+};
+
+const DROP_CAP_RULE: ShowFn<DropCapElem> = |elem, engine, styles| {
+    let mut css = css::Properties::build(engine.binding_guard(elem.span()));
+    css.push("initial-letter", eco_format!("{}", elem.lines.get(styles)).as_str());
+    css.push("margin-inline-end", elem.gap.get(styles));
+    Ok(HtmlElem::new(tag::span)
+        .with_css(css.finish())
+        .with_body(Some(elem.body.clone()))
+        .pack())
 };
 
 // Also check `PATCHED_IMAGE_RULE` in `docs/src/main.rs` when editing this.

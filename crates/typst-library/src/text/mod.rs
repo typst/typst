@@ -2,6 +2,7 @@
 
 mod case;
 mod deco;
+mod drop_cap;
 mod font;
 mod item;
 mod lang;
@@ -18,6 +19,7 @@ mod space;
 
 pub use self::case::*;
 pub use self::deco::*;
+pub use self::drop_cap::*;
 pub use self::font::*;
 pub use self::item::*;
 pub use self::lang::*;
@@ -69,6 +71,7 @@ pub(super) fn define(global: &mut Scope) {
     global.define_elem::<SmallcapsElem>();
     global.define_elem::<RawElem>();
     global.define_elem::<RubyElem>();
+    global.define_elem::<DropCapElem>();
     global.define_func::<lower>();
     global.define_func::<upper>();
     global.define_func::<lorem>();

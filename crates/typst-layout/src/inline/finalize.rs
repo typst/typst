@@ -1,15 +1,19 @@
+use typst_library::diag::warning;
 use typst_library::introspection::SplitLocator;
+use typst_library::layout::{Frame, Point};
 use typst_utils::Numeric;
 
 use super::*;
 
 /// Turns the selected lines into frames.
 #[typst_macros::time]
+#[expect(clippy::too_many_arguments)]
 pub fn finalize(
     engine: &mut Engine,
     p: &Preparation,
     lines: &[Line],
     shape: &ParShape,
+    drop_cap: Option<DropCap>,
     region: Size,
     expand: bool,
     locator: &mut SplitLocator<'_>,
@@ -42,13 +46,44 @@ pub fn finalize(
     let mut active_links = p.initial_events.iter().map(|x| &**x).collect::<Vec<_>>();
 
     // Stack the lines into one frame per region.
-    lines
+    let mut frames = lines
         .iter()
         .enumerate()
         .map(|(i, line)| {
             let insets = shape.line(i);
             commit(engine, p, line, insets, width, region.y, locator, &mut active_links)
         })
-        .collect::<SourceResult<_>>()
-        .map(Fragment::frames)
+        .collect::<SourceResult<Vec<_>>>()?;
+
+    if let Some(cap) = drop_cap {
+        place_drop_cap(engine, p, cap, lines.len(), &mut frames);
+    }
+
+    Ok(Fragment::frames(frames))
+}
+
+/// Hangs the drop cap from the first line so that it extends down over the
+/// following lines without making the first line taller.
+fn place_drop_cap(
+    engine: &mut Engine,
+    p: &Preparation,
+    cap: DropCap,
+    lines: usize,
+    frames: &mut [Frame],
+) {
+    if lines < cap.lines {
+        engine.sink.warn(warning!(
+            cap.span,
+            "drop cap spans more lines than its paragraph has";
+            hint: "it may overlap the content below the paragraph";
+        ));
+    }
+
+    let Some(first) = frames.first_mut() else { return };
+    let x = match p.config.dir {
+        Dir::RTL => first.width() - cap.frame.width(),
+        _ => Abs::zero(),
+    };
+    let y = first.baseline() - cap.top;
+    first.prepend_frame(Point::new(x, y), cap.frame);
 }

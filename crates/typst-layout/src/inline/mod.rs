@@ -2,6 +2,7 @@
 mod box_;
 mod collect;
 mod deco;
+mod drop_cap;
 mod finalize;
 mod line;
 mod linebreak;
@@ -23,7 +24,9 @@ use comemo::{Track, Tracked, TrackedMut};
 use typst_library::diag::SourceResult;
 use typst_library::engine::{Engine, Route, Sink, Traced};
 use typst_library::foundations::{Packed, Smart, StyleChain};
-use typst_library::introspection::{Introspector, Locator, LocatorLink, SplitLocator};
+use typst_library::introspection::{
+    Introspector, Locator, LocatorLink, SplitLocator, TagElem,
+};
 use typst_library::layout::{
     Abs, AlignElem, Dir, FixedAlignment, Fragment, HideElem, Size,
 };
@@ -32,12 +35,13 @@ use typst_library::model::{
     ListElem, ParElem, ParLine, ParLineMarker, TermsElem,
 };
 use typst_library::routines::{Arenas, Pair, RealizationKind};
-use typst_library::text::{Costs, Lang, TextElem};
+use typst_library::text::{Costs, DropCapElem, Lang, TextElem};
 use typst_library::{Library, World};
 use typst_utils::{LazyHash, Numeric, Protected, SliceExt};
 
 use self::collect::{Event, Item, Segment, SpanMapper, collect};
 use self::deco::decorate;
+use self::drop_cap::DropCap;
 use self::finalize::finalize;
 use self::line::{Line, apply_shift, commit, line};
 use self::linebreak::{Breakpoint, is_mandatory_break, linebreak};
@@ -169,7 +173,17 @@ fn layout_inline_impl<'a>(
     base: &ConfigBase,
 ) -> SourceResult<Fragment> {
     // Prepare configuration that is shared across the whole inline layout.
-    let config = configuration(base, children, shared, par);
+    let drop_cap_elem = drop_cap(children, par);
+    let config = configuration(base, children, shared, par, drop_cap_elem.is_some());
+
+    // Lay out the drop cap first since it determines the paragraph's shape.
+    let drop_cap = match drop_cap_elem {
+        Some((elem, styles)) => {
+            let locator = locator.next(&elem.span());
+            Some(DropCap::layout(engine, elem, locator, styles, shared, region)?)
+        }
+        None => None,
+    };
 
     // Collect all text into one string for BiDi analysis.
     let CollectedData { text, initial_events, segments, spans } =
@@ -180,21 +194,35 @@ fn layout_inline_impl<'a>(
     let p = prepare(engine, &config, &text, initial_events, segments, spans)?;
 
     // Determine how far each line is inset.
-    let shape = shape(&config);
+    let shape = shape(&config, drop_cap.as_ref());
 
     // Break the text into lines.
     let lines = linebreak(engine, &p, &shape, region.x);
 
     // Turn the selected lines into frames.
-    finalize(engine, &p, &lines, &shape, region, expand, locator)
+    finalize(engine, &p, &lines, &shape, drop_cap, region, expand, locator)
+}
+
+/// The drop cap that starts a paragraph, if any.
+fn drop_cap<'a>(
+    children: &[Pair<'a>],
+    par: Option<ParSituation>,
+) -> Option<(&'a Packed<DropCapElem>, StyleChain<'a>)> {
+    par?;
+    let &(child, styles) = children.iter().find(|(child, _)| !child.is::<TagElem>())?;
+    Some((child.to_packed::<DropCapElem>()?, styles))
 }
 
 /// Determine the paragraph's shape.
-fn shape(config: &Config) -> ParShape {
+fn shape(config: &Config, drop_cap: Option<&DropCap>) -> ParShape {
     let mut shape = ParShape::default();
     if !config.hanging_indent.is_zero() {
         shape.leading.push(LineInsets::default());
         shape.rest.start = config.hanging_indent;
+    }
+    if let Some(cap) = drop_cap {
+        let insets = LineInsets { start: cap.inset, end: Abs::zero() };
+        shape.leading = vec![insets; cap.lines];
     }
     shape
 }
@@ -205,6 +233,7 @@ fn configuration(
     children: &[Pair],
     shared: StyleChain,
     situation: Option<ParSituation>,
+    drop_cap: bool,
 ) -> Config {
     let justify = base.justify;
     let font_size = shared.resolve(TextElem::size);
@@ -222,6 +251,7 @@ fn configuration(
             let amount = base.first_line_indent.amount();
             let all = base.first_line_indent.all();
             if !amount.is_zero()
+                && !drop_cap
                 && match situation {
                     // First-line indent for the first paragraph after a list
                     // bullet just looks bad.
@@ -237,6 +267,7 @@ fn configuration(
                 Abs::zero()
             }
         },
+        drop_cap,
         hanging_indent: if situation.is_some() {
             base.hanging_indent
         } else {
@@ -301,6 +332,8 @@ struct Config {
     linebreaks: Linebreaks,
     /// The indent the first line of a paragraph should have.
     first_line_indent: Abs,
+    /// Whether the paragraph starts with a drop cap.
+    drop_cap: bool,
     /// The indent that all but the first line of a paragraph should have.
     hanging_indent: Abs,
     /// Configuration for line numbering.
