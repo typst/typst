@@ -294,3 +294,180 @@ a + 0.
 #set enum(full: true)
 + Full
   + Nested
+
+--- enum-resume paged html ---
++ Preheat the oven
++ Grease the pan
+
+Prepare the batter.
+
+#set enum(resume: true)
++ Pour in the batter
++ Bake
+
+Let it cool.
+
++ Serve
+
+--- enum-resume-without-predecessor paged ---
+// Without a preceding enumeration, numbering starts as usual.
+#set enum(resume: true)
++ First
++ Second
+
+--- enum-resume-nested paged ---
+// Nested enumerations continue the closest preceding one on the same level,
+// and enumerations on other levels in between don't interrupt.
++ Top
+  + Nested
+  + Nested
++ Top
+  #set enum(resume: true)
+  + Continued
+
+Text
+
+#enum(resume: true)[Continued top][Continued top]
+
+--- enum-resume-start paged ---
+// An explicit start takes precedence over resuming. Later enumerations resume
+// after it and explicit item numbers carry over, too.
++ One
++ Two
+
+#enum(start: 10, resume: true)[Ten][Eleven]
+
+#set enum(resume: true)
++ Twelve
+7. Seven
++ Eight
+
+Text
+
++ Nine
+
+--- enum-resume-reversed paged ---
+// A reversed enumeration continues counting down.
+#set enum(reversed: true)
+#enum(start: 5)[Five][Four][Three]
+
+#enum(resume: true)[Two][One]
+
+--- enum-resume-chain paged ---
+// A long chain of resumed enumerations converges.
+#set enum(resume: true)
+#for i in range(8) [
+  + Item
+  #parbreak()
+  Text
+]
+
+--- enum-ref paged html ---
++ Weigh the flour <weigh>
++ Knead the dough
+
+Skip @weigh at your own risk.
+
+#set enum(supplement: [Step])
++ Rest the dough <rest>
+
+See @rest and @rest[Stage].
+
+--- enum-ref-nested paged html ---
++ Preparation
+  + Weigh <weigh>
+    + Sift <sift>
++ Baking
+  + Preheat <preheat>
+
+@weigh, @sift, @preheat
+
+#set enum(numbering: "1.a)")
++ Mix
+  + Stir <stir>
+
+@stir
+
+--- enum-ref-numbering-function paged ---
+// A numbering function receives the same numbers as in the list itself.
+#set enum(numbering: n => [(#n)])
++ A
+  + B <b>
+
+#set enum(numbering: (..n) => n.pos().map(str).join("-"), full: true)
++ C
+  + D <d>
+
+@b, @d
+
+--- enum-ref-label-on-item paged ---
+// Labels can be attached to the item itself, too.
+#enum(
+  enum.item[A],
+  enum.item(5)[B],
+)
+
++ C
+#enum.item[D] <d>
+
+@d
+
+--- enum-ref-start-and-resume paged ---
+// References show the numbers that the list shows.
+#enum(start: 3)[A][B <b>]
+#set enum(resume: true)
++ C
+9. D <d>
++ E <e>
+
+@b, @d, @e
+
+--- enum-ref-supplement-function paged ---
+#set enum(supplement: it => if it.number == 1 [Stage] else [Step])
++ First <first>
++ Second <second>
+
+@first, @second
+
+--- enum-ref-in-bullet-item paged ---
+// An enumeration within a bullet list item can be referenced.
+- Bullet
+  + Numbered <numbered>
+
+@numbered
+
+--- enum-ref-bullet-list paged ---
+- Bullet <bullet>
+
+// Error: 1-8 cannot reference an item of a bullet list
+// Hint: 1-8 only items of numbered lists (`enum`) have a number
+@bullet
+
+--- enum-ref-bullet-list-in-enum paged ---
++ Numbered
+  - Bullet <bullet>
+
+// Error: 1-8 cannot reference an item of a bullet list
+// Hint: 1-8 only items of numbered lists (`enum`) have a number
+@bullet
+
+--- enum-ref-bullet-list-item paged ---
+#list.item[Bullet] <bullet>
+
+// Error: 1-8 cannot reference an item of a bullet list
+// Hint: 1-8 only items of numbered lists (`enum`) have a number
+@bullet
+
+--- enum-ref-term-list paged ---
+/ Term: Description <term>
+
+// Error: 1-6 cannot reference an item of a term list
+// Hint: 1-6 only items of numbered lists (`enum`) have a number
+@term
+
+--- enum-ref-figurable paged ---
+// Figurable elements keep their hint, even within an item.
++ #table[A] <table>
+
+// Error: 1-7 cannot reference table directly, try putting it into a figure
+@table

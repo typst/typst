@@ -130,18 +130,24 @@ const LIST_RULE: ShowFn<ListElem> = |elem, _, styles| {
     ))
 };
 
-const ENUM_RULE: ShowFn<EnumElem> = |elem, _, styles| {
+const ENUM_RULE: ShowFn<EnumElem> = |elem, engine, styles| {
     let mut ol = HtmlElem::new(tag::ol);
 
-    if elem.reversed.get(styles) {
+    let reversed = elem.reversed.get(styles);
+    if reversed {
         ol = ol.with_attr(attr::reversed, "reversed");
     }
 
-    if let Some(n) = elem.start.get(styles).custom() {
+    let start = elem.resolve_start(engine, styles);
+    if let Some(n) = start.custom() {
         ol = ol.with_attr(attr::start, eco_format!("{n}"));
     }
 
-    let body = Content::sequence(elem.children.iter().map(|item| {
+    let start = start.unwrap_or_else(|| elem.default_start(reversed));
+    let parents = styles.get_cloned(EnumElem::parents);
+    let mut items = vec![];
+    let numbers = elem.numbers(start, reversed, styles);
+    for (item, number) in elem.children.iter().zip(numbers) {
         let mut li = HtmlElem::new(tag::li);
         if let Smart::Custom(nr) = item.number.get(styles) {
             li = li.with_attr(attr::value, eco_format!("{nr}"));
@@ -151,9 +157,11 @@ const ENUM_RULE: ShowFn<EnumElem> = |elem, _, styles| {
         if !elem.tight.get(styles) {
             body += ParbreakElem::shared();
         }
-        li.with_body(Some(body)).pack().spanned(item.span())
-    }));
+        let li = li.with_body(Some(body)).pack().spanned(item.span());
+        items.push(elem.item_body(engine, styles, item, &parents, number, li)?);
+    }
 
+    let body = Content::sequence(items);
     Ok(BlockElem::packed(ol.with_body(Some(body)).pack().spanned(elem.span())))
 };
 

@@ -1,10 +1,21 @@
 use std::str::FromStr;
 
-use smallvec::SmallVec;
+use comemo::{Track, Tracked};
+use ecow::eco_format;
+use smallvec::{SmallVec, smallvec};
+use typst_syntax::Span;
 
-use crate::foundations::{Content, Packed, Smart, Styles, cast, elem, scope};
+use crate::diag::{SourceDiagnostic, SourceResult, bail, warning};
+use crate::engine::Engine;
+use crate::foundations::{
+    Args, Construct, Content, Context, NativeElement, Packed, Selector, ShowFn, Smart,
+    StyleChain, Styles, cast, elem, scope,
+};
+use crate::introspection::{History, Introspect, Introspector, Location};
 use crate::layout::{Alignment, Em, HAlignment, Length};
-use crate::model::{ListItemLike, ListLike, Numbering, NumberingPattern};
+use crate::model::{
+    ListItemLike, ListLike, Numbering, NumberingPattern, Refable, Supplement,
+};
 
 /// A numbered list.
 ///
@@ -50,6 +61,27 @@ use crate::model::{ListItemLike, ListLike, Numbering, NumberingPattern};
 ///   enum.item(5)[Fifth step],
 ///   enum.item(10)[Tenth step]
 /// )
+/// ```
+///
+/// To continue the numbering of an earlier enumeration after some other
+/// content, set @enum.resume[`resume`] to `{true}`.
+///
+/// = Referencing items <referencing-items>
+/// To reference an item, attach a @label[label] to it, for example at the end
+/// of its first line. The reference then shows the item's number. For a nested
+/// item, it shows the numbers of the parent items, too. With the
+/// @enum.supplement[`supplement`], you can put a word in front of the number.
+///
+/// ```example
+/// #set enum(supplement: [Step])
+///
+/// + Weigh the flour <weigh>
+/// + Knead the dough
+///   + Fold it in half <fold>
+///   + Press it flat
+///
+/// Repeat @fold until the dough
+/// is smooth. You may skip @weigh.
 /// ```
 ///
 /// = Syntax <syntax>
@@ -135,6 +167,27 @@ pub struct EnumElem {
     /// ```
     pub start: Smart<u64>,
 
+    /// Whether to continue the numbering of the previous enumeration.
+    ///
+    /// When enabled, the enumeration picks up where the closest preceding
+    /// enumeration on the same nesting level left off, even if other content
+    /// comes in between. An explicit @enum.start[`start`] takes precedence. If
+    /// there is no preceding enumeration, numbering starts as usual.
+    ///
+    /// ```example
+    /// + Preheat the oven
+    /// + Grease the pan
+    ///
+    /// While the oven heats up,
+    /// prepare the batter.
+    ///
+    /// #set enum(resume: true)
+    /// + Pour in the batter
+    /// + Bake for 30 minutes
+    /// ```
+    #[default(false)]
+    pub resume: bool,
+
     /// Whether to display the full numbering, including the numbers of all
     /// parent enumerations.
     ///
@@ -158,6 +211,22 @@ pub struct EnumElem {
     /// ```
     #[default(false)]
     pub reversed: bool,
+
+    /// A supplement for references to the enumeration's items.
+    ///
+    /// When an item is referenced, this is added before its number. If a
+    /// function is specified, it is passed the referenced item, whose
+    /// `number` is set, and should return content.
+    ///
+    /// ```example
+    /// #set enum(supplement: [Step])
+    ///
+    /// + Mix the ingredients <mix>
+    /// + Let the dough rest
+    ///
+    /// Do not skip @mix.
+    /// ```
+    pub supplement: Option<Supplement>,
 
     /// The indentation of each item.
     pub indent: Length,
@@ -226,10 +295,102 @@ pub struct EnumElem {
     pub children: Vec<Packed<EnumItem>>,
 
     /// The numbers of parent items.
+    ///
+    /// This is not a ghost field so that it is materialized on located
+    /// enumerations, which is how [`EnumResumeIntrospection`] finds out their
+    /// nesting depth.
     #[internal]
     #[fold]
-    #[ghost]
     pub parents: SmallVec<[u64; 4]>,
+}
+
+impl EnumElem {
+    /// The number of the first item if neither `start` nor `resume` apply.
+    pub fn default_start(&self, reversed: bool) -> u64 {
+        if reversed { self.children.len() as u64 } else { 1 }
+    }
+
+    /// The number of each item, given the number of the first one.
+    ///
+    /// An item with an explicit number continues counting from that number.
+    pub fn numbers<'a>(
+        &'a self,
+        start: u64,
+        reversed: bool,
+        styles: StyleChain<'a>,
+    ) -> impl Iterator<Item = u64> + 'a {
+        let mut next = start;
+        self.children.iter().map(move |item| {
+            let number = item.number.get(styles).unwrap_or(next);
+            next = step(number, reversed);
+            number
+        })
+    }
+
+    /// The number that would come after the last item.
+    fn next_number(&self, start: u64, reversed: bool, styles: StyleChain) -> u64 {
+        self.numbers(start, reversed, styles)
+            .last()
+            .map_or(start, |last| step(last, reversed))
+    }
+}
+
+impl Packed<EnumElem> {
+    /// The number of the first item as determined by `start` and `resume`.
+    ///
+    /// Is `auto` if neither applies, in which case the enumeration starts at
+    /// its [default start](EnumElem::default_start).
+    pub fn resolve_start(&self, engine: &mut Engine, styles: StyleChain) -> Smart<u64> {
+        let start = self.start.get(styles);
+        if start.is_custom() || !self.resume.get(styles) {
+            return start;
+        }
+
+        self.location()
+            .and_then(|loc| engine.introspect(EnumResumeIntrospection(loc, self.span())))
+            .map_or(Smart::Auto, Smart::Custom)
+    }
+
+    /// Prepares the body of an item for realization: Nested enumerations learn
+    /// the item's number and references can find the item and display its
+    /// number.
+    pub fn item_body(
+        &self,
+        engine: &mut Engine,
+        styles: StyleChain,
+        item: &Packed<EnumItem>,
+        parents: &[u64],
+        number: u64,
+        body: Content,
+    ) -> SourceResult<Content> {
+        let numbering = self.numbering.get_cloned(styles);
+
+        // A numbering function written for a non-full enumeration only expects
+        // the item's own number.
+        let numbers = match numbering {
+            Numbering::Func(_) if !self.full.get(styles) => smallvec![number],
+            _ => parents.iter().copied().chain([number]).collect(),
+        };
+
+        let supplement = match self.supplement.get_ref(styles) {
+            Some(supplement) => {
+                let mut item = item.clone();
+                item.number.set(Smart::Custom(number));
+                supplement.resolve(engine, styles, [item.pack()], self.span())?
+            }
+            None => Content::empty(),
+        };
+
+        let body = body.set(EnumElem::parents, smallvec![number]);
+        Ok(EnumItemBody::new(item.location(), numbers, numbering, supplement, body)
+            .pack()
+            .spanned(item.span()))
+    }
+}
+
+/// Advances an item number by one in counting direction.
+fn step(number: u64, reversed: bool) -> u64 {
+    if reversed { number.saturating_sub(1) } else { number.saturating_add(1) }
 }
 
 #[scope]
@@ -267,5 +428,141 @@ impl ListItemLike for EnumItem {
     fn styled(mut item: Packed<Self>, styles: Styles) -> Packed<Self> {
         item.body.style_in_place(styles);
         item
+    }
+}
+
+/// The body of an enumeration item, as produced during realization of the
+/// enumeration.
+///
+/// Located so that references to the item, or to labelled content within it,
+/// can find the item and display its number.
+#[elem(Construct, Unqueriable, Locatable, Refable)]
+pub struct EnumItemBody {
+    /// The location of the item whose body this is.
+    #[internal]
+    #[required]
+    pub item: Option<Location>,
+
+    /// The numbers to display in a reference to the item. These include the
+    /// numbers of parent items unless the numbering is a function that only
+    /// expects the item's own number.
+    #[internal]
+    #[required]
+    pub numbers: SmallVec<[u64; 4]>,
+
+    /// The numbering of the enumeration.
+    #[internal]
+    #[required]
+    pub numbering: Numbering,
+
+    /// The resolved supplement of the enumeration.
+    #[internal]
+    #[required]
+    pub supplement: Content,
+
+    /// The item's body.
+    #[internal]
+    #[required]
+    pub body: Content,
+}
+
+impl Construct for EnumItemBody {
+    fn construct(_: &mut Engine, args: &mut Args) -> SourceResult<Content> {
+        bail!(args.span, "cannot be constructed manually");
+    }
+}
+
+impl Refable for Packed<EnumItemBody> {
+    fn supplement(&self) -> Content {
+        self.supplement.clone()
+    }
+
+    fn numbering(&self) -> Option<&Numbering> {
+        Some(&self.numbering)
+    }
+
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content> {
+        let context = Context::new(Some(loc), Some(styles));
+        Ok(numbering
+            .apply(engine, context.track(), span, &self.numbers)?
+            .display())
+    }
+}
+
+/// Item bodies are only there for introspection and show their body.
+pub const ENUM_ITEM_BODY_RULE: ShowFn<EnumItemBody> = |elem, _, _| Ok(elem.body.clone());
+
+/// Determines where a resumed enumeration starts: after the last item of the
+/// closest preceding enumeration on the same nesting level.
+///
+/// Yields `None` if there is no such enumeration.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub struct EnumResumeIntrospection(pub Location, pub Span);
+
+impl Introspect for EnumResumeIntrospection {
+    type Output = Option<u64>;
+
+    fn introspect(
+        &self,
+        _: &mut Engine,
+        introspector: Tracked<dyn Introspector + '_>,
+    ) -> Self::Output {
+        let selector = Selector::Elem(EnumElem::ELEM, None);
+        let count = introspector.query_count_before(&selector, self.0);
+        let enums = introspector.query(&selector);
+        let (current, before) = enums.get(..count)?.split_last()?;
+        if current.location() != Some(self.0) {
+            return None;
+        }
+
+        // Located enumerations are materialized, so their fields can be read
+        // without the styles they were realized with.
+        let styles = StyleChain::default();
+        let depth = |elem: &Packed<EnumElem>| elem.parents.get_cloned(styles).len();
+        let current = current.to_packed::<EnumElem>()?;
+
+        // Collect the preceding enumerations that continue each other, up to
+        // the first one whose start is known without looking further back.
+        let mut chain = vec![];
+        for prev in before.iter().rev() {
+            let prev = prev.to_packed::<EnumElem>()?;
+            if depth(prev) != depth(current) {
+                continue;
+            }
+            chain.push(prev);
+            if prev.start.get(styles).is_custom() || !prev.resume.get(styles) {
+                break;
+            }
+        }
+
+        let mut next = None;
+        for prev in chain.into_iter().rev() {
+            let reversed = prev.reversed.get(styles);
+            let start = prev
+                .start
+                .get(styles)
+                .custom()
+                .or(next)
+                .unwrap_or_else(|| prev.default_start(reversed));
+            next = Some(prev.next_number(start, reversed, styles));
+        }
+
+        next
+    }
+
+    fn diagnose(&self, history: &History<Self::Output>) -> SourceDiagnostic {
+        warning!(self.1, "numbering of resumed enumeration did not stabilize").with_hint(
+            history.hint("starting numbers", |start| match start {
+                Some(start) => eco_format!("{start}"),
+                None => "(no preceding enumeration)".into(),
+            }),
+        )
     }
 }

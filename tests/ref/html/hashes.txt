@@ -44,6 +44,9 @@ c3adb00220cf56685a91e1bd4d93f3b4 divider-html
 51bc0feb18dfc54b51463fa6374d9a21 document-multiple-authors-html
 ec72df663ab6b4fe6aedaec1ab3f2165 document-multiple-keywords-html
 4131a1789df95f853768971f54e850a9 enum-par
+c56b0f84c0e5c8f8236f0dd0d191e98c enum-ref
+db55fffeacc2af0ddba7aca0f14e4bad enum-ref-nested
+61964610b0d4834b9ae8eb7b8734e3d9 enum-resume
 013e6642f1140f60b83d7ca64ca77c87 enum-start
 dfd6054882467753666c1ebe54b81a0d footnote-basic
 0cf3d8a3408be58cd78b2b0c4d14198d footnote-container-set-rule-html

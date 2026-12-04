@@ -1,20 +1,23 @@
-use comemo::Track;
+use comemo::{Track, Tracked};
 use ecow::eco_format;
 use typst_syntax::{LooselySpanned, Span};
 
-use crate::diag::{At, Hint, SourceResult, Trace, Tracepoint, bail};
+use crate::diag::{
+    At, Hint, SourceDiagnostic, SourceResult, Trace, Tracepoint, bail, warning,
+};
 use crate::engine::Engine;
 use crate::foundations::{
-    Cast, Content, Context, Func, IntoValue, Label, NativeElement, Packed, Repr, Smart,
-    StyleChain, Synthesize, Value, cast, elem,
+    Cast, Content, Context, Func, IntoValue, Label, NativeElement, Packed, Repr,
+    Selector, Smart, StyleChain, Synthesize, Value, cast, elem,
 };
 use crate::introspection::{
-    Counter, CounterKey, PageNumberingIntrospection, PageSupplementIntrospection,
-    QueryLabelIntrospection,
+    Counter, CounterKey, History, Introspect, Introspector, Location,
+    PageNumberingIntrospection, PageSupplementIntrospection, QueryLabelIntrospection,
 };
 use crate::math::EquationElem;
 use crate::model::{
-    BibliographyElem, CiteElem, DirectLinkElem, Figurable, FootnoteElem, Numbering,
+    BibliographyElem, CiteElem, DirectLinkElem, EnumItem, EnumItemBody, Figurable,
+    FootnoteElem, ListElem, ListItem, Numbering, TermItem, TermsElem,
 };
 use crate::text::TextElem;
 
@@ -32,8 +35,11 @@ use crate::text::TextElem;
 ///
 /// As the default form requires a supplement and numbering, the label must be
 /// attached to a _referenceable element_. Referenceable elements include
-/// @heading[headings], @figure[figures], @math.equation[equations], and
-/// @footnote[footnotes]. To create a custom referenceable element like a
+/// @heading[headings], @figure[figures], @math.equation[equations],
+/// @footnote[footnotes], and @enum[numbered list items]. A label on an item
+/// of a numbered list, or on content inside one, refers to the innermost item
+/// and displays its number (see @enum:referencing-items[referencing items]).
+/// To create a custom referenceable element like a
 /// theorem, you can create a figure of a custom @figure.kind[`kind`] and write
 /// a show rule for it. In the future, there might be a more direct way to
 /// define a custom referenceable element.
@@ -248,15 +254,16 @@ impl Packed<RefElem> {
                 ))
                 .at(span)?;
             let supplement = engine.introspect(PageSupplementIntrospection(loc, span));
+            let numbers = Counter::new(CounterKey::Page).display_at(
+                engine,
+                loc,
+                styles,
+                &numbering.trimmed(),
+                span,
+            )?;
 
             return realize_reference(
-                self,
-                engine,
-                styles,
-                Counter::new(CounterKey::Page),
-                numbering,
-                supplement,
-                elem,
+                self, engine, styles, numbers, supplement, loc, elem,
             );
         }
         // RefForm::Normal
@@ -283,7 +290,25 @@ impl Packed<RefElem> {
         }
 
         let elem = elem.clone();
-        let refable = elem
+        let target = if elem.can::<dyn Refable>() || elem.can::<dyn Figurable>() {
+            elem.clone()
+        } else {
+            let loc = elem.location().unwrap();
+            match engine.introspect(EnclosingItemIntrospection(loc, span)) {
+                EnclosingItem::Numbered(body) => body,
+                EnclosingItem::Bullet => bail!(
+                    span, "cannot reference an item of a bullet list";
+                    hint: "only items of numbered lists (`enum`) have a number";
+                ),
+                EnclosingItem::Term => bail!(
+                    span, "cannot reference an item of a term list";
+                    hint: "only items of numbered lists (`enum`) have a number";
+                ),
+                EnclosingItem::None => elem.clone(),
+            }
+        };
+
+        let refable = target
             .with::<dyn Refable>()
             .ok_or_else(|| {
                 if elem.can::<dyn Figurable>() {
@@ -313,31 +338,30 @@ impl Packed<RefElem> {
             ))
             .at(span)?;
 
-        realize_reference(
-            self,
+        let loc = target.location().unwrap();
+        let numbers = refable.display_number(
             engine,
+            loc,
             styles,
-            refable.counter(),
-            numbering.clone(),
-            refable.supplement(),
-            elem,
-        )
+            &numbering.clone().trimmed(),
+            span,
+        )?;
+
+        realize_reference(self, engine, styles, numbers, refable.supplement(), loc, elem)
     }
 }
 
-/// Show a reference.
+/// Show a reference to `elem`, linking to `loc`.
 fn realize_reference(
     reference: &Packed<RefElem>,
     engine: &mut Engine,
     styles: StyleChain,
-    counter: Counter,
-    numbering: Numbering,
+    numbers: Content,
     supplement: Content,
+    loc: Location,
     elem: Content,
 ) -> SourceResult<Content> {
     let span = reference.span();
-    let loc = elem.location().unwrap();
-    let numbers = counter.display_at(engine, loc, styles, &numbering.trimmed(), span)?;
 
     let sup = reference.supplement.get_ref(styles);
     let supplement = match &sup.v {
@@ -434,9 +458,112 @@ pub trait Refable {
     /// The supplement, if not overridden by the reference.
     fn supplement(&self) -> Content;
 
-    /// Returns the counter of this element.
-    fn counter(&self) -> Counter;
-
     /// Returns the numbering of this element.
     fn numbering(&self) -> Option<&Numbering>;
+
+    /// Displays the number of this element, which is located at `loc`, with
+    /// the given numbering.
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content>;
+}
+
+/// The innermost list item that contains an element, as far as references
+/// are concerned.
+#[derive(Debug, Clone, PartialEq, Hash)]
+enum EnclosingItem {
+    /// An item of a numbered list, represented by its located body.
+    Numbered(Content),
+    /// An item of a bullet list.
+    Bullet,
+    /// An item of a term list.
+    Term,
+    /// The element is not part of a list item.
+    None,
+}
+
+/// Finds the list item that a reference to the element at the location
+/// refers to: The element itself if it is a list item and otherwise the
+/// innermost item that contains it.
+#[derive(Debug, Clone, PartialEq, Hash)]
+struct EnclosingItemIntrospection(Location, Span);
+
+impl Introspect for EnclosingItemIntrospection {
+    type Output = EnclosingItem;
+
+    fn introspect(
+        &self,
+        _: &mut Engine,
+        introspector: Tracked<dyn Introspector + '_>,
+    ) -> Self::Output {
+        let loc = self.0;
+        let Some(elem) = introspector.query_first(&Selector::Location(loc)) else {
+            return EnclosingItem::None;
+        };
+
+        let bodies = Selector::Elem(EnumItemBody::ELEM, None);
+        if elem.is::<EnumItem>() {
+            // The tags of list items end up after their list, so the item's
+            // body comes before it.
+            let count = introspector.query_count_before(&bodies, loc);
+            return introspector.query(&bodies)[..count]
+                .iter()
+                .rev()
+                .find(|body| body.to_packed::<EnumItemBody>().unwrap().item == Some(loc))
+                .map_or(EnclosingItem::None, |body| {
+                    EnclosingItem::Numbered(body.clone())
+                });
+        } else if elem.is::<ListItem>() {
+            return EnclosingItem::Bullet;
+        } else if elem.is::<TermItem>() {
+            return EnclosingItem::Term;
+        }
+
+        let contains = |ancestor: &Content, loc: Location| {
+            !introspector
+                .query(&Selector::Within {
+                    selector: Selector::Location(loc).into(),
+                    ancestor: Selector::Location(ancestor.location().unwrap()).into(),
+                })
+                .is_empty()
+        };
+
+        let innermost = |selector: Selector| {
+            let count = introspector.query_count_before(&selector, loc);
+            introspector.query(&selector)[..count]
+                .iter()
+                .rev()
+                .find(|candidate| contains(candidate, loc))
+                .cloned()
+        };
+
+        // Bullet and term lists don't have item bodies, but they only contain
+        // items, so containment in a list is containment in one of its items.
+        let body = innermost(bodies);
+        let list = innermost(Selector::Or(
+            [ListElem::ELEM, TermsElem::ELEM]
+                .into_iter()
+                .map(|elem| Selector::Elem(elem, None))
+                .collect(),
+        ));
+
+        match (body, list) {
+            (Some(body), Some(list)) if !contains(&body, list.location().unwrap()) => {
+                EnclosingItem::Numbered(body)
+            }
+            (_, Some(list)) if list.is::<ListElem>() => EnclosingItem::Bullet,
+            (_, Some(_)) => EnclosingItem::Term,
+            (Some(body), None) => EnclosingItem::Numbered(body),
+            (None, None) => EnclosingItem::None,
+        }
+    }
+
+    fn diagnose(&self, _: &History<Self::Output>) -> SourceDiagnostic {
+        warning!(self.1, "list item containing the referenced element did not stabilize")
+    }
 }

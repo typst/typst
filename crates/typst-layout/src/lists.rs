@@ -1,5 +1,4 @@
 use comemo::Track;
-use smallvec::smallvec;
 use typst_library::diag::{SourceResult, Trace, Tracepoint};
 use typst_library::engine::Engine;
 use typst_library::foundations::{Content, Context, Depth, Packed, Resolve, StyleChain};
@@ -95,10 +94,9 @@ pub fn layout_enum(
     let is_rtl = styles.get(TextElem::dir).resolve(styles) == Dir::RTL;
 
     let mut items = vec![];
-    let mut number = elem
-        .start
-        .get(styles)
-        .unwrap_or_else(|| if reversed { elem.children.len() as u64 } else { 1 });
+    let start = elem
+        .resolve_start(engine, styles)
+        .unwrap_or_else(|| elem.default_start(reversed));
     let mut parents = styles.get_cloned(EnumElem::parents);
 
     let full = elem.full.get(styles);
@@ -110,9 +108,8 @@ pub fn layout_enum(
     let number_align = elem.number_align.get(styles);
     let baseline_align = number_align.y().is_none();
 
-    for item in &elem.children {
-        number = item.number.get(styles).unwrap_or(number);
-
+    let numbers = elem.numbers(start, reversed, styles);
+    for (item, number) in elem.children.iter().zip(numbers) {
         let context = Context::new(None, Some(styles));
         let resolved = if full {
             parents.push(number);
@@ -145,7 +142,7 @@ pub fn layout_enum(
             body += ParbreakElem::shared();
         }
 
-        let body = body.set(EnumElem::parents, smallvec![number]);
+        let body = elem.item_body(engine, styles, item, &parents, number, body)?;
 
         let item = ItemContent {
             marker: PdfMarkerTag::ListItemLabel(resolved),
@@ -153,8 +150,6 @@ pub fn layout_enum(
         };
 
         items.push(item);
-        number =
-            if reversed { number.saturating_sub(1) } else { number.saturating_add(1) };
     }
 
     let layouter = ListLayouter::new(
