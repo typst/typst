@@ -249,7 +249,7 @@ const MOVE_RULE: ShowFn<MoveElem> = |elem, engine, styles| {
 const ROTATE_RULE: ShowFn<RotateElem> = |elem, engine, styles| {
     let mut css = css::Properties::build(engine.binding_guard(elem.span()));
     css.push("transform", Call("rotate", &[&elem.angle.get(styles)]));
-    css.push("transform-origin", Origin(elem.origin.get(styles)));
+    push_origin(&mut css, elem.origin.get(styles));
     Ok(div(elem.body.clone(), css, elem.span()))
 };
 
@@ -269,7 +269,7 @@ const SCALE_RULE: ShowFn<ScaleElem> = |elem, engine, styles| {
     let (x, y) = (x.or(y).unwrap_or(1.0), y.or(x).unwrap_or(1.0));
     if x != 1.0 || y != 1.0 {
         css.push("transform", Call("scale", &[&Number(x), &Number(y)]));
-        css.push("transform-origin", Origin(elem.origin.get(styles)));
+        push_origin(&mut css, elem.origin.get(styles));
     }
     Ok(div(elem.body.clone(), css, span))
 };
@@ -277,7 +277,7 @@ const SCALE_RULE: ShowFn<ScaleElem> = |elem, engine, styles| {
 const SKEW_RULE: ShowFn<SkewElem> = |elem, engine, styles| {
     let mut css = css::Properties::build(engine.binding_guard(elem.span()));
     css.push("transform", Call("skew", &[&elem.ax.get(styles), &elem.ay.get(styles)]));
-    css.push("transform-origin", Origin(elem.origin.get(styles)));
+    push_origin(&mut css, elem.origin.get(styles));
     Ok(div(elem.body.clone(), css, elem.span()))
 };
 
@@ -394,6 +394,13 @@ const LINE_RULE: ShowFn<LineElem> = |elem, engine, styles| {
 fn svg<T: NativeElement>(elem: &Packed<T>) -> Content {
     let span = elem.span();
     FrameElem::new(elem.clone().pack().spanned(span)).pack().spanned(span)
+}
+
+/// Sets the origin of a transform. Like in paged export, the origin refers to
+/// the transformed content, so the box shrinks to the content's width.
+fn push_origin<S: WarningSink>(css: &mut PropertiesBuilder<S>, origin: Alignment) {
+    css.push("width", "fit-content");
+    css.push("transform-origin", Origin(origin));
 }
 
 /// Wraps content in a block-level `<div>` with the given styles.

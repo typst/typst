@@ -109,7 +109,7 @@ a36b202e04068d6dfed027f6b1128b1a html-stack-explicit-spacing
 c3be983a199a95106caffe0572463a58 html-style
 568cbc99dba4312ba440431d779ec70a html-style-str
 f9671e4e56820cd2f5fbd767d04eabc0 html-textarea-starting-with-newline
-fed39cae64859502ca5379d1dea97d9b html-transforms
+8efb80b9dc27db43259f8bccedbe2894 html-transforms
 c51bd0ba47bd6e5786af104a425a5921 html-transforms-scale-length
 9a0437e6bfcead63fe7f55125d1df400 html-typed
 58895c458693621c61d4d498ab0f8b64 html-untyped-style-content
