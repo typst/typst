@@ -229,7 +229,11 @@ ece0a6826b4ee5c5d163f559ddea4fad drop-cap-justify
 0c23ef564ee4982a5a1089c3b8dbe62f drop-cap-lines
 c1cff9189fb264b59bf2098cb4bb44ef drop-cap-not-first
 f26d30458d28afc6d3fc39370260af70 drop-cap-rtl
-02c4fec6cc8966a4f743c8cba58b6d9a drop-cap-short
+34bd369dbbaa7ab0515fe32c12689f82 drop-cap-short
+1629b7859e7b6150b5f7173f9cc56c94 drop-cap-short-alone
+44f2988acd3867057bc8a67c1d54be3d drop-cap-short-blocks
+8d55a5736e0ef84e68053cb87063c479 drop-cap-short-grid
+23ad4cc75884df85eb17b41bc1e044ec drop-cap-short-justify
 4413227dcfa163756f08914814c7983d drop-cap-styled
 6a8fea5387650f78d54b4619261a3594 ellipse
 53dc54710f181c49a14575407ddf0387 ellipse-auto-sizing

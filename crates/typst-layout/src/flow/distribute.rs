@@ -144,7 +144,7 @@ pub fn distribute(
         target: balancing_target,
         grid,
         zones,
-        wrap_bottom: -Abs::inf(),
+        beside_bottom: -Abs::inf(),
         sticky: None,
         stickable: None,
     };
@@ -179,9 +179,10 @@ struct Distributor<'a, 'b, 'x, 'y, 'z> {
     grid: Option<Grid>,
     /// Areas at the edges of the region that in-flow content keeps clear of.
     zones: Vec<Zone>,
-    /// The bottom of the lowest float that text wraps around and that was
-    /// placed in the flow, so that the region's frame encloses it.
-    wrap_bottom: Abs,
+    /// The bottom of the lowest content that in-flow content was kept clear of,
+    /// like a float that text wraps around or a drop cap, so that the region's
+    /// frame encloses it.
+    beside_bottom: Abs,
     /// A snapshot which can be restored to migrate a suffix of sticky blocks to
     /// the next region.
     sticky: Option<DistributionSnapshot<'a, 'b>>,
@@ -213,7 +214,7 @@ struct DistributionSnapshot<'a, 'b> {
     items: usize,
     used: Size,
     zones: usize,
-    wrap_bottom: Abs,
+    beside_bottom: Abs,
 }
 
 /// A laid out item in a distribution.
@@ -495,9 +496,10 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
                 let top = self.used.y - line.frame.height();
                 self.zones.push(Zone {
                     top,
-                    bottom: top + overhang.bottom,
+                    bottom: top + overhang.bottom + overhang.clearance,
                     gap: overhang.gap,
                 });
+                self.beside_bottom.set_max(top + overhang.bottom);
             }
         }
 
@@ -991,7 +993,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             bottom: top + frame.height() + placed.clearance,
             gap: wrap_gap(placed, &frame),
         });
-        self.wrap_bottom.set_max(top + frame.height());
+        self.beside_bottom.set_max(top + frame.height());
         self.flush_tags();
         self.items.push(Item::Placed(frame, placed));
         Ok(())
@@ -1045,9 +1047,9 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
 
         self.trim_spacing();
 
-        // The region encloses the floats that text wraps around.
-        if self.used.y < self.wrap_bottom {
-            let amount = self.wrap_bottom - self.used.y;
+        // The region encloses the content that in-flow content keeps clear of.
+        if self.used.y < self.beside_bottom {
+            let amount = self.beside_bottom - self.used.y;
             self.items.push(Item::Abs(amount, 0));
             self.used.y += amount;
         }
@@ -1179,7 +1181,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             items: self.items.len(),
             used: self.used,
             zones: self.zones.len(),
-            wrap_bottom: self.wrap_bottom,
+            beside_bottom: self.beside_bottom,
         }
     }
 
@@ -1189,7 +1191,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         self.items.truncate(snapshot.items);
         self.used = snapshot.used;
         self.zones.truncate(snapshot.zones);
-        self.wrap_bottom = snapshot.wrap_bottom;
+        self.beside_bottom = snapshot.beside_bottom;
     }
 }
 

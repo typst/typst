@@ -99,6 +99,9 @@ pub struct ParLines {
 pub struct Overhang {
     /// How far the drop cap reaches down from the top of the first line.
     pub bottom: Abs,
+    /// The space below the drop cap that content below it keeps clear of, as
+    /// far as the top of a line below the drop cap's last line.
+    pub clearance: Abs,
     /// The space the drop cap and its gap take at the edges of the region.
     pub gap: Gap,
 }

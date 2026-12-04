@@ -1,4 +1,3 @@
-use typst_library::diag::warning;
 use typst_library::introspection::SplitLocator;
 use typst_library::layout::{Frame, Point};
 use typst_utils::Numeric;
@@ -55,8 +54,7 @@ pub fn finalize(
         })
         .collect::<SourceResult<Vec<_>>>()?;
 
-    let overhang =
-        drop_cap.and_then(|cap| place_drop_cap(engine, p, cap, lines.len(), &mut frames));
+    let overhang = drop_cap.and_then(|cap| place_drop_cap(p, cap, &mut frames));
 
     let ends = lines.iter().map(|line| line.end).collect();
     Ok(ParLines { frames, ends, overhang })
@@ -64,21 +62,15 @@ pub fn finalize(
 
 /// Hangs the drop cap from the first line so that it extends down over the
 /// following lines without making the first line taller.
+///
+/// If the paragraph has fewer lines than the drop cap spans, the drop cap
+/// extends below it. The flow keeps the content below clear of the returned
+/// overhang.
 fn place_drop_cap(
-    engine: &mut Engine,
     p: &Preparation,
     cap: DropCap,
-    lines: usize,
     frames: &mut [Frame],
 ) -> Option<Overhang> {
-    if lines < cap.lines {
-        engine.sink.warn(warning!(
-            cap.span,
-            "drop cap spans more lines than its paragraph has";
-            hint: "it may overlap the content below the paragraph";
-        ));
-    }
-
     let first = frames.first_mut()?;
     let (x, gap) = match p.config.dir {
         Dir::RTL => (
@@ -90,5 +82,5 @@ fn place_drop_cap(
     let y = first.baseline() - cap.top;
     let bottom = y + cap.frame.height();
     first.prepend_frame(Point::new(x, y), cap.frame);
-    Some(Overhang { bottom, gap })
+    Some(Overhang { bottom, clearance: cap.below, gap })
 }
