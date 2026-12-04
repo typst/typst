@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use comemo::{Track, Tracked};
 use ecow::{EcoString, EcoVec, eco_format};
+use rustc_hash::FxHashSet;
 use typst_syntax::Span;
 use typst_utils::Protected;
 
@@ -27,8 +28,14 @@ pub fn analyze(
     introspectors: [&dyn Introspector; INSTANCES],
     introspections: &[Introspection],
 ) -> EcoVec<SourceDiagnostic> {
+    // Equal introspections yield equal diagnostics, and large documents
+    // perform the same introspection many times, so each is diagnosed once.
+    let mut seen = FxHashSet::default();
     let mut sink = Sink::new();
     for introspection in introspections {
+        if !seen.insert(typst_utils::hash128(introspection)) {
+            continue;
+        }
         if let Some(warning) = introspection.0.diagnose(world, introspectors) {
             sink.warn(warning);
         }
