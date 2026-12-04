@@ -121,3 +121,6 @@ fe293e846c491aa08f5bb6073649b523 table-tags-show-rule
 3e725717389b2cabeb6957a717200e87 text-lang-region
 a53fba13c95b8e72750f7411508563dd text-lang-unknown-region
 eb79dc52157378c3db1a6e7f99a7190f title
+55634f531d6f283b64287cb7190a187c ua2-tags-containment
+ff0af0d4bdce89038d16acc5fb537a2b ua2-tags-footnote
+cc4827a5e8c995cc7651cc561dc69915 ua2-tags-structure-destinations

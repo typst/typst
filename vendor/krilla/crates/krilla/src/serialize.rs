@@ -26,7 +26,7 @@ use crate::interactive::destination::{NamedDestination, XyzDestination};
 use crate::interchange::embed::{AssociationKind, EmbeddedFile, MimeType};
 use crate::interchange::outline::Outline;
 use crate::interchange::tagging::{
-    AnnotationIdentifier, IdentifierType, PageTagIdentifier, TagTree, XObjectTagIdentifier,
+    AnnotationIdentifier, IdentifierType, PageTagIdentifier, TagId, TagTree, XObjectTagIdentifier,
     XObjectTags,
 };
 use crate::page::{InternalPage, PageLabel, PageLabelContainer};
@@ -376,6 +376,15 @@ pub(crate) struct SerializeContext {
     /// The current location, if set.
     pub(crate) location: Option<Location>,
     pub(crate) xobject_tags: XObjectTags,
+    /// The names generated for destinations with a structure target that
+    /// were used directly instead of through a named destination.
+    generated_destination_names: HashMap<XyzDestination, Arc<String>>,
+    /// The structure elements that have an identifier, filled in when the
+    /// tag tree is serialized.
+    struct_elems_by_id: BTreeMap<TagId, Ref>,
+    /// References reserved for structure elements that another structure
+    /// element refers to before they are serialized.
+    pub(crate) reserved_struct_elem_refs: HashMap<TagId, Ref>,
 }
 
 impl SerializeContext {
@@ -410,6 +419,9 @@ impl SerializeContext {
             limits: Limits::new(),
             xobject_tags: XObjectTags::default(),
             validation_store: ValidationStore::new(),
+            generated_destination_names: HashMap::new(),
+            struct_elems_by_id: BTreeMap::new(),
+            reserved_struct_elem_refs: HashMap::new(),
         }
     }
 
@@ -575,11 +587,13 @@ impl SerializeContext {
         self.serialize_fonts(&mut chunk_container)?;
         #[cfg(feature = "pdf")]
         self.serialize_embedded_pdfs(&mut chunk_container)?;
-        self.serialize_xyz_destinations(&mut chunk_container)?;
         // It is important that we serialize the tags AFTER we have serialized the pages,
         // because page serialization will update the annotation refs of the page infos,
         // and when serializing the parent tree map we need to know the refs of the annotations
         self.serialize_tag_tree(&mut chunk_container)?;
+        // Destinations come after the tags, because structure destinations
+        // need the references of the structure elements they point to.
+        self.serialize_xyz_destinations(&mut chunk_container)?;
         self.serialize_xmp_schema(&mut chunk_container);
 
         // Create the final PDF.
@@ -681,6 +695,41 @@ impl SerializeContext {
             .named_destinations
             .insert(nd.name.clone(), (dest_ref, (*nd.xyz_dest).clone()));
         Some(dest_ref)
+    }
+
+    /// Registers a named destination with a generated name for a
+    /// destination with a structure target and returns the name.
+    pub(crate) fn register_generated_named_destination(
+        &mut self,
+        dest: XyzDestination,
+    ) -> Arc<String> {
+        if let Some(name) = self.generated_destination_names.get(&dest) {
+            return name.clone();
+        }
+
+        let mut index = self.generated_destination_names.len();
+        let name = loop {
+            let name = format!("krilla-{index}");
+            if !self.global_objects.named_destinations.contains_key(&name) {
+                break Arc::new(name);
+            }
+            index += 1;
+        };
+
+        let named = NamedDestination {
+            name: name.clone(),
+            xyz_dest: Arc::new(dest.clone()),
+        };
+        self.register_named_destination(named)
+            .expect("generated destination names are unique");
+        self.generated_destination_names.insert(dest, name.clone());
+        name
+    }
+
+    /// The reference of the structure element with the given identifier.
+    /// Only available once the tag tree has been serialized.
+    pub(crate) fn struct_elem_ref(&self, id: &TagId) -> Option<Ref> {
+        self.struct_elems_by_id.get(id).copied()
     }
 
     pub(crate) fn register_page(&mut self, page: InternalPage) {
@@ -1064,6 +1113,7 @@ impl SerializeContext {
             )?;
 
             root.validate(&id_tree_map)?;
+            self.struct_elems_by_id = id_tree_map.clone();
 
             let mut chunk = self.new_chunk();
             let mut tree = chunk

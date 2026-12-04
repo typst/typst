@@ -621,6 +621,16 @@ impl TagKind {
             Self::TFoot(_) => write_kind_compat(sc, struct_elem, StructRole2::TFoot),
             Self::Span(_) => write_kind_compat(sc, struct_elem, StructRole2::Span),
             Self::InlineQuote(_) => write_kind_1_7(struct_elem, StructRole::Quote),
+            // PDF/UA-2 forbids the PDF 1.7 `Note`, which PDF 2.0 replaces
+            // with `FENote`.
+            Self::Note(_)
+                if sc
+                    .serialize_settings()
+                    .validators()
+                    .requires_pdf_2_structure_types() =>
+            {
+                struct_elem.kind_2(StructRole2::FENote, sc.pdf2_ns.ssn_ref);
+            }
             Self::Note(_) => write_kind_1_7(struct_elem, StructRole::Note),
             Self::Reference(_) => write_kind_1_7(struct_elem, StructRole::Reference),
             Self::BibEntry(_) => write_kind_1_7(struct_elem, StructRole::BibEntry),
@@ -848,7 +858,12 @@ impl TagGroup {
         note_id: &mut u32,
         struct_elems: &mut Chunk,
     ) -> KrillaResult<Reference> {
-        let elem_ref = sc.new_ref();
+        // A tag that an earlier tag refers to already has a reference.
+        let reserved = self
+            .tag
+            .id()
+            .and_then(|id| sc.reserved_struct_elem_refs.remove(id));
+        let elem_ref = reserved.unwrap_or_else(|| sc.new_ref());
         let mut children_refs = vec![];
 
         for child in &self.children {
@@ -932,6 +947,16 @@ impl TagGroup {
                     }
                 }
 
+                StructAttr::Refs(ids) => {
+                    if pdf_version >= PdfVersion::Pdf20 {
+                        let refs = ids
+                            .iter()
+                            .map(|id| struct_elem_ref(sc, id_tree, id))
+                            .collect::<Vec<_>>();
+                        struct_elem.refs(refs);
+                    }
+                }
+
                 // Not really an attribute
                 StructAttr::HeadingLevel(_) => (),
             }
@@ -947,7 +972,8 @@ impl TagGroup {
             };
             match attr {
                 ListAttr::Numbering(numbering) => {
-                    list_attributes.list_numbering(numbering.to_pdf());
+                    list_attributes
+                        .list_numbering(numbering.to_pdf(sc.serialize_settings().pdf_version()));
                 }
             }
         }
@@ -1162,11 +1188,11 @@ impl TagGroup {
     }
 
     fn validate(&self, id_tree: &BTreeMap<TagId, Ref>) -> KrillaResult<()> {
-        if let Some(headers) = self.tag.headers() {
-            for id in headers.iter() {
-                if !id_tree.contains_key(id) {
-                    return Err(KrillaError::UnknownTagId(id.clone(), self.tag.location()));
-                }
+        let headers = self.tag.headers().into_iter().flatten();
+        let refs = self.tag.refs().into_iter().flatten();
+        for id in headers.chain(refs) {
+            if !id_tree.contains_key(id) {
+                return Err(KrillaError::UnknownTagId(id.clone(), self.tag.location()));
             }
         }
 
@@ -1177,6 +1203,20 @@ impl TagGroup {
         }
         Ok(())
     }
+}
+
+/// The reference of the structure element with the given identifier. If the
+/// element has not been serialized yet, a reference is reserved for it.
+fn struct_elem_ref(sc: &mut SerializeContext, id_tree: &BTreeMap<TagId, Ref>, id: &TagId) -> Ref {
+    if let Some(ref_) = id_tree.get(id) {
+        return *ref_;
+    }
+    if let Some(ref_) = sc.reserved_struct_elem_refs.get(id) {
+        return *ref_;
+    }
+    let ref_ = sc.new_ref();
+    sc.reserved_struct_elem_refs.insert(id.clone(), ref_);
+    ref_
 }
 
 /// A tag tree.

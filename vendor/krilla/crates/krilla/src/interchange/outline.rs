@@ -203,8 +203,8 @@ impl OutlineNode {
 
         outline_entry.title(TextStr(&self.text));
 
-        let dest_ref = sc.register_xyz_destination(self.destination.clone());
-        outline_entry.pair(Name(b"Dest"), dest_ref);
+        self.destination
+            .serialize_reference(sc, outline_entry.insert(Name(b"Dest")));
 
         outline_entry.finish();
 

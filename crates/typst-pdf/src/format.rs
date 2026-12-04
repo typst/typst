@@ -199,17 +199,31 @@ pub struct PdfFormat {
     /// - Do not use images of text. Instead, insert the text directly into your
     ///   markup.
     ///
-    /// Typst currently only supports part one (PDF/UA-1) which is based on PDF
-    /// 1.7 (2006). When exporting to PDF/UA-1, be aware that you will need to
-    /// manually provide @math:accessibility[alternative descriptions of
+    /// Typst supports both parts of PDF/UA. Part one (PDF/UA-1) is based on
+    /// PDF 1.7 (2006). Part two (PDF/UA-2) is based on PDF 2.0 (2017) and can
+    /// be combined with PDF/A-4. With either part, be aware that you will need
+    /// to manually provide @math:accessibility[alternative descriptions of
     /// mathematics] in natural language.
     ///
-    /// New accessibility features were added to PDF 2.0 (2017). When set to PDF
-    /// 2.0 export, Typst will leverage some of these features. PDF 2.0 and
-    /// PDF/UA-1, however, are mutually incompatible. For accessible documents,
-    /// we currently recommend exporting to PDF/UA-1 instead of PDF 2.0 for the
-    /// additional checks and greater compatibility. The second part of PDF/UA
-    /// is designed for PDF 2.0, but not yet supported by Typst.
+    /// New accessibility features were added to PDF 2.0. When set to PDF 2.0
+    /// export, Typst will leverage some of these features. PDF 2.0 and
+    /// PDF/UA-1, however, are mutually incompatible. When exporting to
+    /// PDF/UA-2, Typst additionally follows the rules of ISO/TS 32005 for
+    /// nesting tags, uses PDF 2.0 tags for notes and term lists, and makes
+    /// links within the document point to the tag of their target. This means
+    /// that such links must lead to an element with a tag, such as a heading,
+    /// figure, table, footnote, or equation. Links to a plain position or to a
+    /// label on plain text are an error. For the greatest compatibility with
+    /// existing PDF readers, PDF/UA-1 remains a good choice.
+    ///
+    /// ```example
+    /// #set pdf(standard: "ua-2")
+    /// #set heading(numbering: "1.")
+    ///
+    /// = Introduction <intro>
+    /// As @intro explains, links
+    /// lead to tagged elements.
+    /// ```
     ///
     /// = PDF/A <pdf-a>
     /// Typst optionally supports emitting PDF/A-conformant files. PDF/A files
@@ -279,8 +293,7 @@ pub struct PdfFormat {
     ///   PDF/A is based on PDF 2.0 (2017) and results in self-contained,
     ///   archivable PDF files. PDF/A-4 has no parts relating to accessibility.
     ///   Instead, the topic has been elaborated on more in the dedicated PDF/UA
-    ///   standard. PDF/A-4 files can conform to PDF/UA-2 (currently not
-    ///   supported in Typst).
+    ///   standard. PDF/A-4 files can also conform to PDF/UA-2.
     ///
     /// - *PDF/A-4f:* The _embedded files_ conformance level that builds on the
     ///   basic level A-4. Files conforming to this level can contain arbitrary
@@ -769,6 +782,7 @@ impl PdfStandards {
                 PdfStandard::A_4f => set_archival_validator(Archival::A4F)?,
                 PdfStandard::A_4e => set_archival_validator(Archival::A4E)?,
                 PdfStandard::UA_1 => set_accessibility_validator(Accessibility::UA1)?,
+                PdfStandard::UA_2 => set_accessibility_validator(Accessibility::UA2)?,
                 PdfStandard::X_4 => set_print_validator(Print::X4)?,
             }
         }
@@ -938,6 +952,10 @@ pub enum PdfStandard {
     #[string("ua-1")]
     #[serde(rename = "ua-1")]
     UA_1,
+    /// PDF/UA-2.
+    #[string("ua-2")]
+    #[serde(rename = "ua-2")]
+    UA_2,
     /// PDF/X-4.
     #[string("x-4")]
     #[serde(rename = "x-4")]
@@ -974,6 +992,7 @@ impl From<Validator> for PdfStandard {
             },
             Validator::Ua(accessibility) => match accessibility {
                 Accessibility::UA1 => PdfStandard::UA_1,
+                Accessibility::UA2 => PdfStandard::UA_2,
             },
             Validator::X(print) => match print {
                 Print::X4 => PdfStandard::X_4,

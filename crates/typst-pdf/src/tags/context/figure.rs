@@ -63,8 +63,13 @@ impl FigureCtx {
     }
 
     /// Generate an enclosing `Div` tag if there is a caption.
-    pub fn build_wrapper_tag(&self) -> Option<TagKind> {
-        (!self.captions.is_empty()).then_some(Tag::Div.into())
+    /// The tag that groups the figure with its captions. ISO/TS 32005 treats
+    /// `Div` as transparent, so with strict tags a caption would end up in
+    /// the parent of the figure, where it may not appear. `Sect` keeps them
+    /// together.
+    pub fn build_wrapper_tag(&self, strict: bool) -> Option<TagKind> {
+        (!self.captions.is_empty())
+            .then(|| if strict { Tag::Section.into() } else { Tag::Div.into() })
     }
 }
 

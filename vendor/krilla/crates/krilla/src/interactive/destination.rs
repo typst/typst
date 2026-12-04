@@ -8,12 +8,14 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use pdf_writer::{Obj, Ref, Str};
+use pdf_writer::{Name, Obj, Ref, Str};
 use tiny_skia_path::Transform;
 
 use crate::chunk_container::ChunkContainer;
+use crate::configure::PdfVersion;
 use crate::error::{KrillaError, KrillaResult};
 use crate::geom::Point;
+use crate::interchange::tagging::TagId;
 use crate::serialize::SerializeContext;
 
 /// The type of destination.
@@ -29,9 +31,7 @@ impl Destination {
     pub(crate) fn serialize(&self, sc: &mut SerializeContext, buffer: Obj) -> KrillaResult<()> {
         match self {
             Destination::Xyz(xyz) => {
-                let ref_ = sc.register_xyz_destination(xyz.clone());
-                buffer.primitive(ref_);
-
+                xyz.serialize_reference(sc, buffer);
                 Ok(())
             }
             Destination::Named(named) => named.serialize(sc, buffer),
@@ -80,10 +80,11 @@ impl NamedDestination {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct XyzDestRepr {
     page_index: usize,
     point: Point,
+    structure_target: Option<TagId>,
 }
 
 impl Hash for XyzDestRepr {
@@ -91,6 +92,7 @@ impl Hash for XyzDestRepr {
         self.page_index.hash(state);
         self.point.x.to_bits().hash(state);
         self.point.y.to_bits().hash(state);
+        self.structure_target.hash(state);
     }
 }
 
@@ -99,6 +101,7 @@ impl PartialEq for XyzDestRepr {
         self.page_index == other.page_index
             && self.point.x == other.point.x
             && self.point.y == other.point.y
+            && self.structure_target == other.structure_target
     }
 }
 
@@ -119,7 +122,44 @@ impl XyzDestination {
     /// target page, and point indicates the specific location on that page that should be
     /// targeted. If the `page_index` is out of range, export will panic.
     pub fn new(page_index: usize, point: Point) -> Self {
-        Self(Arc::new(XyzDestRepr { page_index, point }))
+        Self(Arc::new(XyzDestRepr {
+            page_index,
+            point,
+            structure_target: None,
+        }))
+    }
+
+    /// Also point the destination at the structure element with the given
+    /// [`TagId`], making it a structure destination.
+    ///
+    /// Structure destinations exist since PDF 2.0 and are required by
+    /// PDF/UA-2. For older PDF versions, the structure target is ignored.
+    /// For PDF 2.0, krilla always refers to the destination by name, so that
+    /// the name tree can hold both the page and the structure destination.
+    /// A destination used directly gets a generated name. If no tag in the
+    /// tag tree has the identifier, only the page destination is written.
+    pub fn with_structure_target(self, id: TagId) -> Self {
+        let mut repr = (*self.0).clone();
+        repr.structure_target = Some(id);
+        Self(Arc::new(repr))
+    }
+
+    /// The structure target, if it should be written.
+    fn active_structure_target(&self, sc: &SerializeContext) -> Option<&TagId> {
+        (sc.serialize_settings().pdf_version() >= PdfVersion::Pdf20)
+            .then_some(self.0.structure_target.as_ref())
+            .flatten()
+    }
+
+    /// Writes a reference to the destination into `buffer`.
+    pub(crate) fn serialize_reference(&self, sc: &mut SerializeContext, buffer: Obj) {
+        if self.active_structure_target(sc).is_some() {
+            let name = sc.register_generated_named_destination(self.clone());
+            buffer.primitive(Str(name.as_bytes()));
+        } else {
+            let ref_ = sc.register_xyz_destination(self.clone());
+            buffer.primitive(ref_);
+        }
     }
 
     pub(crate) fn serialize(
@@ -129,7 +169,9 @@ impl XyzDestination {
         root_ref: Ref,
     ) {
         let chunk = &mut chunk_container.non_stream.destinations;
-        let destination = chunk.destination(root_ref);
+        let struct_elem = self
+            .active_structure_target(sc)
+            .and_then(|id| sc.struct_elem_ref(id));
 
         let page_info = sc.page_infos().get(self.0.page_index).unwrap_or_else(|| {
             panic!(
@@ -147,9 +189,28 @@ impl XyzDestination {
         let invert_transform = Transform::from_row(1.0, 0.0, 0.0, -1.0, 0.0, page_size);
         invert_transform.map_point(&mut mapped_point);
 
-        destination
-            .page(page_ref)
-            .xyz(mapped_point.x, mapped_point.y, None);
+        match struct_elem {
+            // A destination with a structure destination is only reachable
+            // through the name tree, where its value is a dictionary.
+            Some(struct_elem) => {
+                let mut dict = chunk.indirect(root_ref).dict();
+                dict.insert(Name(b"D"))
+                    .start::<pdf_writer::writers::Destination>()
+                    .page(page_ref)
+                    .xyz(mapped_point.x, mapped_point.y, None);
+                dict.insert(Name(b"SD"))
+                    .start::<pdf_writer::writers::Destination>()
+                    .page(struct_elem)
+                    .xyz(mapped_point.x, mapped_point.y, None);
+            }
+            None => {
+                chunk.destination(root_ref).page(page_ref).xyz(
+                    mapped_point.x,
+                    mapped_point.y,
+                    None,
+                );
+            }
+        }
     }
 }
 

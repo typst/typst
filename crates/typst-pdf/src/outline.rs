@@ -71,7 +71,11 @@ fn convert_node(
         None => text.to_string(),
     };
 
-    if let Some(dest) = crate::link::pos_to_xyz(&gc.page_index_converter, pos) {
+    if let Some(mut dest) = crate::link::pos_to_xyz(&gc.page_index_converter, pos) {
+        // The headings already have identifiers, see `tags::resolve`.
+        if let Some(id) = gc.tags.target_ids.get(&loc) {
+            dest = dest.with_structure_target(id.clone());
+        }
         let mut outline_node = KrillaOutlineNode::new(title, dest);
         for child in convert_list(&node.children, gc) {
             outline_node.push_child(child);

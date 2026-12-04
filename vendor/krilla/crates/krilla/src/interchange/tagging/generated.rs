@@ -4189,6 +4189,9 @@ pub(crate) enum StructAttr {
     Title(String),
     /// The heading level
     HeadingLevel(NonZeroU16),
+    /// The structure elements this tag refers to. Not generated, see
+    /// `TagKind::with_refs`.
+    Refs(SmallVec<[TagId; 1]>),
 }
 
 impl StructAttr {
@@ -4199,6 +4202,9 @@ impl StructAttr {
     pub(crate) const ACTUAL_TEXT: usize = 4;
     pub(crate) const TITLE: usize = 5;
     pub(crate) const HEADING_LEVEL: usize = 6;
+    // Not generated. Placed after all generated ordinals so that the others
+    // stay as upstream generates them.
+    pub(crate) const REFS: usize = 43;
 
         #[inline(always)]
         fn unwrap_id(&self) -> &TagId {
@@ -4267,6 +4273,7 @@ impl Ordinal for StructAttr {
             Self::ActualText(_) => Self::ACTUAL_TEXT,
             Self::Title(_) => Self::TITLE,
             Self::HeadingLevel(_) => Self::HEADING_LEVEL,
+            Self::Refs(_) => Self::REFS,
         }
     }
 }

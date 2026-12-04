@@ -823,6 +823,9 @@ pub enum PdfStandard {
     /// PDF/UA-1.
     #[value(name = "ua-1")]
     UA_1,
+    /// PDF/UA-2.
+    #[value(name = "ua-2")]
+    UA_2,
     /// PDF/X-4.
     #[value(name = "x-4")]
     X_4,

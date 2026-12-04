@@ -3,6 +3,7 @@ use std::num::{NonZeroU16, NonZeroU32};
 
 use smallvec::SmallVec;
 
+use crate::configure::PdfVersion;
 use crate::geom::Rect;
 use crate::surface::Location;
 
@@ -22,6 +23,35 @@ impl TagKind {
     /// Set the location.
     pub fn with_location(mut self, location: Option<Location>) -> Self {
         self.as_any_mut().location = location;
+        self
+    }
+
+    /// The structure elements this tag refers to.
+    pub fn refs(&self) -> Option<&[TagId]> {
+        match self.as_any().attrs.get(StructAttr::REFS)? {
+            Attr::Struct(StructAttr::Refs(refs)) => Some(refs),
+            _ => unreachable!(),
+        }
+    }
+
+    /// Set the structure elements this tag refers to, by their identifiers.
+    ///
+    /// This is written as the `Ref` entry of the structure element, which
+    /// exists since PDF 2.0. PDF/UA-2 requires it on table of contents items
+    /// to identify the referenced content. For older PDF versions, it is
+    /// ignored. Every identifier must belong to a tag in the same tag tree.
+    pub fn set_refs(&mut self, refs: Option<SmallVec<[TagId; 1]>>) {
+        let attr = refs.map(|refs| Attr::Struct(StructAttr::Refs(refs)));
+        self.as_any_mut()
+            .attrs
+            .set_or_remove(StructAttr::REFS, attr);
+    }
+
+    /// Set the structure elements this tag refers to, by their identifiers.
+    ///
+    /// See [`TagKind::set_refs`].
+    pub fn with_refs(mut self, refs: Option<SmallVec<[TagId; 1]>>) -> Self {
+        self.set_refs(refs);
         self
     }
 }
@@ -218,12 +248,19 @@ pub enum ListNumbering {
     LowerAlpha,
     /// Uppercase letters.
     UpperAlpha,
+    /// A list of terms and their descriptions. This value was added in PDF
+    /// 2.0, so earlier versions write `None` instead.
+    Description,
 }
 
 impl ListNumbering {
-    pub(crate) fn to_pdf(self) -> pdf_writer::types::ListNumbering {
+    pub(crate) fn to_pdf(self, version: PdfVersion) -> pdf_writer::types::ListNumbering {
         match self {
             ListNumbering::None => pdf_writer::types::ListNumbering::None,
+            ListNumbering::Description if version < PdfVersion::Pdf20 => {
+                pdf_writer::types::ListNumbering::None
+            }
+            ListNumbering::Description => pdf_writer::types::ListNumbering::Description,
             ListNumbering::Disc => pdf_writer::types::ListNumbering::Disc,
             ListNumbering::Circle => pdf_writer::types::ListNumbering::Circle,
             ListNumbering::Square => pdf_writer::types::ListNumbering::Square,

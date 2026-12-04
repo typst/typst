@@ -57,7 +57,7 @@ pub fn convert(
     let options =
         options.resolve(typst_document.options().get::<PdfFormat>(), warnings)?;
 
-    let tags = tags::init(typst_document, &options)?;
+    let mut tags = tags::init(typst_document, &options)?;
     let colors = ColorSettings::resolve(&options)?;
 
     let settings = SerializeSettings {
@@ -80,6 +80,7 @@ pub fn convert(
         typst_document,
         anchors,
         &page_index_converter,
+        options.strict_tags().then_some(&mut tags),
     );
     let acro_form = AcroForm::collect_from_document(typst_document)?;
 
@@ -1020,6 +1021,7 @@ fn collect_named_destinations(
     typst_document: &PagedDocument,
     anchors: &[(Location, EcoString)],
     pic: &PageIndexConverter,
+    mut structure_targets: Option<&mut Tags>,
 ) -> FxHashMap<Location, NamedDestination> {
     let mut locs_to_names = FxHashMap::default();
 
@@ -1044,7 +1046,10 @@ fn collect_named_destinations(
             .introspector()
             .position(loc)
             .unwrap_or(PagedPosition::ORIGIN);
-        if let Some(dest) = crate::link::pos_to_xyz(pic, pos) {
+        if let Some(mut dest) = crate::link::pos_to_xyz(pic, pos) {
+            if let Some(tags) = &mut structure_targets {
+                dest = dest.with_structure_target(tags.target_id(loc));
+            }
             let named = NamedDestination::new(name, dest);
             // The option is `None` if the destination is a duplicate which
             // should not happen because we filtered them on a set insert above,

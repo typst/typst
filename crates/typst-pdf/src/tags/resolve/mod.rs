@@ -13,12 +13,14 @@ use crate::convert::{GlobalContext, to_span};
 use crate::tags::context::{self, Annotations, BBoxCtx, Ctx};
 use crate::tags::groups::{Group, GroupId, GroupKind, TagStorage};
 use crate::tags::resolve::accumulator::Accumulator;
+use crate::tags::resolve::targets::{StructureTargets, finish_structure_targets};
 use crate::tags::tree::ResolvedTextAttrs;
 use crate::tags::util::{self, IdVec, PropertyOptRef, PropertyValCopied};
 use crate::tags::{AnnotationId, disabled};
 use crate::util::ValidatorsExt;
 
 mod accumulator;
+mod targets;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TagNode {
@@ -41,6 +43,7 @@ struct Resolver<'a> {
     last_heading_level: Option<NonZeroU16>,
     flatten: bool,
     errors: EcoVec<SourceDiagnostic>,
+    targets: StructureTargets,
 }
 
 impl Resolver<'_> {
@@ -60,6 +63,7 @@ pub fn resolve(gc: &mut GlobalContext) -> SourceResult<(Option<Locale>, TagTree)
         context::finish(&mut gc.tags.tree);
     }
 
+    let targets = StructureTargets::collect(gc);
     let root = gc.tags.tree.groups.list.get(GroupId::ROOT);
     let GroupKind::Root(mut doc_lang) = root.kind else { unreachable!() };
 
@@ -76,20 +80,29 @@ pub fn resolve(gc: &mut GlobalContext) -> SourceResult<(Option<Locale>, TagTree)
         last_heading_level: None,
         flatten: false,
         errors: std::mem::take(&mut gc.tags.tree.errors),
+        targets,
     };
 
-    let mut accum = Accumulator::root();
+    let mut accum = Accumulator::root(gc.options.strict_tags());
     accum.reserve(root.nodes().len());
 
     for child in root.nodes() {
         resolve_node(&mut resolver, &mut doc_lang, &mut None, &mut accum, child);
     }
 
+    let mut children = accum.finish();
+    if gc.options.strict_tags() {
+        finish_structure_targets(
+            &mut children,
+            &gc.tags.link_targets,
+            &gc.tags.target_ids,
+            &mut resolver.errors,
+        );
+    }
+
     if !resolver.errors.is_empty() {
         return Err(resolver.errors);
     }
-
-    let children = accum.finish();
 
     Ok((doc_lang, TagTree::from(children)))
 }
@@ -127,7 +140,8 @@ fn resolve_group_node(
 ) {
     let group = rs.groups.get(id);
 
-    let tag = build_group_tag(rs, group);
+    let tag = build_group_tag(rs, group).map(|tag| rs.targets.apply(id, tag));
+    let passes_target = tag.is_none() && rs.targets.pass_down(id);
     let mut lang = group.kind.lang().filter(|_| tag.is_some());
     let mut bbox = rs.ctx.bbox(&group.kind).cloned();
 
@@ -163,6 +177,9 @@ fn resolve_group_node(
             }
         }
     });
+    if passes_target {
+        rs.targets.end_pass_down();
+    }
 
     // Try to propagate the group's language to the parent tag.
     let lang = util::propagate_lang(parent_lang, lang.flatten());
@@ -292,7 +309,9 @@ fn build_group_tag(rs: &mut Resolver, group: &Group) -> Option<TagKind> {
         GroupKind::TermsItemLabel(_) => Tag::Lbl.into(),
         GroupKind::TermsItemBody(_, _) => Tag::LBody.into(),
         GroupKind::BibEntry(_) => Tag::BibEntry.into(),
-        GroupKind::FigureWrapper(id) => rs.ctx.figures.get(*id).build_wrapper_tag()?,
+        GroupKind::FigureWrapper(id) => {
+            rs.ctx.figures.get(*id).build_wrapper_tag(rs.options.strict_tags())?
+        }
         GroupKind::Figure(id, _, _) => rs.ctx.figures.get(*id).build_tag()?,
         GroupKind::FigureCaption(_, _) => Tag::Caption.into(),
         GroupKind::Image(image, _, _) => {

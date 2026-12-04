@@ -40,6 +40,11 @@ pub(crate) fn handle_link(
         return Ok(());
     }
 
+    // PDF/UA-2 requires links within the document to be structure
+    // destinations, so they also point at the tag of the target element.
+    let strict = gc.options.strict_tags();
+    let mut structure_target = None;
+
     let target = match &link.dest {
         Destination::Url(u) => {
             Target::Action(Action::Link(LinkAction::new(u.to_string())))
@@ -63,7 +68,9 @@ pub(crate) fn handle_link(
                 Target::Action(Action::Link(LinkAction::new(uri.into())))
             } else if let Some(nd) = gc.loc_to_names.get(loc) {
                 // If a named destination has been registered, it's already guaranteed to
-                // not point to an excluded page.
+                // not point to an excluded page. It also already has its
+                // structure target.
+                structure_target = strict.then_some(*loc);
                 Target::Destination(krilla::destination::Destination::Named(nd.clone()))
             } else {
                 // TODO: Consider erroring or at least warning if the location
@@ -73,13 +80,18 @@ pub(crate) fn handle_link(
                     .introspector()
                     .position(*loc)
                     .unwrap_or(PagedPosition::ORIGIN);
-                let Some(dest) = pos_to_xyz(&gc.page_index_converter, pos) else {
+                let Some(mut dest) = pos_to_xyz(&gc.page_index_converter, pos) else {
                     return Ok(());
                 };
+                if strict {
+                    structure_target = Some(*loc);
+                    dest = dest.with_structure_target(gc.tags.target_id(*loc));
+                }
                 Target::Destination(krilla::destination::Destination::Xyz(dest))
             }
         }
     };
+    let is_position = matches!(link.dest, Destination::Position(_));
 
     let rect = bounding_box(fc, size).to_krilla().unwrap();
 
@@ -123,6 +135,19 @@ pub(crate) fn handle_link(
         .expect_internal("expected link ancestor in logical tree")
         .at(Span::detached())?;
     let alt = link.alt.as_ref().map(Into::into);
+
+    if strict && is_position {
+        bail!(
+            link.span(),
+            "PDF/UA-2 error: links must point to an element";
+            hint: "PDF/UA-2 requires links within the document to lead to \
+                   the tag of an element";
+            hint: "link to a label or a location instead of a position";
+        );
+    }
+    if let Some(loc) = structure_target {
+        gc.tags.link_targets.entry(loc).or_insert(link.span());
+    }
 
     if gc.tags.tree.parent_artifact().is_some() {
         if let Some(accessibility) = gc.options.validators().accessibility() {
