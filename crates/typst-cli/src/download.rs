@@ -7,6 +7,7 @@ use typst::syntax::package::PackageSpec;
 use typst_kit::downloader::{
     Downloader, Progress, ProgressDownloader, ProgressReporter, SystemDownloader,
 };
+use typst_kit::fonts::remote::{CATALOG_KEY, FontDownload};
 
 use crate::{ARGS, terminal};
 
@@ -21,10 +22,11 @@ pub fn downloader() -> impl Downloader {
     ProgressDownloader::new(system, |key| {
         let name = if let Some(spec) = key.downcast_ref::<PackageSpec>() {
             Some(eco_format!("{spec}"))
-        } else if let Some(&s @ "release") = key.downcast_ref::<&str>() {
+        } else if let Some(&s @ ("release" | CATALOG_KEY)) = key.downcast_ref::<&str>() {
             Some(s.into())
         } else {
-            None
+            key.downcast_ref::<FontDownload>()
+                .map(|font| eco_format!("font {font}"))
         };
         PrintProgress(name)
     })

@@ -149,6 +149,15 @@ pub struct TextElem {
     ///   system. Note that you can pass the `--ignore-system-fonts` parameter
     ///   to the CLI to ensure Typst won't search for system fonts.
     ///
+    /// - With the `--download-fonts` flag or the `TYPST_DOWNLOAD_FONTS`
+    ///   environment variable, the CLI also downloads font families that are
+    ///   not installed when a document names them. The fonts come from a
+    ///   catalog of freely licensed families, built from Fontsource and the
+    ///   Google Fonts repository, and are cached so that later compilations
+    ///   also work offline. Installed fonts take precedence, and font fallback
+    ///   never triggers a download. `--font-mirror` replaces the default
+    ///   sources with a URL or a local directory.
+    ///
     /// ```example
     /// #set text(font: "PT Sans")
     /// This is sans-serif.

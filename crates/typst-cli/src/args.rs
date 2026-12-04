@@ -588,6 +588,37 @@ pub struct FontArgs {
     #[cfg(feature = "embedded-fonts")]
     #[arg(long, env = "TYPST_IGNORE_EMBEDDED_FONTS")]
     pub ignore_embedded_fonts: bool,
+
+    /// Arguments for downloading fonts that are not installed.
+    #[clap(flatten)]
+    pub remote: RemoteFontArgs,
+}
+
+/// Arguments for downloading fonts that are not installed.
+#[derive(Debug, Clone, Args)]
+pub struct RemoteFontArgs {
+    /// Downloads font families that are not installed when a document uses
+    /// them.
+    ///
+    /// The fonts come from a catalog of freely licensed families (Fontsource
+    /// and the Google Fonts repository). Downloads are cached, so later
+    /// compilations also work offline. Installed fonts always take precedence
+    /// and font fallback never downloads anything.
+    #[arg(long, env = "TYPST_DOWNLOAD_FONTS")]
+    pub download_fonts: bool,
+
+    /// Downloads fonts from this mirror instead of the default sources.
+    ///
+    /// A mirror is a URL or a local directory that serves the Fontsource
+    /// catalog as `index.json` next to family directories laid out like the
+    /// Google Fonts repository. Only used with `--download-fonts`.
+    #[arg(long, env = "TYPST_FONT_MIRROR", value_name = "URL|DIR")]
+    pub font_mirror: Option<String>,
+
+    /// Custom path to the font download cache, defaults to a system-dependent
+    /// location.
+    #[arg(long, env = "TYPST_FONT_CACHE_PATH", value_name = "DIR")]
+    pub font_cache_path: Option<PathBuf>,
 }
 
 /// Arguments for the HTTP server.
