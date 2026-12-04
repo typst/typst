@@ -1,6 +1,6 @@
 use ecow::eco_format;
 use typst_library::diag::{At, HintedStrResult, SourceResult, bail, error};
-use typst_library::foundations::{IntoValue, NormalBindingGuard, Value, ops};
+use typst_library::foundations::{IntoValue, NormalBindingGuard, Pattern, Value, ops};
 use typst_syntax::Span;
 use typst_syntax::ast::{self, AstNode};
 
@@ -46,6 +46,9 @@ impl Eval for ast::Binary<'_> {
             ast::BinOp::NotIn => {
                 apply_binary_with(self, vm, |guard, a, b| ops::not_in(guard, a, b))
             }
+            ast::BinOp::Is => apply_is(self, vm, true),
+            ast::BinOp::IsNot => apply_is(self, vm, false),
+            ast::BinOp::Union => apply_binary(self, vm, ops::union),
             ast::BinOp::Assign => apply_assignment(self, vm, |_, b| Ok(b)),
             ast::BinOp::AddAssign => apply_assignment(self, vm, ops::add),
             ast::BinOp::SubAssign => apply_assignment(self, vm, ops::sub),
@@ -85,6 +88,14 @@ fn apply_binary_with(
     let lhs = binary.lhs().eval(vm)?;
     let rhs = binary.rhs().eval(vm)?;
     op(vm.engine.binding_guard(Span::detached()), lhs, rhs).at(binary.span())
+}
+
+/// Test a value against a pattern with `is` or `is not`.
+fn apply_is(binary: ast::Binary, vm: &mut Vm, expected: bool) -> SourceResult<Value> {
+    let lhs = binary.lhs().eval(vm)?;
+    let rhs = binary.rhs();
+    let pattern = Pattern::new(rhs.eval(vm)?).at(rhs.span())?;
+    Ok(Value::Bool(pattern.test(&lhs, vm.context.styles().ok()) == expected))
 }
 
 /// Apply an assignment operation.

@@ -197,7 +197,7 @@ pub enum SyntaxKind {
     /// An arrow between a closure's parameters and body or between a match
     /// arm's pattern and body: `=>`.
     Arrow,
-    /// Separates the alternatives of an or-pattern: `|`.
+    /// Separates alternatives, in an or-pattern or a union: `|`.
     Pipe,
     /// A root: `√`, `∛` or `∜`.
     Root,
@@ -232,6 +232,8 @@ pub enum SyntaxKind {
     For,
     /// The `in` keyword.
     In,
+    /// The `is` keyword.
+    Is,
     /// The `while` keyword.
     While,
     /// The `break` keyword.
@@ -394,6 +396,7 @@ impl SyntaxKind {
                 | Self::Match
                 | Self::For
                 | Self::In
+                | Self::Is
                 | Self::While
                 | Self::Break
                 | Self::Continue
@@ -532,6 +535,7 @@ impl SyntaxKind {
             Self::Match => "keyword `match`",
             Self::For => "keyword `for`",
             Self::In => "keyword `in`",
+            Self::Is => "keyword `is`",
             Self::While => "keyword `while`",
             Self::Break => "keyword `break`",
             Self::Continue => "keyword `continue`",
@@ -740,6 +744,7 @@ impl SyntaxKind {
             Self::Match => Known(Code),
             Self::For => Known(Code),
             Self::In => Known(Code),
+            Self::Is => Known(Code),
             Self::While => Known(Code),
             Self::Break => Known(Code),
             Self::Continue => Known(Code),

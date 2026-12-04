@@ -651,6 +651,9 @@ fn code_expr_prec(p: &mut Parser, atomic: bool, min_prec: u8) {
             }
 
             p.eat();
+            if op == ast::BinOp::Is {
+                p.eat_if(SyntaxKind::Not);
+            }
             code_expr_prec(p, false, prec);
             p.wrap(m, SyntaxKind::Binary);
             continue;

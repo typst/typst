@@ -261,6 +261,7 @@ pub fn highlight(node: &LinkedNode) -> Option<Tag> {
         SyntaxKind::Match => Some(Tag::Keyword),
         SyntaxKind::For => Some(Tag::Keyword),
         SyntaxKind::In => Some(Tag::Keyword),
+        SyntaxKind::Is => Some(Tag::Keyword),
         SyntaxKind::While => Some(Tag::Keyword),
         SyntaxKind::Break => Some(Tag::Keyword),
         SyntaxKind::Continue => Some(Tag::Keyword),

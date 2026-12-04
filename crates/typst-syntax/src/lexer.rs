@@ -1110,6 +1110,7 @@ fn keyword(ident: &str) -> Option<SyntaxKind> {
         "match" => SyntaxKind::Match,
         "for" => SyntaxKind::For,
         "in" => SyntaxKind::In,
+        "is" => SyntaxKind::Is,
         "while" => SyntaxKind::While,
         "break" => SyntaxKind::Break,
         "continue" => SyntaxKind::Continue,

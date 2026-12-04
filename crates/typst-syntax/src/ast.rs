@@ -1940,18 +1940,24 @@ node! {
 impl<'a> Binary<'a> {
     /// The binary operator: `+`.
     pub fn op(self) -> BinOp {
-        let mut not = false;
-        self.0
+        let mut kinds = self
+            .0
             .children()
-            .find_map(|node| match node.kind() {
-                SyntaxKind::Not => {
-                    not = true;
-                    Option::None
+            .map(SyntaxNode::kind)
+            .filter(|kind| !kind.is_trivia())
+            .peekable();
+        while let Some(kind) = kinds.next() {
+            match (kind, kinds.peek()) {
+                (SyntaxKind::Not, Some(SyntaxKind::In)) => return BinOp::NotIn,
+                (SyntaxKind::Is, Some(SyntaxKind::Not)) => return BinOp::IsNot,
+                _ => {
+                    if let Some(op) = BinOp::from_kind(kind) {
+                        return op;
+                    }
                 }
-                SyntaxKind::In if not => Some(BinOp::NotIn),
-                _ => BinOp::from_kind(node.kind()),
-            })
-            .unwrap_or(BinOp::Add)
+            }
+        }
+        BinOp::Add
     }
 
     /// The left-hand side of the operation: `a`.
@@ -1998,6 +2004,12 @@ pub enum BinOp {
     In,
     /// The inverse containment operator: `not in`.
     NotIn,
+    /// The pattern test operator: `is`.
+    Is,
+    /// The inverse pattern test operator: `is not`.
+    IsNot,
+    /// The union operator: `|`.
+    Union,
     /// The add-assign operator: `+=`.
     AddAssign,
     /// The subtract-assign operator: `-=`.
@@ -2026,6 +2038,8 @@ impl BinOp {
             SyntaxKind::GtEq => Self::Geq,
             SyntaxKind::Eq => Self::Assign,
             SyntaxKind::In => Self::In,
+            SyntaxKind::Is => Self::Is,
+            SyntaxKind::Pipe => Self::Union,
             SyntaxKind::PlusEq => Self::AddAssign,
             SyntaxKind::HyphEq => Self::SubAssign,
             SyntaxKind::StarEq => Self::MulAssign,
@@ -2041,6 +2055,7 @@ impl BinOp {
             Self::Div => 6,
             Self::Add => 5,
             Self::Sub => 5,
+            Self::Union => 5,
             Self::Eq => 4,
             Self::Neq => 4,
             Self::Lt => 4,
@@ -2049,6 +2064,8 @@ impl BinOp {
             Self::Geq => 4,
             Self::In => 4,
             Self::NotIn => 4,
+            Self::Is => 4,
+            Self::IsNot => 4,
             Self::And => 3,
             Self::Or => 2,
             Self::Assign => 1,
@@ -2076,6 +2093,9 @@ impl BinOp {
             Self::Geq => Assoc::Left,
             Self::In => Assoc::Left,
             Self::NotIn => Assoc::Left,
+            Self::Is => Assoc::Left,
+            Self::IsNot => Assoc::Left,
+            Self::Union => Assoc::Left,
             Self::Assign => Assoc::Right,
             Self::AddAssign => Assoc::Right,
             Self::SubAssign => Assoc::Right,
@@ -2101,6 +2121,9 @@ impl BinOp {
             Self::Geq => ">=",
             Self::In => "in",
             Self::NotIn => "not in",
+            Self::Is => "is",
+            Self::IsNot => "is not",
+            Self::Union => "|",
             Self::Assign => "=",
             Self::AddAssign => "+=",
             Self::SubAssign => "-=",
