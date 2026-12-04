@@ -369,8 +369,8 @@ fn resolve_accent<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
-    let accent = elem.accent;
-    let position = if accent.is_bottom() { Position::Below } else { Position::Above };
+    let position =
+        if elem.accent.is_bottom() { Position::Below } else { Position::Above };
 
     let mut new_styles = Styles::new();
     if position == Position::Above {
@@ -385,19 +385,27 @@ fn resolve_accent<'a>(
     let base_styles = ctx.chain_styles(styles, new_styles);
     let base = ctx.resolve_into_item(&elem.base, base_styles)?;
 
-    let accent = ctx.store(SymbolElem::packed(accent.0).spanned(elem.span()));
-    let mut accent = ctx.resolve_into_item(accent, styles)?;
+    let (mut accent, content) = match &elem.accent {
+        AccentMark::Char(accent) => {
+            let accent = ctx.store(SymbolElem::packed(accent.0).spanned(elem.span()));
+            let accent = ctx.resolve_into_item(accent, styles)?;
+            let width = elem.size.resolve(styles);
+            accent.set_stretch(
+                Stretch::new().with_x(StretchInfo::new(width, ACCENT_SHORT_FALL)),
+            );
+            (accent, false)
+        }
+        AccentMark::Content(content) => (ctx.resolve_into_item(content, styles)?, true),
+    };
     accent.set_class(MathClass::Diacritic);
-
-    let width = elem.size.resolve(styles);
-    accent.set_stretch(Stretch::new().with_x(StretchInfo::new(width, ACCENT_SHORT_FALL)));
 
     ctx.push(AccentItem::create(
         base,
         accent,
         position,
         elem.dotless.get(styles),
-        false,
+        content,
+        content,
         styles,
     ));
     Ok(())
@@ -1538,7 +1546,7 @@ fn resolve_underoverspreader<'a>(
     accent.set_class(MathClass::Diacritic);
     accent.set_stretch(Stretch::new().with_x(StretchInfo::new(Rel::one(), Em::zero())));
 
-    let base = AccentItem::create(base, accent, position, false, true, styles);
+    let base = AccentItem::create(base, accent, position, false, true, false, styles);
 
     let Some(annotation) = annotation else {
         ctx.push(base);

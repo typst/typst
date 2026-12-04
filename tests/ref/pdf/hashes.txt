@@ -1113,6 +1113,8 @@ d72c597a4b8cd6e5ffa025c4650bc217 math-accent-bottom
 898729a3ba263dbe00f315451a724b00 math-accent-bottom-subscript
 4c999c6d9ede797cc14f407108000238 math-accent-bottom-wide-base
 4afc550eba43df704479116f0ed6b7f2 math-accent-bounds
+6d491687c4b2b4def45fed8fa5cfdac8 math-accent-content
+1eb1ab49893dfd32ce6f3e7c8e658e37 math-accent-content-attach
 333df007e148b4e0dfe3e2c2faf17469 math-accent-cramped
 e98f2ed5e17048b334599bdf10b0d062 math-accent-dotless
 c4efb5574bb11209b563af8f92a031a9 math-accent-dotless-disabled

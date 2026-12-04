@@ -13,7 +13,7 @@ mod root;
 mod style;
 mod underover;
 
-pub use self::accent::{ACCENT_SHORT_FALL, Accent, AccentElem};
+pub use self::accent::{ACCENT_SHORT_FALL, Accent, AccentElem, AccentMark};
 pub use self::attach::*;
 pub use self::cancel::*;
 pub use self::equation::*;

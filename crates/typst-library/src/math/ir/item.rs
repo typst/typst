@@ -779,6 +779,12 @@ pub struct AccentItem<'a> {
     ///
     /// Only used in paged export.
     pub exact_frame_width: bool,
+    /// Whether the accent is arbitrary content instead of an accent glyph.
+    /// Such accents rest above the base with a gap, as they lack the metrics
+    /// of accent glyphs.
+    ///
+    /// Only used in paged export.
+    pub content: bool,
 }
 
 impl<'a> AccentItem<'a> {
@@ -791,6 +797,7 @@ impl<'a> AccentItem<'a> {
         position: Position,
         dotless: bool,
         exact_frame_width: bool,
+        content: bool,
         styles: StyleChain<'a>,
     ) -> MathItem<'a> {
         let props = MathProperties::new(styles, base.raw_class(), Span::detached());
@@ -800,6 +807,7 @@ impl<'a> AccentItem<'a> {
             position,
             dotless,
             exact_frame_width,
+            content,
         }));
         MathComponent { kind, props, styles }.into()
     }

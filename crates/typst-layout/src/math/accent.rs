@@ -58,8 +58,14 @@ pub fn layout_accent(
         // baseline. Therefore, the default gap is the accent's negated descent
         // minus the accent base height. Only if the base is very small, we
         // need a larger gap so that the accent doesn't move too low.
-        let accent_base_height = font.math().accent_base_height.at(size);
-        let gap = -accent.descent() - base.ascent().min(accent_base_height);
+        // Content accents lack the metrics of accent glyphs, so they rest
+        // above the base like a limit.
+        let gap = if item.content {
+            font.math().upper_limit_gap_min.at(size)
+        } else {
+            let accent_base_height = font.math().accent_base_height.at(size);
+            -accent.descent() - base.ascent().min(accent_base_height)
+        };
         let accent_pos = Point::with_x(accent_x);
         let base_pos = Point::new(base_x, accent.height() + gap);
         (gap, accent_pos, base_pos)
