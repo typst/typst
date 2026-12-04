@@ -1323,6 +1323,8 @@ a84a7fc43ec4a1a5e085be3df159b1c3 math-mat-semicolon
 5a48319167b93dcbb9ca632109a17781 math-mat-spread
 96c123a35b6cf68d5d8fb90ff1511350 math-mat-spread-1d
 3ce998c53dc3ed38149c7006e3ee6be3 math-mat-spread-2d
+5e91dbd9c5a997c9681f962f0b8e9f44 math-mat-transpose
+1b893b8688671c192feb374e07f62fb4 math-mat-transpose-augment
 207f6a7c8c2f28d0ce02b67864d7872b math-mat-vec-cases-unity
 675e9efeafab3ca7a0a45153ebe6aff0 math-multiline-multiple-trailing-linebreaks
 c9b9080fbef4f329b3d9e7112199e9e6 math-multiline-no-trailing-linebreak

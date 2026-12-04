@@ -1096,12 +1096,24 @@ fn resolve_mat<'a>(
 ) -> SourceResult<()> {
     let span = elem.span();
 
-    let rows: Vec<Vec<&Content>> =
-        elem.rows.iter().map(|row| row.iter().collect()).collect();
+    let transpose = elem.transpose.get(styles);
+    let rows: Vec<Vec<&Content>> = if transpose {
+        let ncols = elem.rows.first().map_or(0, |row| row.len());
+        (0..ncols)
+            .map(|c| elem.rows.iter().map(|row| &row[c]).collect())
+            .collect()
+    } else {
+        elem.rows.iter().map(|row| row.iter().collect()).collect()
+    };
     let nrows = rows.len();
     let ncols = rows.first().map_or(0, |row| row.len());
 
-    let augment = elem.augment.resolve(styles);
+    let augment = elem.augment.resolve(styles).map(|mut augment| {
+        if transpose {
+            std::mem::swap(&mut augment.hline, &mut augment.vline);
+        }
+        augment
+    });
     if let Some(aug) = &augment {
         for &offset in &aug.hline.0 {
             if offset > nrows as isize || offset.unsigned_abs() > nrows {

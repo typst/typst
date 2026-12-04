@@ -296,3 +296,18 @@ $ mat(
 // Test that delimiters have opening and closing math class.
 $ 2mat(a, delim: bar.v) 2 $
 $ 2 mat(a, delim: bar.v)2 $
+
+--- math-mat-transpose paged html ---
+// Test transposing a matrix.
+$ mat(1, 2, 3; 4, 5, 6; transpose: #true) $
+#set math.mat(transpose: true)
+$ mat(a, b; c, d; e, f) $
+
+--- math-mat-transpose-augment paged ---
+// Test that augmentation lines are transposed along with the cells.
+$ mat(1, 2, 3; 4, 5, 6; augment: #(hline: 1, vline: 2)) quad
+  mat(1, 2, 3; 4, 5, 6; augment: #(hline: 1, vline: 2), transpose: #true) $
+
+--- math-mat-transpose-augment-out-of-bounds paged html ---
+// Error: 3-64 cannot draw a vertical line at offset 3 in a matrix with 2 columns
+$ mat(1, 2, 3; 4, 5, 6; augment: #(hline: 3), transpose: #true) $
