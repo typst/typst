@@ -17,7 +17,8 @@ use crate::layout::{Alignment, Em, Length, Rel};
 /// `top + left` @place.alignment[`alignment`], the offsets `dx` and `dy` will
 /// set the position of the element's top left corner relatively to the top left
 /// corner of the text area. For absolute positioning on the full page including
-/// margins, you can use `place` in @page.foreground or @page.background.
+/// margins, you can use a @place.scope[page-scoped] `place` call or `place` in
+/// @page.foreground or @page.background.
 ///
 /// = Examples <examples>
 /// ```example
@@ -109,6 +110,30 @@ pub struct PlaceElem {
     ///
     /// #lorem(25)
     /// ```
+    ///
+    /// The page scope positions content relative to the whole page, including
+    /// its margins, on the page where the `place` call ends up. The alignment
+    /// and the offsets `dx` and `dy` refer to the page's edges. Without a
+    /// vertical alignment, the content keeps the vertical position of the
+    /// `place` call in the flow. Page-scoped placement never floats and is only
+    /// available at the top level of the document, not inside of containers.
+    ///
+    /// ```example
+    /// #set page(height: 120pt, margin: 20pt)
+    /// #place(
+    ///   scope: "page",
+    ///   top + right,
+    ///   dx: -4pt,
+    ///   dy: 4pt,
+    ///   rect(fill: aqua)[Corner],
+    /// )
+    /// #place(
+    ///   scope: "page",
+    ///   left,
+    ///   rect(width: 20pt, height: 10pt, fill: red),
+    /// )
+    /// #lorem(12)
+    /// ```
     pub scope: PlacementScope,
 
     /// Whether the placed element has floating layout.
@@ -187,6 +212,8 @@ pub enum PlacementScope {
     Column,
     /// Place relative to the parent, letting the content span over all columns.
     Parent,
+    /// Place relative to the page, including its margins.
+    Page,
 }
 
 /// Asks the layout algorithm to place pending floating elements before

@@ -2,15 +2,16 @@ use comemo::{Track, Tracked, TrackedMut};
 use typst_library::diag::SourceResult;
 use typst_library::engine::{Engine, Route, Sink, Traced};
 use typst_library::foundations::{
-    Content, NativeElement, Resolve, Smart, StyleChain, Styles,
+    Content, NativeElement, Packed, Resolve, Smart, StyleChain, Styles,
 };
 use typst_library::introspection::{
     Counter, CounterDisplayElem, CounterKey, Introspector, Locator, LocatorLink,
+    SplitLocator,
 };
 use typst_library::layout::{
     Abs, AlignElem, Alignment, Axes, Binding, ColumnsElem, Dir, Frame, HAlignment,
-    Length, OuterVAlignment, PageElem, Paper, Region, Regions, Rel, Sides, Size,
-    VAlignment,
+    Length, OuterVAlignment, PageElem, Paper, PlaceElem, PlacementScope, Point, Region,
+    Regions, Rel, Sides, Size, VAlignment,
 };
 use typst_library::model::{ArtifactKind, Numbering};
 use typst_library::routines::Pair;
@@ -19,7 +20,9 @@ use typst_library::visualize::Paint;
 use typst_library::{Library, World};
 use typst_utils::{LazyHash, Numeric, Protected};
 
+use crate::find::find_in_frame;
 use crate::flow::{ColumnOptions, FlowMode, layout_flow};
+use crate::modifiers::layout_and_modify;
 
 /// A mostly finished layout for one page. Needs only knowledge of its exact
 /// page number to be finalized into a `Page`. (Because the margins can depend
@@ -39,6 +42,9 @@ pub struct LayoutedPage {
     pub fill: Smart<Option<Paint>>,
     pub numbering: Option<Numbering>,
     pub supplement: Content,
+    /// Page-scoped placed content, positioned relative to the page's top-left
+    /// corner.
+    pub placed: Vec<(Point, Frame)>,
 }
 
 /// Layout a single page suitable  for parity adjustment.
@@ -201,6 +207,30 @@ fn layout_page_run_impl(
         FlowMode::Root,
     )?;
 
+    // Page-scoped placements are laid out on the page where the flow put
+    // their anchor.
+    let page_placed: Vec<_> = children
+        .iter()
+        .filter_map(|&(child, styles)| {
+            let elem = child.to_packed::<PlaceElem>()?;
+            (elem.scope.get(styles) == PlacementScope::Page).then_some((elem, styles))
+        })
+        .collect();
+    let placed = fragment
+        .iter()
+        .map(|inner| {
+            let full = inner.size() + margin.sum_by_axis();
+            layout_page_placed(
+                &mut engine,
+                &mut locator,
+                &page_placed,
+                inner,
+                full,
+                margin.top,
+            )
+        })
+        .collect::<SourceResult<Vec<_>>>()?;
+
     // Layouts a single marginal.
     let mut layout_marginal = |content: &Option<Content>, area, align| {
         let Some(content) = content else { return Ok(None) };
@@ -222,7 +252,7 @@ fn layout_page_run_impl(
     let footer = footer.clone().map(|f| f.artifact(ArtifactKind::Footer));
     let background = background.clone().map(|b| b.artifact(ArtifactKind::Background));
 
-    for inner in fragment {
+    for (inner, placed) in fragment.into_iter().zip(placed) {
         let header_size = Size::new(inner.width(), margin.top - header_ascent);
         let footer_size = Size::new(inner.width(), margin.bottom - footer_descent);
         let full_size = inner.size() + margin.sum_by_axis() + bleed.sum_by_axis();
@@ -241,8 +271,60 @@ fn layout_page_run_impl(
             bleed,
             bleed_two_sided,
             binding,
+            placed,
         });
     }
 
     Ok(layouted)
+}
+
+/// Lays out the page-scoped placements whose anchors are in `inner`.
+fn layout_page_placed(
+    engine: &mut Engine,
+    locator: &mut SplitLocator,
+    placements: &[(&Packed<PlaceElem>, StyleChain)],
+    inner: &Frame,
+    size: Size,
+    margin_top: Abs,
+) -> SourceResult<Vec<(Point, Frame)>> {
+    let mut output = vec![];
+    if placements.is_empty() {
+        return Ok(output);
+    }
+
+    for (anchor, marker) in find_in_frame::<PlaceElem>(inner) {
+        let Some(&(elem, styles)) = placements
+            .iter()
+            .find(|(elem, _)| elem.location() == marker.location())
+        else {
+            continue;
+        };
+
+        // Collection rejects automatic alignment for non-floating placement.
+        let align = elem.alignment.get(styles).unwrap_or(Alignment::CENTER);
+        let aligned = AlignElem::alignment.set(align).wrap();
+        let frame = layout_and_modify(styles.chain(&aligned), |styles| {
+            crate::layout_frame(
+                engine,
+                &elem.body,
+                locator.next(&elem.span()),
+                styles,
+                Region::new(size, Axes::splat(false)),
+            )
+        })?;
+
+        let x = align.x().unwrap_or_default().resolve(styles);
+        let y = match align.y() {
+            Some(y) => y.resolve(styles).position(size.y - frame.height()),
+            None => margin_top + anchor,
+        };
+        let delta = Axes::new(elem.dx.get(styles), elem.dy.get(styles))
+            .resolve(styles)
+            .zip_map(size, Rel::relative_to)
+            .to_point();
+        let pos = Point::new(x.position(size.x - frame.width()), y) + delta;
+        output.push((pos, frame));
+    }
+
+    Ok(output)
 }

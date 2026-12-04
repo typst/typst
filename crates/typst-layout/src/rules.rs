@@ -349,6 +349,14 @@ const FIGURE_RULE: ShowFn<FigureElem> = |elem, _, styles| {
     // Wrap the contents in a block.
     realized = BlockElem::packed(realized).spanned(span);
 
+    if elem.scope.get(styles) == PlacementScope::Page {
+        bail!(
+            span,
+            "page-scoped placement is not available for figures";
+            hint: "try placing the figure with `place(scope: \"page\", ..)`";
+        );
+    }
+
     // Wrap in a float.
     if let Some(align) = elem.placement.get(styles) {
         realized = PlaceElem::new(realized)

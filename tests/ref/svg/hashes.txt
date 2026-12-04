@@ -1695,6 +1695,12 @@ a9058b9bc37b0a02d8f0a31ff4dc0f04 place-float-twocolumn-fits-not
 c2659a5127b46df2e80730386baf90f5 place-flush
 3003fcd1f7433ba4bba180ca51750249 place-flush-figure
 94daaaee234afbe48815d789cd6b2183 place-horizon-in-boxes
+9ff00002d7edbb9a8584562227e5168f place-page-anchor-page
+a61348522f31812d99da3b5075be3681 place-page-columns
+96cdcc198bd70a78be9a406a006558a4 place-page-corners
+6cfd7e1be9889a02b2ae9d1693f9eacc place-page-current-y
+546e24d59dd39d0788c7b9272e16001c place-page-relative-size
+b728b6cc19556eb991a4e119ef007b7c place-page-styled
 c31543d2086f172ab996a52e73386e97 place-top-left-in-box
 f45e3e21f54b6b4e01a27f4da10e1a96 polygon
 50c8c059820401866a1adec4ab9656c3 polygon-line-join

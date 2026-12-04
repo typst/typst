@@ -189,6 +189,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             Child::Single(single) => self.single(single)?,
             Child::Multi(multi) => self.multi(multi)?,
             Child::Placed(placed) => self.placed(placed)?,
+            Child::Anchor => self.flush_tags(),
             Child::Flush => self.flush()?,
             Child::Break(weak) => self.break_(*weak)?,
         }

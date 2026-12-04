@@ -27,6 +27,7 @@ pub fn finalize(
         fill,
         numbering,
         supplement,
+        placed,
     }: LayoutedPage,
 ) -> SourceResult<Page> {
     // If two sided, left becomes inside and right becomes outside.
@@ -60,8 +61,11 @@ pub fn finalize(
         frame.push_frame(Point::with_x(margin.left), header);
     }
 
-    // Add the inner contents.
+    // Add the inner contents and the content placed relative to the page.
     frame.push_frame(Point::new(margin.left, margin.top), inner);
+    for (pos, placed) in placed {
+        frame.push_frame(pos, placed);
+    }
 
     // Add the "after" marginals.
     if let Some(footer) = footer {

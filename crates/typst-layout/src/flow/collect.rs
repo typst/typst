@@ -44,10 +44,11 @@ pub fn collect<'a>(
         locator: locator.split(),
         base,
         expand,
+        mode,
         output: Vec::with_capacity(children.len()),
         par_situation: ParSituation::First,
     }
-    .run(children, mode)
+    .run(children)
 }
 
 /// State for collection.
@@ -56,6 +57,7 @@ struct Collector<'a, 'x, 'y> {
     bump: &'a Bump,
     base: Size,
     expand: bool,
+    mode: FlowMode,
     locator: SplitLocator<'a>,
     output: Vec<Child<'a>>,
     par_situation: ParSituation,
@@ -63,11 +65,7 @@ struct Collector<'a, 'x, 'y> {
 
 impl<'a> Collector<'a, '_, '_> {
     /// Perform the collection.
-    fn run(
-        mut self,
-        children: &[Pair<'a>],
-        mode: FlowMode,
-    ) -> SourceResult<Vec<Child<'a>>> {
+    fn run(mut self, children: &[Pair<'a>]) -> SourceResult<Vec<Child<'a>>> {
         // Extract leading and trailing tags.
         let (start, end) = children.split_prefix_suffix(|(c, _)| c.is::<TagElem>());
         let inner = &children[start..end];
@@ -77,7 +75,7 @@ impl<'a> Collector<'a, '_, '_> {
             self.output.push(Child::Tag(&elem.tag));
         }
 
-        match mode {
+        match self.mode {
             FlowMode::Root | FlowMode::Block => self.run_block(inner)?,
             FlowMode::Inline => self.run_inline(inner)?,
         }
@@ -313,12 +311,29 @@ impl<'a> Collector<'a, '_, '_> {
             _ => {}
         }
 
-        if !float && scope == PlacementScope::Parent {
-            bail!(
+        match scope {
+            PlacementScope::Parent if !float => bail!(
                 elem.span(),
                 "parent-scoped positioning is currently only available for floating placement";
                 hint: "you can enable floating placement with `place(float: true, ..)`";
-            );
+            ),
+            PlacementScope::Page if float => bail!(
+                elem.span(),
+                "page-scoped placement cannot be floating";
+                hint: "try using `scope: \"parent\"` instead";
+            ),
+            PlacementScope::Page if self.mode != FlowMode::Root => bail!(
+                elem.span(),
+                "page-scoped placement is only available at the top level";
+                hint: "try moving the `place` call out of its container";
+            ),
+            // The page lays out page-scoped content after the flow. The flow
+            // only needs to mark the position of the call.
+            PlacementScope::Page => {
+                self.output.push(Child::Anchor);
+                return Ok(());
+            }
+            _ => {}
         }
 
         let locator = self.locator.next(&elem.span());
@@ -367,6 +382,9 @@ pub enum Child<'a> {
     Multi(BumpBox<'a, MultiChild<'a>>),
     /// An absolutely or floatingly placed element.
     Placed(BumpBox<'a, PlacedChild<'a>>),
+    /// A position that page layout reads back from the finished frame. Pending
+    /// tags are attached here.
+    Anchor,
     /// A place flush.
     Flush,
     /// An explicit column break.
