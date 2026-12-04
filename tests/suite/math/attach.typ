@@ -214,3 +214,37 @@ $ mat(delim: #none,
   a'_1_2^3, b'^1^2_3, c'_1^2^3, d'^1_2_3;
   a_1'_2^3, b^1'^2_3, c_1'^2^3, d^1'_2_3;
 ) $
+
+--- math-multiscripts-tensor paged html ---
+// Test staggered tensor indices.
+$ multiscripts(T, tr: mu & & rho, br: & nu) quad multiscripts(R, tr: & sigma, br: mu & & nu) $
+
+--- math-multiscripts-prescripts paged html ---
+// Test several columns on both sides. Columns before the base are aligned on
+// their right edge and, like those after it, run from left to right.
+$ multiscripts(Gamma, tl: a & b c, bl: d, tr: alpha beta & gamma, br: & delta epsilon) $
+
+--- math-multiscripts-single-column paged html ---
+// Test that one column per side looks the same as with attach.
+$ multiscripts(X, tl: A, bl: Z, tr: c, br: n) attach(X, tl: A, bl: Z, tr: c, br: n) $
+$ multiscripts(f, tr: ') f' quad multiscripts(V, br: 1) V_1 $
+
+--- math-multiscripts-array paged ---
+// Test scripts given as arrays.
+#let indices = ($mu$, none, $rho$)
+$ multiscripts(T, tr: #indices, br: #(none, $nu$)) $
+
+--- math-multiscripts-limits paged html ---
+// Test top and bottom attachments, which go above and below a base that takes
+// limits and become the first post-scripts otherwise, like with attach.
+$ multiscripts(sum, t: k, b: i, tr: n & m) attach(sum, t: k, b: i, tr: n) $
+$multiscripts(sum, t: k, b: i, tr: & m) quad multiscripts(x, t: k, tr: j)$
+
+--- math-multiscripts-empty paged html ---
+// Test empty corners and columns.
+$ multiscripts(x) multiscripts(x, tr: #none, br: #()) y $
+$ multiscripts(x, tr: & 1, br: 2 &) y $
+
+--- math-multiscripts-bad-script eval ---
+// Error: 29-32 expected none, array, or content, found length
+#math.multiscripts($x$, tr: 1pt)

@@ -1344,6 +1344,12 @@ c9b9080fbef4f329b3d9e7112199e9e6 math-multiline-no-trailing-linebreak
 4fdc3342cd57213b66c8f7d33b8b78ae math-multiline-string
 2fe1eb8c382f7a5e4329ec410614bc0c math-multiline-string-alignment
 adfbb838b1fb2d9ccf9d8b4252d434ac math-multiline-trailing-linebreak
+f955b2ff8aad1d45fb523bc76ffdcdbb math-multiscripts-array
+aa71caf94e78cccec03f40d27c648d2d math-multiscripts-empty
+9d5312c72585390f4ae302f33bfc0bbd math-multiscripts-limits
+54bf3e2fc626f62e226b41f3f2e0c2bb math-multiscripts-prescripts
+282122349168dc9ca50d85db37e5cd1e math-multiscripts-single-column
+40d43700639a130eef800612542819a6 math-multiscripts-tensor
 67dba924ab7a7e86d496df04fcbea27c math-nested-normal-layout
 dd44ff5c249a5840e64b8b4d4b8f1686 math-no-stretch-fallback
 a139b83ba4c1e9e34340e9bb4344909f math-non-math-content

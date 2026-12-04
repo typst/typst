@@ -164,6 +164,8 @@ fn resolve_realized<'a>(
         resolve_text(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<AttachElem>() {
         resolve_attach(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<MultiscriptsElem>() {
+        resolve_multiscripts(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<LrElem>() {
         resolve_lr(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<OpElem>() {
@@ -589,6 +591,72 @@ fn resolve_inner_attach<'a>(
         ScriptColumn::single(top_right, bottom_right),
         styles,
     ))
+}
+
+/// Resolves a multiscripts element.
+fn resolve_multiscripts<'a>(
+    elem: &'a Packed<MultiscriptsElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let sup_styles = ctx.chain_styles(styles, style_for_superscript(styles));
+    let sub_styles = ctx.chain_styles(styles, style_for_subscript(styles));
+    let script_styles = (sup_styles, sub_styles);
+
+    let base = ctx.resolve_into_item(&elem.base, styles)?;
+    let pre = (elem.tl.get_cloned(styles), elem.bl.get_cloned(styles));
+    let post = (elem.tr.get_cloned(styles), elem.br.get_cloned(styles));
+    let pre = resolve_script_columns(pre, ctx, script_styles)?;
+    let mut post = resolve_script_columns(post, ctx, script_styles)?;
+    let mut t = resolve_script(elem.t.get_cloned(styles), ctx, sup_styles)?;
+    let mut b = resolve_script(elem.b.get_cloned(styles), ctx, sub_styles)?;
+
+    // Like with attach, the top and bottom attachments become the first
+    // post-scripts if the base doesn't take limits and their place is free.
+    if !base.limits().active(styles) && (t.is_some() || b.is_some()) {
+        if post.is_empty() {
+            post.push(ScriptColumn { sup: None, sub: None });
+        }
+        let first = &mut post[0];
+        if first.sup.is_none() {
+            first.sup = t.take();
+        }
+        if first.sub.is_none() {
+            first.sub = b.take();
+        }
+    }
+
+    ctx.push(ScriptsItem::create(base, t, b, pre, post, styles));
+    Ok(())
+}
+
+/// Resolves an optional script.
+fn resolve_script<'a>(
+    script: Option<Content>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<Option<MathItem<'a>>> {
+    script
+        .map(|script| ctx.resolve_into_item(ctx.store(script), styles))
+        .transpose()
+}
+
+/// Pairs up the superscripts and subscripts of one side of a multiscripts
+/// element into columns and resolves them.
+fn resolve_script_columns<'a>(
+    (sups, subs): (Scripts, Scripts),
+    ctx: &mut MathResolver<'a, '_, '_>,
+    (sup_styles, sub_styles): (StyleChain<'a>, StyleChain<'a>),
+) -> SourceResult<Vec<ScriptColumn<'a>>> {
+    let len = sups.0.len().max(subs.0.len());
+    let (mut sups, mut subs) = (sups.0.into_iter(), subs.0.into_iter());
+    (0..len)
+        .map(|_| {
+            let sup = resolve_script(sups.next().flatten(), ctx, sup_styles)?;
+            let sub = resolve_script(subs.next().flatten(), ctx, sub_styles)?;
+            Ok(ScriptColumn { sup, sub })
+        })
+        .collect()
 }
 
 /// Resolves grouped primes.
