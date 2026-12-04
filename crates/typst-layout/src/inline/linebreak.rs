@@ -152,15 +152,38 @@ impl Trim {
     }
 }
 
-/// Breaks the text into lines.
+/// Breaks the text into lines that fit the paragraph's shape in a region of
+/// the given width.
 pub fn linebreak<'a>(
     engine: &Engine,
     p: &'a Preparation<'a>,
-    width: Abs,
+    shape: &ParShape,
+    region: Abs,
 ) -> Vec<Line<'a>> {
+    let widths = Widths { shape, region };
     match p.config.linebreaks {
-        Linebreaks::Simple => linebreak_simple(engine, p, width),
-        Linebreaks::Optimized => linebreak_optimized(engine, p, width),
+        Linebreaks::Simple => linebreak_simple(engine, p, widths),
+        Linebreaks::Optimized => linebreak_optimized(engine, p, widths),
+    }
+}
+
+/// The widths available to the lines of a paragraph.
+#[derive(Copy, Clone)]
+struct Widths<'s> {
+    shape: &'s ParShape,
+    region: Abs,
+}
+
+impl Widths<'_> {
+    /// The width available to the line with the given index.
+    fn at(self, line: usize) -> Abs {
+        self.shape.available(line, self.region)
+    }
+
+    /// The number of distinct line positions that optimized line breaking must
+    /// tell apart: Lines from this index on all have the same width.
+    fn uniform_from(self) -> usize {
+        self.shape.uniform_from()
     }
 }
 
@@ -171,7 +194,7 @@ pub fn linebreak<'a>(
 fn linebreak_simple<'a>(
     engine: &Engine,
     p: &'a Preparation<'a>,
-    width: Abs,
+    widths: Widths,
 ) -> Vec<Line<'a>> {
     let mut lines = Vec::with_capacity(16);
     let mut start = 0;
@@ -184,7 +207,7 @@ fn linebreak_simple<'a>(
         // If the line doesn't fit anymore, we push the last fitting attempt
         // into the stack and rebuild the line from the attempt's end. The
         // resulting line cannot be broken up further.
-        if !width.fits(attempt.width)
+        if !widths.at(lines.len()).fits(attempt.width)
             && let Some((last_attempt, last_end)) = last.take()
         {
             lines.push(last_attempt);
@@ -195,7 +218,9 @@ fn linebreak_simple<'a>(
         // Finish the current line if there is a mandatory line break (i.e. due
         // to "\n") or if the line doesn't fit horizontally already since then
         // no shorter line will be possible.
-        if breakpoint == Breakpoint::Mandatory || !width.fits(attempt.width) {
+        if breakpoint == Breakpoint::Mandatory
+            || !widths.at(lines.len()).fits(attempt.width)
+        {
             lines.push(attempt);
             start = end;
             last = None;
@@ -231,26 +256,31 @@ fn linebreak_simple<'a>(
 fn linebreak_optimized<'a>(
     engine: &Engine,
     p: &'a Preparation<'a>,
-    width: Abs,
+    widths: Widths,
 ) -> Vec<Line<'a>> {
     let metrics = CostMetrics::compute(p);
 
     // Determines the exact costs of a likely good layout through Knuth-Plass
     // with approximate metrics. We can use this cost as an upper bound to prune
     // the search space in our proper optimization pass below.
-    let upper_bound = linebreak_optimized_approximate(engine, p, width, &metrics);
+    let upper_bound = linebreak_optimized_approximate(engine, p, widths, &metrics);
 
     // Using the upper bound, perform exact optimized linebreaking.
-    linebreak_optimized_bounded(engine, p, width, &metrics, upper_bound)
+    linebreak_optimized_bounded(engine, p, widths, &metrics, upper_bound)
 }
 
 /// Performs line breaking in optimized Knuth-Plass style, but with an upper
 /// bound on the cost. This allows us to skip many parts of the search space.
+///
+/// When the paragraph's leading lines have widths of their own, the cost of a
+/// line depends on its index. Then, the table holds one optimal entry for each
+/// breakpoint and each line index up to [`Widths::uniform_from`], like TeX does
+/// for `\parshape`.
 #[typst_macros::time]
 fn linebreak_optimized_bounded<'a>(
     engine: &Engine,
     p: &'a Preparation<'a>,
-    width: Abs,
+    widths: Widths,
     metrics: &CostMetrics,
     upper_bound: Cost,
 ) -> Vec<Line<'a>> {
@@ -260,30 +290,42 @@ fn linebreak_optimized_bounded<'a>(
         total: Cost,
         line: Line<'a>,
         end: usize,
+        /// The index of the next line, saturated at `widths.uniform_from()`.
+        next: usize,
     }
 
     // Dynamic programming table.
-    let mut table = vec![Entry { pred: 0, total: 0.0, line: Line::empty(), end: 0 }];
+    let mut table = vec![Entry {
+        pred: 0,
+        total: 0.0,
+        line: Line::empty(),
+        end: 0,
+        next: 0,
+    }];
+
+    // The best entry ending at the current breakpoint, per next line index.
+    let mut best: Vec<Option<Entry>> =
+        (0..=widths.uniform_from()).map(|_| None).collect();
 
     let mut active = 0;
     let mut prev_end = 0;
 
     breakpoints(p, |end, breakpoint| {
-        // Find the optimal predecessor.
-        let mut best: Option<Entry> = None;
+        // A lower bound for the cost of all following line attempts that have
+        // at most the given width available.
+        let mut line_lower_bound: Option<(Cost, Abs)> = None;
 
-        // A lower bound for the cost of all following line attempts.
-        let mut line_lower_bound = None;
-
+        // Find the optimal predecessors.
         for (pred_index, pred) in table.iter().enumerate().skip(active) {
             let start = pred.end;
             let unbreakable = prev_end == start;
+            let width = widths.at(pred.next);
 
             // If the minimum cost we've established for the line is already
             // too much, skip this attempt.
-            if line_lower_bound
-                .is_some_and(|lower| pred.total + lower > upper_bound + BOUND_EPS)
-            {
+            if line_lower_bound.is_some_and(|(lower, limit)| {
+                width >= limit && pred.total + lower > upper_bound + BOUND_EPS
+            }) {
                 continue;
             }
 
@@ -319,16 +361,16 @@ fn linebreak_optimized_bounded<'a>(
             let total = pred.total + line_cost;
 
             // If the line is already underfull (`line_ratio > 0`), any shorter
-            // slice of the line will be even more underfull. So it'll only get
-            // worse from here and further attempts would also have a cost
-            // exceeding `bound`. There is one exception: When the line has
-            // negative spacing, we can't know for sure, so we don't assign the
-            // lower bound in that case.
+            // slice of the line with at most as much width available will be
+            // even more underfull. So it'll only get worse from here and
+            // further attempts would also have a cost exceeding `bound`. There
+            // is one exception: When the line has negative spacing, we can't
+            // know for sure, so we don't assign the lower bound in that case.
             if line_ratio > 0.0
                 && line_lower_bound.is_none()
                 && !attempt.has_negative_width_items()
             {
-                line_lower_bound = Some(line_cost);
+                line_lower_bound = Some((line_cost, width));
             }
 
             // If the cost already exceeds the upper bound, we don't need to
@@ -338,8 +380,10 @@ fn linebreak_optimized_bounded<'a>(
             }
 
             // If this attempt is better than what we had before, take it!
-            if best.as_ref().is_none_or(|best| best.total >= total) {
-                best = Some(Entry { pred: pred_index, total, line: attempt, end });
+            let next = (pred.next + 1).min(widths.uniform_from());
+            let slot = &mut best[next];
+            if slot.as_ref().is_none_or(|best| best.total >= total) {
+                *slot = Some(Entry { pred: pred_index, total, line: attempt, end, next });
             }
         }
 
@@ -349,23 +393,21 @@ fn linebreak_optimized_bounded<'a>(
             active = table.len();
         }
 
-        table.extend(best);
+        table.extend(best.iter_mut().filter_map(Option::take));
         prev_end = end;
     });
 
-    // Retrace the best path.
-    let mut lines = Vec::with_capacity(16);
-    let mut idx = table.len() - 1;
-
     // This should only happen if our bound was faulty. Which shouldn't happen!
-    if table[idx].end != p.text.len() {
+    let Some(mut idx) = best_finished(&table, |entry| (entry.end, entry.total), p) else {
         #[cfg(debug_assertions)]
         panic!("bounded inline layout is incomplete");
 
         #[cfg(not(debug_assertions))]
-        return linebreak_optimized_bounded(engine, p, width, metrics, Cost::INFINITY);
-    }
+        return linebreak_optimized_bounded(engine, p, widths, metrics, Cost::INFINITY);
+    };
 
+    // Retrace the best path.
+    let mut lines = Vec::with_capacity(16);
     while idx != 0 {
         table.truncate(idx + 1);
         let entry = table.pop().unwrap();
@@ -388,7 +430,7 @@ fn linebreak_optimized_bounded<'a>(
 fn linebreak_optimized_approximate(
     engine: &Engine,
     p: &Preparation,
-    width: Abs,
+    widths: Widths,
     metrics: &CostMetrics,
 ) -> Cost {
     // Determine the cumulative estimation metrics.
@@ -401,6 +443,8 @@ fn linebreak_optimized_approximate(
         end: usize,
         unbreakable: bool,
         breakpoint: Breakpoint,
+        /// The index of the next line, saturated at `widths.uniform_from()`.
+        next: usize,
     }
 
     // Dynamic programming table.
@@ -410,14 +454,18 @@ fn linebreak_optimized_approximate(
         end: 0,
         unbreakable: false,
         breakpoint: Breakpoint::Mandatory,
+        next: 0,
     }];
+
+    // The best entry ending at the current breakpoint, per next line index.
+    let mut best: Vec<Option<Entry>> =
+        (0..=widths.uniform_from()).map(|_| None).collect();
 
     let mut active = 0;
     let mut prev_end = 0;
 
     breakpoints(p, |end, breakpoint| {
-        // Find the optimal predecessor.
-        let mut best: Option<Entry> = None;
+        // Find the optimal predecessors.
         for (pred_index, pred) in table.iter().enumerate().skip(active) {
             let start = pred.end;
             let unbreakable = prev_end == start;
@@ -438,7 +486,7 @@ fn linebreak_optimized_approximate(
             let trimmed_end = start + p.text[start..end].trim_end().len();
             let line_ratio = raw_ratio(
                 p,
-                width,
+                widths.at(pred.next),
                 estimates.widths.estimate(start..trimmed_end)
                     + if breakpoint.is_hyphen() {
                         metrics.approx_hyphen_width
@@ -471,13 +519,16 @@ fn linebreak_optimized_approximate(
             let total = pred.total + line_cost;
 
             // If this attempt is better than what we had before, take it!
-            if best.as_ref().is_none_or(|best| best.total >= total) {
-                best = Some(Entry {
+            let next = (pred.next + 1).min(widths.uniform_from());
+            let slot = &mut best[next];
+            if slot.as_ref().is_none_or(|best| best.total >= total) {
+                *slot = Some(Entry {
                     pred: pred_index,
                     total,
                     end,
                     unbreakable,
                     breakpoint,
+                    next,
                 });
             }
         }
@@ -488,13 +539,14 @@ fn linebreak_optimized_approximate(
             active = table.len();
         }
 
-        table.extend(best);
+        table.extend(best.iter_mut().filter_map(Option::take));
         prev_end = end;
     });
 
-    // Retrace the best path.
+    // Retrace the best path, starting from the best entry that ends the text.
     let mut indices = Vec::with_capacity(16);
-    let mut idx = table.len() - 1;
+    let mut idx = best_finished(&table, |entry| (entry.end, entry.total), p)
+        .unwrap_or(table.len() - 1);
     while idx != 0 {
         indices.push(idx);
         idx = table[idx].pred;
@@ -508,12 +560,19 @@ fn linebreak_optimized_approximate(
     // got here is only likely to be good, not guaranteed to be the best. We now
     // computes its exact cost as that gives us a sound upper bound for the
     // proper optimization pass.
-    for idx in indices.into_iter().rev() {
+    for (index, idx) in indices.into_iter().rev().enumerate() {
         let Entry { end, breakpoint, unbreakable, .. } = table[idx];
 
         let attempt = line(engine, p, start..end, breakpoint, Some(&pred));
-        let (ratio, line_cost) =
-            ratio_and_cost(p, metrics, width, &pred, &attempt, breakpoint, unbreakable);
+        let (ratio, line_cost) = ratio_and_cost(
+            p,
+            metrics,
+            widths.at(index),
+            &pred,
+            &attempt,
+            breakpoint,
+            unbreakable,
+        );
 
         // If approximation produces a valid layout without too much shrinking,
         // exact layout is guaranteed to find the same layout. If, however, the
@@ -531,6 +590,29 @@ fn linebreak_optimized_approximate(
     }
 
     exact
+}
+
+/// Finds the cheapest entry of a dynamic programming table that ends the text,
+/// given each entry's end and total cost.
+///
+/// The entries for the last breakpoint come last in the table, one for each
+/// line index that optimized line breaking tells apart. The initial entry only
+/// counts if there are no others.
+fn best_finished<T>(
+    table: &[T],
+    key: impl Fn(&T) -> (usize, Cost),
+    p: &Preparation,
+) -> Option<usize> {
+    let ends_text = |entry: &T| key(entry).0 == p.text.len();
+    table
+        .iter()
+        .enumerate()
+        .skip(1)
+        .rev()
+        .take_while(|(_, entry)| ends_text(entry))
+        .min_by(|(_, a), (_, b)| key(a).1.total_cmp(&key(b).1))
+        .map(|(idx, _)| idx)
+        .or_else(|| (table.len() == 1 && ends_text(&table[0])).then_some(0))
 }
 
 /// Compute the stretch ratio and cost of a line.

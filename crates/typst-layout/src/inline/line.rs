@@ -513,24 +513,23 @@ impl LinkRenderInfo {
 ///
 /// This will also collect start events, which are shared across lines in case
 /// the event starts in a line and ends in a later one.
+#[expect(clippy::too_many_arguments)]
 pub fn commit<'l>(
     engine: &mut Engine,
     p: &Preparation,
     line: &'l Line,
+    insets: LineInsets,
     width: Abs,
     full: Abs,
     locator: &mut SplitLocator<'_>,
     active_links: &mut Vec<&'l Linkage>,
 ) -> SourceResult<Frame> {
-    let mut remaining = width - line.width - p.config.hanging_indent;
-    let mut offset = Abs::zero();
+    let mut remaining = width - line.width - insets.start - insets.end;
 
-    // We always build the line from left to right. In an LTR paragraph, we must
-    // thus add the hanging indent to the offset. In an RTL paragraph, the
-    // hanging indent arises naturally due to the line width.
-    if p.config.dir == Dir::LTR {
-        offset += p.config.hanging_indent;
-    }
+    // We always build the line from left to right, so the offset starts at the
+    // inset of the line's left edge. The inset of the right edge arises
+    // naturally due to the remaining width.
+    let mut offset = if p.config.dir == Dir::LTR { insets.start } else { insets.end };
 
     // Handle hanging punctuation to the left.
     if let Some(text) = line.items.leading_text()

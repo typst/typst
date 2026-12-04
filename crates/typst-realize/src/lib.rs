@@ -31,7 +31,9 @@ use typst_library::model::{
     ParElem, ParbreakElem, TermsElem,
 };
 use typst_library::routines::{Arenas, FragmentKind, Pair, RealizationKind};
-use typst_library::text::{LinebreakElem, SmartQuoteElem, SpaceElem, TextElem};
+use typst_library::text::{
+    DropCapElem, LinebreakElem, SmartQuoteElem, SpaceElem, TextElem,
+};
 use typst_syntax::{Span, Spanned};
 use typst_utils::{ListSet, SliceExt, SmallBitSet};
 
@@ -1069,6 +1071,7 @@ static PAR: GroupingRule = GroupingRule {
             || elem == SmartQuoteElem::ELEM
             || elem == InlineElem::ELEM
             || elem == BoxElem::ELEM
+            || elem == DropCapElem::ELEM
         {
             GroupingEffect::Trigger
         } else if elem == SpaceElem::ELEM {

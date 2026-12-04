@@ -44,6 +44,7 @@ e87734ba4dba7fed32967be69484478c col-row-gutter-table
 c3adb00220cf56685a91e1bd4d93f3b4 divider-html
 51bc0feb18dfc54b51463fa6374d9a21 document-multiple-authors-html
 ec72df663ab6b4fe6aedaec1ab3f2165 document-multiple-keywords-html
+e4c3c82c1b87d65b65b6f990eda2ccc2 drop-cap-html
 d862f6ea0859592a35b74f19533b3070 endnote-basic
 b72bf9811f9e9dd15fc08a9c4274d1d9 endnote-entry-show-rule
 ed11ab1309b0cd628c7f862452c70749 endnote-per-chapter

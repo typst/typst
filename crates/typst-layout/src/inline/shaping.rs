@@ -507,15 +507,7 @@ impl<'a> ShapedText<'a> {
         if self.glyphs.is_fully_empty() {
             // When there are no glyphs, we just use the vertical metrics of the
             // first available font.
-            let world = engine.world;
-            let variations = self.styles.get_cloned(TextElem::variations);
-            if let Some(font) = families(self.styles).find_map(|family| {
-                world
-                    .book()
-                    .select(family.as_str(), self.variant)
-                    .and_then(|id| world.font(id))
-                    .map(|font| font.instantiate(self.variant, size, &variations))
-            }) {
+            if let Some(font) = first_font(engine, self.styles, self.variant, size) {
                 expand(&font, TextEdgeBounds::Zero);
             }
         } else {
@@ -993,6 +985,25 @@ impl<'a> SharedShapingContext<'a> for ShapingContext<'a> {
     fn variations(&self) -> &FontVariations {
         &self.variations
     }
+}
+
+/// The first font of the styles' font families that is available, at the
+/// given size.
+pub fn first_font(
+    engine: &Engine,
+    styles: StyleChain,
+    variant: FontVariant,
+    size: Abs,
+) -> Option<FontInstance> {
+    let world = engine.world;
+    let variations = styles.get_cloned(TextElem::variations);
+    families(styles).find_map(|family| {
+        world
+            .book()
+            .select(family.as_str(), variant)
+            .and_then(|id| world.font(id))
+            .map(|font| font.instantiate(variant, size, &variations))
+    })
 }
 
 pub fn get_font_and_covers<'a, C, F>(

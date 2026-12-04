@@ -7,8 +7,8 @@ use typst_library::layout::{
 use typst_library::model::{LinkElem, LinkMarker, Linkage};
 use typst_library::routines::Pair;
 use typst_library::text::{
-    LinebreakElem, SmartQuoteElem, SmartQuoter, SmartQuotes, SpaceElem, TextElem,
-    is_default_ignorable,
+    DropCapElem, LinebreakElem, SmartQuoteElem, SmartQuoter, SmartQuotes, SpaceElem,
+    TextElem, is_default_ignorable,
 };
 use typst_syntax::Span;
 use typst_utils::Numeric;
@@ -172,7 +172,7 @@ pub fn collect<'a>(
     config: &Config,
     region: Size,
 ) -> SourceResult<CollectedData<'a>> {
-    let mut collector = Collector::new(2 + children.len());
+    let mut collector = Collector::new(1 + children.len());
     let mut quoter = SmartQuoter::new();
 
     if !config.first_line_indent.is_zero() {
@@ -180,10 +180,8 @@ pub fn collect<'a>(
         collector.spans.push(1, Span::detached());
     }
 
-    if !config.hanging_indent.is_zero() {
-        collector.push_item(Item::Indent(-config.hanging_indent));
-        collector.spans.push(1, Span::detached());
-    }
+    // The paragraph's drop cap is laid out separately and thus skipped here.
+    let mut skip_drop_cap = config.drop_cap;
 
     let mut events = EventCollectionState {
         shared_link: config.link.clone(),
@@ -284,6 +282,23 @@ pub fn collect<'a>(
                     layout_box(elem, engine, loc, styles, region)
                 })?;
 
+                apply_shift(&engine.world, &mut frame, styles);
+                collector.push_item(Item::Frame(frame));
+            }
+        } else if let Some(elem) = child.to_packed::<DropCapElem>() {
+            if !std::mem::take(&mut skip_drop_cap) {
+                engine.sink.warn(warning!(
+                    elem.span(),
+                    "drop cap is not at the start of a paragraph";
+                    hint: "it is laid out like normal text";
+                ));
+                let loc = locator.next(&elem.span());
+                let boxed =
+                    Packed::new(BoxElem::new().with_body(Some(elem.body.clone())))
+                        .spanned(elem.span());
+                let mut frame = layout_and_modify_without_links(styles, |styles| {
+                    layout_box(&boxed, engine, loc, styles, region)
+                })?;
                 apply_shift(&engine.world, &mut frame, styles);
                 collector.push_item(Item::Frame(frame));
             }

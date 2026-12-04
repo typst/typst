@@ -207,6 +207,16 @@ ed541270c7ac5a39f22df2347b0ef814 divider-basic
 7f41e672107ac987c9a302ee73de5cab divider-show-set-line
 e32d85331a6c4dff9620a3eb6e282a2b document-set-after-content
 51ccc433649e5a83dda4cff99a78820f document-set-title
+8ea1daa53264d1162186928182434168 drop-cap
+d3bd0414f5287884187edb1715738c08 drop-cap-box
+bc8240e8769241d7ab3f5c0533578315 drop-cap-indent
+ece0a6826b4ee5c5d163f559ddea4fad drop-cap-justify
+9972cef892f57e5efe9f5c497f2d6d9b drop-cap-leading
+0c23ef564ee4982a5a1089c3b8dbe62f drop-cap-lines
+c1cff9189fb264b59bf2098cb4bb44ef drop-cap-not-first
+f26d30458d28afc6d3fc39370260af70 drop-cap-rtl
+02c4fec6cc8966a4f743c8cba58b6d9a drop-cap-short
+4413227dcfa163756f08914814c7983d drop-cap-styled
 6a8fea5387650f78d54b4619261a3594 ellipse
 53dc54710f181c49a14575407ddf0387 ellipse-auto-sizing
 0499c7cfac4ae5fdfec1d21031c4535d emph-and-strong-call-in-word
