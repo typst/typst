@@ -11,6 +11,7 @@ mod write;
 pub use self::format::{FORMAT, SvgFormat, SvgFormatOptions};
 pub use self::image::{WebImage, convert_image_scaling};
 
+use std::borrow::Cow;
 use std::hash::Hash;
 
 use comemo::Tracked;
@@ -23,7 +24,7 @@ use typst_library::layout::{
     Abs, Frame, FrameItem, FrameKind, GroupItem, Point, Ratio, Sides, Size, Transform,
 };
 use typst_library::model::{Destination, Document, FieldWidget, LateLinkResolver};
-use typst_library::visualize::{Geometry, Gradient, Tiling};
+use typst_library::visualize::{Geometry, Gradient, SoftProof, Tiling};
 use xmlwriter::XmlWriter;
 
 use crate::paint::{GradientRef, SVGSubGradient, TilingRef};
@@ -40,7 +41,7 @@ pub fn svg(page: &Page, opts: &SvgOptions<Complete>) -> String {
     let mut svg = svg_header(&mut xml, size);
 
     let state = State::new(size);
-    renderer.render_page(&mut svg, &state, ts, page);
+    renderer.render_page(&mut svg, &state, ts, &proofed(page, opts));
     renderer.finalize(svg);
     xml.end_document()
 }
@@ -65,7 +66,7 @@ pub fn svg_in_bundle(
     let mut svg = svg_header(&mut xml, size);
 
     let state = State::new(size);
-    renderer.render_page(&mut svg, &state, ts, page);
+    renderer.render_page(&mut svg, &state, ts, &proofed(page, opts));
 
     for (pos, id) in anchors {
         renderer.render_anchor(&mut svg, *pos, id);
@@ -147,13 +148,21 @@ pub fn svg_merged(document: &PagedDocument, opts: &SvgOptions, gap: Abs) -> Stri
             &mut svg,
             &state,
             Transform::translate(Abs::zero(), y).pre_concat(bleed_ts),
-            page,
+            &proofed(page, &opts),
         );
         y += page_size.y + gap;
     }
 
     renderer.finalize(svg);
     xml.end_document()
+}
+
+/// The page with the soft proof applied, if any.
+fn proofed<'a>(page: &'a Page, opts: &SvgOptions<Complete>) -> Cow<'a, Page> {
+    match &opts.soft_proof {
+        Some(proof) => Cow::Owned(page.soft_proofed(proof)),
+        None => Cow::Borrowed(page),
+    }
 }
 
 fn page_bleed(page: &Page, opts: &SvgOptions<Complete>) -> (Size, Transform) {
@@ -184,6 +193,9 @@ pub struct SvgOptions<F: Fields = Partial> {
     /// margins. This field allows expanding the document area to include such
     /// bleed.
     pub render_bleed: bool,
+    /// Simulates how the page comes out on an output device by sending every
+    /// color through its ICC profile and back. Images keep their colors.
+    pub soft_proof: Option<SoftProof>,
     /// Format options that override the defaults set by the document.
     pub format: SvgFormatOptions<F>,
 }
@@ -193,6 +205,7 @@ impl SvgOptions<Partial> {
     pub fn resolve(&self, doc: &SvgFormatOptions) -> SvgOptions<Complete> {
         SvgOptions {
             render_bleed: self.render_bleed,
+            soft_proof: self.soft_proof.clone(),
             format: self.format.resolve(doc),
         }
     }

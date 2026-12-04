@@ -332,6 +332,12 @@ impl Tiling {
         self
     }
 
+    /// Replace the content of the tiling with a frame of the same size.
+    pub fn with_frame(mut self, frame: Frame) -> Self {
+        Arc::make_mut(&mut self.0).frame = LazyHash::new(frame);
+        self
+    }
+
     /// Return the offset of the tiling in absolute units.
     pub fn offset(&self) -> Size {
         self.0.offset

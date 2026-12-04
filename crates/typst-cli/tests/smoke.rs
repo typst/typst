@@ -646,6 +646,75 @@ fn test_target_available() {
     exec().arg("compile").arg(&main).must_succeed();
 }
 
+#[test]
+fn test_compile_output_profile() {
+    let project = tempfs();
+    let main = project.write("main.typ", "#rect(fill: cmyk(10%, 20%, 30%, 0%))");
+    exec()
+        .arg("compile")
+        .arg("--output-profile")
+        .arg(synthetic_cmyk_profile())
+        .arg(&main)
+        .must_succeed();
+    project.read("main.pdf").must_contain("/ICCBased");
+}
+
+#[test]
+fn test_compile_soft_proof() {
+    let project = tempfs();
+    let main = project.write("main.typ", "#rect(fill: rgb(\"#0000ff\"))");
+    exec()
+        .arg("compile")
+        .arg(&main)
+        .arg(project.resolve("plain.svg"))
+        .must_succeed();
+    project.read("plain.svg").must_contain("#0000ff");
+
+    exec()
+        .arg("compile")
+        .arg("--soft-proof")
+        .arg("--output-profile")
+        .arg(synthetic_cmyk_profile())
+        .arg(&main)
+        .arg(project.resolve("proof.svg"))
+        .must_succeed();
+    project.read("proof.svg").must_not_contain("#0000ff");
+
+    // The profile can also come from the document.
+    project.write("press.icc", std::fs::read(synthetic_cmyk_profile()).unwrap());
+    let from_doc = project.write(
+        "doc.typ",
+        "#set pdf(output-profile: read(\"press.icc\", encoding: none))\n\
+         #rect(fill: rgb(\"#0000ff\"))",
+    );
+    exec()
+        .arg("compile")
+        .arg("--soft-proof")
+        .arg(&from_doc)
+        .arg(project.resolve("doc.svg"))
+        .must_succeed();
+    project.read("doc.svg").must_not_contain("#0000ff");
+}
+
+#[test]
+fn test_compile_soft_proof_without_profile() {
+    let project = tempfs();
+    let main = project.write("main.typ", "");
+    exec()
+        .arg("compile")
+        .arg("--soft-proof")
+        .arg(&main)
+        .arg(project.resolve("main.png"))
+        .must_fail()
+        .stderr
+        .must_contain("cannot soft proof without an output profile");
+}
+
+/// The synthetic CMYK profile of the test suite.
+fn synthetic_cmyk_profile() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/synthetic-cmyk.icc")
+}
+
 /// Executes a command with the Typst CLI.
 fn exec() -> Command {
     Command::new(env!("CARGO_BIN_EXE_typst"))

@@ -160,6 +160,7 @@ fn page_to_image(page: Page) -> Content {
     // NOTE: This discards format options set by the document.
     let opts = RenderOptions::<Complete> {
         render_bleed: false,
+        soft_proof: None,
         format: PngFormatOptions { ppi: SpannedValue::detached(Scalar::new(144.0)) },
     };
     let pixmap = typst_render::render(&page, &opts);

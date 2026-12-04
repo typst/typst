@@ -1708,6 +1708,11 @@ d967dd8770cbe6c34e4bce1552eed7cd par-show-styles
 de6d1e989d0dfd929dfd6e9a740d56d4 par-spacing-and-first-line-indent
 80fe6e2707e2fbf4f98466b9872a03ac par-trailing-whitespace
 900d7e82a9c55845b71827dfbb182afc parser-backtracking-destructuring-whitespace
+416223cc55291affb04ec603b00e05a2 pdf-convert-colors
+50cb8e89e4a1742bc0ec67b92921cd12 pdf-convert-colors-pdfa
+ae60a89b2b3efdfa961be7f3edd454c8 pdf-convert-colors-perceptual
+c2d470e950b35263c8ec99543f47813a pdf-output-profile-cmyk
+4987274da1392a437d5ecfaebbea0549 pdf-output-profile-pdfa
 a77db52709b974d645848165ad004d64 pdf-validation-multiple-standards
 df3ba77e21a8209c2726abcf9f77f54d place-basic
 0cb624098f6672aad88d22499e6e98f5 place-block-spacing

@@ -9,16 +9,17 @@ use typst::diag::{
     At, HintedStrResult, HintedString, Severity, SourceDiagnostic, SourceResult,
     StrResult, Warned, bail,
 };
-use typst::foundations::{Datetime, Smart};
+use typst::foundations::{Bytes, Datetime, Smart};
 use typst::layout::{PageRange, PageRanges};
 use typst::model::Document;
 use typst::syntax::{Span, VirtualRoot};
+use typst::visualize::{OutputProfile, SoftProof};
 use typst_bundle::{Bundle, BundleOptions, VirtualFs};
 use typst_html::{HtmlDocument, HtmlFormatOptions, HtmlOptions};
 use typst_kit::diagnostics::DiagnosticWorld;
 use typst_kit::timer::Timer;
 use typst_layout::{Page, PagedDocument};
-use typst_pdf::{PdfFormatOptions, PdfOptions, PdfStandards, Timestamp};
+use typst_pdf::{PdfFormat, PdfFormatOptions, PdfOptions, PdfStandards, Timestamp};
 use typst_render::{PngFormat, PngFormatOptions, RenderOptions};
 use typst_svg::{SvgFormat, SvgFormatOptions, SvgOptions};
 use typst_utils::Scalar;
@@ -85,6 +86,10 @@ pub struct CompileConfig {
     pub deps_format: DepsFormat,
     /// The PPI (pixels per inch) to use for PNG export.
     pub ppi: Option<f64>,
+    /// The ICC profile of the output device, overriding the document's.
+    pub output_profile: Option<OutputProfile>,
+    /// Whether to simulate the output device in PNG and SVG export.
+    pub soft_proof: bool,
     /// The export cache for images, used for caching output files in `typst
     /// watch` sessions with images.
     pub export_cache: ExportCache,
@@ -252,6 +257,26 @@ impl CompileConfig {
             _ => {}
         }
 
+        let output_profile = args
+            .output_profile
+            .as_ref()
+            .map(|path| {
+                let data = std::fs::read(path).map_err(|err| {
+                    eco_format!(
+                        "failed to read output profile {} ({err})",
+                        path.display()
+                    )
+                })?;
+                OutputProfile::new(Bytes::new(data))
+            })
+            .transpose()?;
+
+        if args.soft_proof
+            && !matches!(output_format, OutputFormat::Png | OutputFormat::Svg)
+        {
+            warnings.push("--soft-proof only affects PNG and SVG export".into());
+        }
+
         Ok(Self {
             warnings,
             watching: watch.is_some(),
@@ -271,6 +296,8 @@ impl CompileConfig {
                 })
                 .transpose()?,
             ppi: args.ppi,
+            output_profile,
+            soft_proof: args.soft_proof,
             diagnostic_format: args.process.diagnostic_format,
             logs: args.process.logs,
             open: args.open.clone(),
@@ -512,8 +539,11 @@ fn export_image(
 ) -> StrResult<Vec<Output>> {
     match fmt {
         ImageExportFormat::Png => {
-            let options =
-                png_options(config).resolve(document.options().get::<PngFormat>());
+            let options = RenderOptions {
+                soft_proof: soft_proof(document, config)?,
+                ..png_options(config)
+            }
+            .resolve(document.options().get::<PngFormat>());
             export_image_pages(config, document, |page, output| {
                 let pixmap = typst_render::render(page, &options);
                 let buf = pixmap
@@ -526,8 +556,11 @@ fn export_image(
             })
         }
         ImageExportFormat::Svg => {
-            let options =
-                svg_options(config).resolve(document.options().get::<SvgFormat>());
+            let options = SvgOptions {
+                soft_proof: soft_proof(document, config)?,
+                ..svg_options(config)
+            }
+            .resolve(document.options().get::<SvgFormat>());
             export_image_pages(config, document, |page, output| {
                 let svg = typst_svg::svg(page, &options);
                 output
@@ -681,15 +714,44 @@ fn pdf_options(config: &CompileConfig) -> PdfOptions {
             pages: config.pages.clone().map(Some),
             standard: config.pdf_standards.clone(),
             tagged: config.tagged.map(Smart::Custom),
+            output_profile: config
+                .output_profile
+                .as_ref()
+                .map(|profile| Some(profile.data().clone())),
             pretty: config.pretty,
+            ..PdfFormatOptions::default()
         },
     }
+}
+
+/// Prepares the soft proof for image export if it was requested, using the
+/// output profile from the command line or the document.
+fn soft_proof(
+    document: &PagedDocument,
+    config: &CompileConfig,
+) -> StrResult<Option<SoftProof>> {
+    if !config.soft_proof {
+        return Ok(None);
+    }
+
+    let options = document.options().get::<PdfFormat>();
+    let profile = match (&config.output_profile, &options.output_profile.v) {
+        (Some(profile), _) => profile.clone(),
+        (None, Some(data)) => OutputProfile::new(data.clone())?,
+        (None, None) => bail!(
+            "cannot soft proof without an output profile \
+             (pass `--output-profile` or set `pdf(output-profile: ..)`)"
+        ),
+    };
+
+    SoftProof::new(&profile, options.rendering_intent.v).map(Some)
 }
 
 /// Creates options for SVG export.
 fn svg_options(config: &CompileConfig) -> SvgOptions {
     SvgOptions {
         render_bleed: false,
+        soft_proof: None,
         format: SvgFormatOptions { pretty: config.pretty },
     }
 }
@@ -698,6 +760,7 @@ fn svg_options(config: &CompileConfig) -> SvgOptions {
 fn png_options(config: &CompileConfig) -> RenderOptions {
     RenderOptions {
         render_bleed: false,
+        soft_proof: None,
         format: PngFormatOptions { ppi: config.ppi.map(Scalar::new) },
     }
 }

@@ -28,7 +28,7 @@ use typst_library::model::{
     FormChoice, FormElem, FormLabel, FormRadioGroup, FormSignature, FormTextbox,
     HttpMethod, TextboxKind, WidgetAction, form_fields_selector, gen_field_name,
 };
-use typst_library::visualize::Paint;
+use typst_library::visualize::{CmykConversion, Paint};
 use typst_syntax::Span;
 
 use crate::convert::{FrameContext, GlobalContext, handle_frame};
@@ -245,6 +245,7 @@ impl Field {
         page: &mut Page,
         annotation: WidgetAnnotation,
         action: Option<Action>,
+        conversion: Option<&CmykConversion>,
     ) -> SourceResult<Identifier> {
         let span = annotation.span;
         let identifier = match &mut self.krilla_field {
@@ -297,7 +298,7 @@ impl Field {
                 insert_annotation(span, page, form_field, widget, action)?
             }
             kf::FieldKind::Text(form_field) => {
-                if let Some(ap) = annotation.get_krilla_variable_appearance()? {
+                if let Some(ap) = annotation.get_krilla_variable_appearance(conversion)? {
                     form_field.set_appearance(ap);
                 }
                 if let Some(alignment) = annotation.get_krilla_text_alignment() {
@@ -313,7 +314,7 @@ impl Field {
                 insert_annotation(span, page, form_field, widget, action)?
             }
             kf::FieldKind::ListBox(form_field) => {
-                if let Some(ap) = annotation.get_krilla_variable_appearance()? {
+                if let Some(ap) = annotation.get_krilla_variable_appearance(conversion)? {
                     form_field.set_appearance(ap);
                 }
                 if let Some(alignment) = annotation.get_krilla_text_alignment() {
@@ -329,7 +330,7 @@ impl Field {
                 insert_annotation(span, page, form_field, widget, action)?
             }
             kf::FieldKind::ComboBox(form_field) => {
-                if let Some(ap) = annotation.get_krilla_variable_appearance()? {
+                if let Some(ap) = annotation.get_krilla_variable_appearance(conversion)? {
                     form_field.set_appearance(ap);
                 }
                 if let Some(alignment) = annotation.get_krilla_text_alignment() {
@@ -477,10 +478,11 @@ impl WidgetAnnotation {
     /// has variable text.
     pub fn get_krilla_variable_appearance(
         &self,
+        conversion: Option<&CmykConversion>,
     ) -> SourceResult<Option<kf::variable_text::VariableAppearance>> {
         self.appearance.variable_text().map(|variable_text| {
             let (color, opacity) = match &variable_text.fill_color {
-                Paint::Solid(color) => crate::paint::convert_solid(color),
+                Paint::Solid(color) => crate::paint::convert_solid(conversion, color),
                 _ => bail!(
                     self.span, "text of a form field can only be filled with a solid color";
                     hint: "remove the gradient or pattern"

@@ -15,7 +15,7 @@ use typst_library::layout::{
     Abs, Axes, Frame, FrameItem, FrameKind, GroupItem, Point, Sides, Size, Transform,
 };
 use typst_library::model::{Document, FieldWidget};
-use typst_library::visualize::{Color, Geometry, Paint};
+use typst_library::visualize::{Color, Geometry, Paint, SoftProof};
 
 /// Export a page into a raster image.
 ///
@@ -23,6 +23,15 @@ use typst_library::visualize::{Color, Geometry, Paint};
 /// the resulting `tiny-skia` pixel buffer.
 #[typst_macros::time(name = "render")]
 pub fn render(page: &Page, opts: &RenderOptions<Complete>) -> sk::Pixmap {
+    let proofed;
+    let page = match &opts.soft_proof {
+        Some(proof) => {
+            proofed = page.soft_proofed(proof);
+            &proofed
+        }
+        None => page,
+    };
+
     let bleed = if opts.render_bleed { page.bleed } else { Sides::default() };
 
     let size = page.frame.size() + bleed.sum_by_axis();
@@ -99,6 +108,9 @@ pub struct RenderOptions<F: Fields = Partial> {
     /// margins. This field allows expanding the rendered area to include such
     /// bleed.
     pub render_bleed: bool,
+    /// Simulates how the page comes out on an output device by sending every
+    /// color through its ICC profile and back. Images keep their colors.
+    pub soft_proof: Option<SoftProof>,
     /// Format options that override the defaults set by the document.
     pub format: PngFormatOptions<F>,
 }
@@ -108,6 +120,7 @@ impl RenderOptions {
     pub fn resolve(&self, doc: &PngFormatOptions) -> RenderOptions<Complete> {
         RenderOptions {
             render_bleed: self.render_bleed,
+            soft_proof: self.soft_proof.clone(),
             format: self.format.resolve(doc),
         }
     }
