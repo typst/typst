@@ -1,4 +1,3 @@
-use typst_library::diag::warning;
 use typst_library::introspection::SplitLocator;
 use typst_library::layout::{Frame, Point};
 use typst_utils::Numeric;
@@ -17,7 +16,7 @@ pub fn finalize(
     region: Size,
     expand: bool,
     locator: &mut SplitLocator<'_>,
-) -> SourceResult<Fragment> {
+) -> SourceResult<ParLines> {
     // Determine the resulting width: Full width of the region if we should
     // expand or there's fractional spacing, fit-to-width otherwise.
     let width = if !region.x.is_finite()
@@ -55,35 +54,33 @@ pub fn finalize(
         })
         .collect::<SourceResult<Vec<_>>>()?;
 
-    if let Some(cap) = drop_cap {
-        place_drop_cap(engine, p, cap, lines.len(), &mut frames);
-    }
+    let overhang = drop_cap.and_then(|cap| place_drop_cap(p, cap, &mut frames));
 
-    Ok(Fragment::frames(frames))
+    let ends = lines.iter().map(|line| line.end).collect();
+    Ok(ParLines { frames, ends, overhang })
 }
 
 /// Hangs the drop cap from the first line so that it extends down over the
 /// following lines without making the first line taller.
+///
+/// If the paragraph has fewer lines than the drop cap spans, the drop cap
+/// extends below it. The flow keeps the content below clear of the returned
+/// overhang.
 fn place_drop_cap(
-    engine: &mut Engine,
     p: &Preparation,
     cap: DropCap,
-    lines: usize,
     frames: &mut [Frame],
-) {
-    if lines < cap.lines {
-        engine.sink.warn(warning!(
-            cap.span,
-            "drop cap spans more lines than its paragraph has";
-            hint: "it may overlap the content below the paragraph";
-        ));
-    }
-
-    let Some(first) = frames.first_mut() else { return };
-    let x = match p.config.dir {
-        Dir::RTL => first.width() - cap.frame.width(),
-        _ => Abs::zero(),
+) -> Option<Overhang> {
+    let first = frames.first_mut()?;
+    let (x, gap) = match p.config.dir {
+        Dir::RTL => (
+            first.width() - cap.frame.width(),
+            Gap { left: Abs::zero(), right: cap.inset },
+        ),
+        _ => (Abs::zero(), Gap { left: cap.inset, right: Abs::zero() }),
     };
     let y = first.baseline() - cap.top;
+    let bottom = y + cap.frame.height();
     first.prepend_frame(Point::new(x, y), cap.frame);
+    Some(Overhang { bottom, clearance: cap.below, gap })
 }

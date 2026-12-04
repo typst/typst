@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use typst_library::diag::{At, ExpectInternal, SourceResult, bail, warning};
 use typst_library::engine::Engine;
 use typst_library::foundations::{Content, Packed, Repr, Str, StyleChain, select_where};
@@ -6,6 +8,9 @@ use typst_library::layout::{
     Abs, Axes, ChainElem, ChainSlot, Frame, FrameItem, Point, Region, Regions, Size,
 };
 use typst_syntax::Span;
+use typst_utils::NonZeroExt;
+
+use crate::flow::{RegionShape, RegionShapes};
 
 /// Lays out the part of a chain's content that falls into the given slot.
 ///
@@ -55,14 +60,11 @@ fn slot_frame(
         .collect::<SourceResult<Vec<Size>>>()?;
 
     let first = sizes[0];
-    if !sizes[index].x.approx_eq(first.x) {
-        bail!(
-            span, "all slots of a chain must have the same width";
-            hint: "this slot is {} wide, but the first slot of chain {} is {} wide",
-                sizes[index].x.repr(), elem.name.repr(), first.x.repr();
-            hint: "slots of different widths are not supported yet";
-        );
-    }
+    let shape = |size: &Size| RegionShape { width: size.x, columns: NonZeroUsize::ONE };
+    let shapes = RegionShapes {
+        first: sizes.iter().map(shape).collect(),
+        last: shape(&sizes[sizes.len() - 1]),
+    };
 
     let backlog: Vec<Abs> = sizes[1..].iter().map(|size| size.y).collect();
     let regions = Regions {
@@ -80,12 +82,13 @@ fn slot_frame(
         .as_ref()
         .expect_internal("chain styles must be synthesized")
         .at(span)?;
-    let fragment = crate::layout_fragment(
+    let fragment = crate::flow::layout_shaped_fragment(
         engine,
         &chain.body,
         Locator::synthesize(chain.location().unwrap()),
         StyleChain::new(styles),
         regions,
+        Some(&shapes),
     )?;
 
     let mut frames = fragment.into_frames();

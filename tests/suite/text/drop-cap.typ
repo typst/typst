@@ -50,9 +50,45 @@ there is no first-line indent in this paragraph.
 תהום ורוח אלהים מרחפת על פני המים.
 
 --- drop-cap-short paged ---
-// Warning: 2-13 drop cap spans more lines than its paragraph has
-// Hint: 2-13 it may overlap the content below the paragraph
+// The paragraph after a short one flows around the drop cap.
+#set page(width: 140pt)
 #drop-cap[S]hort.
+
+The next paragraph makes room for the rest of the drop cap, and then uses the
+full width again.
+
+--- drop-cap-short-blocks paged ---
+// A heading next to the drop cap becomes narrower. A list that would reach
+// below the drop cap moves below it.
+#set page(width: 140pt)
+#drop-cap(lines: 5)[S]hort.
+= Heading
+- One
+- Two
+- Three
+- Four
+
+--- drop-cap-short-alone paged ---
+// The block encloses the drop cap.
+#set page(width: 140pt, height: auto)
+#block(stroke: 0.5pt, inset: 2pt, par[#drop-cap[S]hort.])
+After the block.
+
+--- drop-cap-short-justify paged ---
+#set page(width: 140pt)
+#set par(justify: true)
+#drop-cap(lines: 4)[S]hort.
+
+A justified paragraph next to the rest of the drop cap, whose lines break for
+the narrower space and then for the full width.
+
+--- drop-cap-short-grid paged ---
+#set page(width: 140pt, height: 120pt, margin: (x: 8pt, top: 10pt, bottom: 8pt), baseline-grid: 10pt)
+#set text(size: 8pt, top-edge: 0.8em, bottom-edge: -0.2em)
+#set par(leading: 10pt - 1em, spacing: 10pt - 1em)
+#drop-cap[S]hort.
+
+The next paragraph flows around the drop cap on the baseline grid.
 
 --- drop-cap-not-first paged ---
 // Warning: 7-18 drop cap is not at the start of a paragraph

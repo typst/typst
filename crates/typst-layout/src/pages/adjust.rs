@@ -1,8 +1,10 @@
+use std::num::NonZeroUsize;
+
 use typst_library::foundations::{Content, Resolve, Smart, StyleChain};
 use typst_library::introspection::Location;
 use typst_library::layout::{
-    Abs, Axes, Frame, Length, PageNextElem, PageThisElem, Regions, Rel, Sides, Size,
-    VerticalMargins,
+    Abs, Axes, Frame, Length, Margin, PageNextElem, PageThisElem, Regions, Rel, Sides,
+    Size,
 };
 use typst_library::model::Numbering;
 use typst_library::routines::Pair;
@@ -10,6 +12,7 @@ use typst_library::visualize::Paint;
 use typst_syntax::Span;
 
 use crate::find::find_in_frame;
+use crate::flow::{RegionShape, RegionShapes};
 
 /// The properties of a page that `page.this` and `page.next` can change.
 #[derive(Clone)]
@@ -21,6 +24,9 @@ pub struct PageProps {
     pub background: Option<Content>,
     pub foreground: Option<Content>,
     pub margin: Sides<Abs>,
+    /// Whether the left and right margins are the inside and outside margins.
+    pub two_sided: bool,
+    pub columns: NonZeroUsize,
 }
 
 /// A `page.this` or `page.next` call in a page run.
@@ -36,8 +42,9 @@ pub struct Adjustment {
     fill: Smart<Option<Paint>>,
     background: Smart<Option<Content>>,
     foreground: Smart<Option<Content>>,
-    top: Option<Abs>,
-    bottom: Option<Abs>,
+    margin: Sides<Option<Abs>>,
+    two_sided: Option<bool>,
+    columns: Smart<NonZeroUsize>,
 }
 
 impl Adjustment {
@@ -61,35 +68,42 @@ impl Adjustment {
         if let Smart::Custom(foreground) = &self.foreground {
             props.foreground = foreground.clone();
         }
-        if let Some(top) = self.top {
-            props.margin.top = top;
+        props.margin = props.margin.zip(self.margin).map(|(old, new)| new.unwrap_or(old));
+        if let Some(two_sided) = self.two_sided {
+            props.two_sided = two_sided;
         }
-        if let Some(bottom) = self.bottom {
-            props.margin.bottom = bottom;
+        if let Smart::Custom(columns) = self.columns {
+            props.columns = columns;
         }
     }
 }
 
 /// Collects the `page.this` and `page.next` calls of a page run.
 ///
-/// `default` is the default margin and `height` the height of the page,
-/// which relative margins refer to.
+/// `default` is the default margin and `size` the size of the page, which
+/// relative margins refer to.
 pub fn collect_adjustments(
     children: &[Pair],
     default: Rel<Length>,
-    height: Abs,
+    size: Size,
 ) -> Vec<Adjustment> {
-    let margin = |margins: VerticalMargins, styles: StyleChain| {
-        let resolve = |side: Option<Smart<Rel<Length>>>| {
-            side.map(|side| side.unwrap_or(default).resolve(styles).relative_to(height))
-        };
-        (resolve(margins.top), resolve(margins.bottom))
+    let margin = |margin: Margin<Smart<Rel<Length>>>, styles: StyleChain| {
+        let sides = margin
+            .sides
+            .map(|side| side.map(|side| side.unwrap_or(default).resolve(styles)));
+        let sides = Sides::new(
+            sides.left.map(|side| side.relative_to(size.x)),
+            sides.top.map(|side| side.relative_to(size.y)),
+            sides.right.map(|side| side.relative_to(size.x)),
+            sides.bottom.map(|side| side.relative_to(size.y)),
+        );
+        (sides, margin.two_sided)
     };
 
     // Both elements have the same fields.
     macro_rules! adjustment {
         ($elem:expr, $styles:expr, $next:expr) => {{
-            let (top, bottom) = margin($elem.margin.get($styles), $styles);
+            let (margin, two_sided) = margin($elem.margin.get($styles), $styles);
             Adjustment {
                 location: $elem.location().unwrap(),
                 span: $elem.span(),
@@ -100,8 +114,9 @@ pub fn collect_adjustments(
                 fill: $elem.fill.get_cloned($styles),
                 background: $elem.background.get_cloned($styles),
                 foreground: $elem.foreground.get_cloned($styles),
-                top,
-                bottom,
+                margin,
+                two_sided,
+                columns: $elem.columns.get($styles),
             }
         }};
     }
@@ -128,6 +143,8 @@ pub struct Plan {
     heights: Vec<Abs>,
     /// The height of the text areas of all pages after `pages`.
     rest_height: Abs,
+    /// The widths and column counts of the text areas of the pages.
+    shapes: RegionShapes,
 }
 
 impl Plan {
@@ -140,7 +157,7 @@ impl Plan {
         base: &PageProps,
         adjustments: &[Adjustment],
         found: &[Option<usize>],
-        page_height: Abs,
+        page: Size,
     ) -> Self {
         // With `None`, computes the properties of all pages after the last
         // page with a call.
@@ -160,7 +177,11 @@ impl Plan {
             props
         };
 
-        let height = |props: &PageProps| page_height - props.margin.sum_by_axis().y;
+        let height = |props: &PageProps| page.y - props.margin.sum_by_axis().y;
+        let shape = |props: &PageProps| RegionShape {
+            width: page.x - props.margin.sum_by_axis().x,
+            columns: props.columns,
+        };
         let count = found.iter().flatten().max().map_or(0, |&max| max + 2);
         let pages: Vec<_> = (0..count).map(|i| props(Some(i))).collect();
         let rest = props(None);
@@ -173,7 +194,15 @@ impl Plan {
             heights.pop();
         }
 
-        Self { pages, rest, heights, rest_height }
+        let mut shapes = RegionShapes {
+            first: pages.iter().map(shape).collect(),
+            last: shape(&rest),
+        };
+        while shapes.first.last() == Some(&shapes.last) {
+            shapes.first.pop();
+        }
+
+        Self { pages, rest, heights, rest_height, shapes }
     }
 
     /// The properties of the page with the given index.
@@ -181,11 +210,16 @@ impl Plan {
         self.pages.get(index).unwrap_or(&self.rest)
     }
 
+    /// The widths and column counts of the text areas of the pages.
+    pub fn shapes(&self) -> &RegionShapes {
+        &self.shapes
+    }
+
     /// The regions for the text areas of the pages.
-    pub fn regions(&self, width: Abs, expand: Axes<bool>) -> Regions<'_> {
+    pub fn regions(&self, expand: Axes<bool>) -> Regions<'_> {
         let first = self.heights.first().copied().unwrap_or(self.rest_height);
         Regions {
-            size: Size::new(width, first),
+            size: Size::new(self.shapes.get(0).width, first),
             full: first,
             backlog: self.heights.get(1..).unwrap_or(&[]),
             last: Some(self.rest_height),

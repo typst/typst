@@ -41,6 +41,8 @@ pub struct Line<'a> {
     /// Whether the line ends with a hyphen or dash, either naturally or through
     /// hyphenation.
     pub dash: Option<Dash>,
+    /// Where the line ends in the paragraph's text.
+    pub end: LineEnd,
 }
 
 impl Line<'_> {
@@ -51,6 +53,7 @@ impl Line<'_> {
             width: Abs::zero(),
             justify: false,
             dash: None,
+            end: LineEnd { offset: 0, breakpoint: Breakpoint::Mandatory },
         }
     }
 
@@ -153,6 +156,7 @@ pub fn line<'a>(
 
     // Trim the line at the end, if necessary for this breakpoint.
     let trim = breakpoint.trim(range.start, full);
+    let end = LineEnd { offset: range.end, breakpoint };
 
     // Collect the items for the line.
     let mut items = Items::new();
@@ -196,7 +200,7 @@ pub fn line<'a>(
     // Compute the line's width.
     let width = items.iter().map(Item::natural_width).sum();
 
-    Line { items, width, justify, dash }
+    Line { items, width, justify, dash, end }
 }
 
 /// Collects / reshapes all items for the line with the given `range`.

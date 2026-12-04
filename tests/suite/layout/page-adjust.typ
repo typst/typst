@@ -89,18 +89,76 @@ Short page.
 // Hint: 14-37 try moving the `page.next` call out of its container
 #columns(2)[#page.next(header: none)]
 
---- page-this-horizontal-margin eval ---
-// Error: 20-31 the `left` margin cannot change without a page break
-// Hint: 20-31 use a `page` set rule to change it from the next page on
-#page.this(margin: (left: 1cm))
-
 --- page-this-unknown-margin eval ---
-// Error: 20-31 unexpected key "side", valid keys are "top", "bottom", and "y"
+// Error: 20-31 unexpected key "side", valid keys are "left", "top", "right", "bottom", "outside", "inside", "x", "y", and "rest"
 #page.this(margin: (side: 1cm))
 
---- page-this-margin-not-dict eval ---
-// Error: 20-23 expected dictionary, found length
-#page.this(margin: 1cm)
+--- page-this-margin-x paged ---
+// The paragraph breaks into lines anew for the wider second page.
+#set page(width: 160pt, height: 100pt)
+#page.this(margin: (x: 40pt))
+#lorem(50)
+
+--- page-next-margin-x paged ---
+// The paragraph breaks into lines anew for the narrower pages.
+#set page(width: 160pt, height: 100pt)
+#set par(justify: true)
+#page.next(margin: (left: 50pt, right: 10pt))
+#lorem(70)
+
+--- page-this-margin-all paged ---
+#set page(width: 160pt, height: 100pt, header: [Header])
+#page.this(margin: 8pt, header: none)
+#lorem(25)
+
+--- page-this-margin-relative-x paged ---
+#set page(width: 160pt, height: 100pt)
+#page.this(margin: (x: 25%))
+#lorem(20)
+
+--- page-next-margin-two-sided paged ---
+// Inside and outside margins alternate with the page number.
+#set page(width: 160pt, height: 80pt, fill: aqua.lighten(80%))
+#page.next(margin: (inside: 40pt, outside: 10pt))
+#lorem(60)
+
+--- page-this-columns-count paged ---
+#set page(width: 200pt, height: 100pt)
+#page.this(columns: 2)
+#lorem(30)
+
+#lorem(30)
+
+--- page-next-columns-count paged ---
+// The paragraph continues from one column into two.
+#set page(width: 200pt, height: 100pt, columns: 2)
+#page.next(columns: 1)
+#lorem(70)
+
+--- page-next-columns-balanced paged ---
+#set page(width: 200pt, height: 100pt)
+#set columns(balanced: true)
+#page.next(columns: 3)
+#lorem(60)
+
+--- page-next-margin-block paged ---
+// A breakable block keeps the width of the page it starts on.
+#set page(width: 160pt, height: 80pt)
+#page.next(margin: (x: 40pt))
+#block(fill: aqua.lighten(60%), inset: 4pt, width: 100%, lorem(30))
+#lorem(15)
+
+--- page-next-margin-list paged ---
+#set page(width: 160pt, height: 80pt)
+#page.next(margin: (left: 40pt))
+#list(..range(10).map(i => [Item #i]))
+
+--- page-next-margin-baseline-grid paged ---
+#set page(width: 160pt, height: 90pt, margin: (x: 10pt, y: 10pt), baseline-grid: 10pt)
+#set text(size: 8pt, top-edge: 0.8em, bottom-edge: -0.2em)
+#set par(leading: 10pt - 1em)
+#page.next(margin: (x: 30pt))
+#lorem(60)
 
 --- page-this-html html ---
 Hi

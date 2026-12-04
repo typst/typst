@@ -35,7 +35,8 @@ use typst_utils::{LazyHash, NonZeroExt, Numeric, Protected};
 
 use self::block::{layout_multi_block, layout_single_block};
 use self::collect::{
-    Child, LineChild, MultiChild, MultiSpill, PlacedChild, SingleChild, collect,
+    Child, LineChild, MultiChild, MultiSpill, ParChild, ParLayout, ParSpill, PlacedChild,
+    SingleChild, collect,
 };
 use self::compose::compose;
 
@@ -61,6 +62,19 @@ pub fn layout_fragment(
     styles: StyleChain,
     regions: Regions,
 ) -> SourceResult<Fragment> {
+    layout_shaped_fragment(engine, content, locator, styles, regions, None)
+}
+
+/// Lays out content into multiple regions. With `shapes`, each region takes
+/// its width and number of columns from them instead of from `regions`.
+pub fn layout_shaped_fragment(
+    engine: &mut Engine,
+    content: &Content,
+    locator: Locator,
+    styles: StyleChain,
+    regions: Regions,
+    shapes: Option<&RegionShapes>,
+) -> SourceResult<Fragment> {
     layout_fragment_impl(
         engine.world,
         engine.library,
@@ -78,6 +92,7 @@ pub fn layout_fragment(
             gutter: Rel::zero(),
             separator: None,
         },
+        shapes,
     )
 }
 
@@ -110,6 +125,7 @@ pub fn layout_columns(
             gutter: elem.gutter.resolve(styles),
             separator: elem.separator.get_cloned(styles),
         },
+        None,
     )
 }
 
@@ -128,6 +144,7 @@ fn layout_fragment_impl(
     styles: StyleChain,
     regions: Regions,
     column: ColumnOptions,
+    shapes: Option<&RegionShapes>,
 ) -> SourceResult<Fragment> {
     if !regions.size.x.is_finite() && regions.expand.x {
         bail!(content.span(), "cannot expand into infinite width");
@@ -169,6 +186,7 @@ fn layout_fragment_impl(
         regions,
         column,
         kind.into(),
+        shapes,
     )
 }
 
@@ -194,6 +212,10 @@ impl From<FragmentKind> for FlowMode {
 }
 
 /// Lays out realized content into regions, potentially with columns.
+///
+/// With `shapes`, each region takes its width and number of columns from
+/// them instead of from `regions` and `column`.
+#[expect(clippy::too_many_arguments)]
 pub fn layout_flow<'a>(
     engine: &mut Engine,
     children: &[Pair<'a>],
@@ -202,9 +224,18 @@ pub fn layout_flow<'a>(
     mut regions: Regions,
     column: ColumnOptions,
     mode: FlowMode,
+    shapes: Option<&RegionShapes>,
 ) -> SourceResult<Fragment> {
-    // Prepare configuration that is shared across the whole flow.
-    let config = configuration(shared, regions, column, mode);
+    // Prepare the configuration of a region.
+    let configure = |regions: &mut Regions, index: usize| {
+        let mut column = column.clone();
+        if let Some(shape) = shapes.map(|shapes| shapes.get(index)) {
+            regions.size.x = shape.width;
+            column.count = shape.columns;
+        }
+        configuration(shared, *regions, column, mode)
+    };
+    let mut config = configure(&mut regions, 0);
 
     // Collect the elements into pre-processed children. These are much easier
     // to handle than the raw elements.
@@ -217,6 +248,7 @@ pub fn layout_flow<'a>(
         Size::new(config.columns.width, regions.full),
         regions.expand.x,
         mode,
+        shapes.is_some_and(|shapes| !shapes.uniform_width()),
     )?;
 
     let mut work = Work::new(&children);
@@ -224,6 +256,9 @@ pub fn layout_flow<'a>(
 
     // This loop runs once per region produced by the flow layout.
     loop {
+        if shapes.is_some() && !finished.is_empty() {
+            config = configure(&mut regions, finished.len());
+        }
         let frame = compose(engine, &mut work, &config, locator.next(&()), regions)?;
         finished.push(frame);
 
@@ -316,6 +351,8 @@ struct Work<'a, 'b> {
     children: &'b [Child<'a>],
     /// Leftovers from a breakable block.
     spill: Option<MultiSpill<'a, 'b>>,
+    /// The remaining lines of a paragraph that broke across regions.
+    par: Option<ParSpill<'a, 'b>>,
     /// Queued floats that didn't fit in previous regions.
     floats: EcoVec<&'b PlacedChild<'a>>,
     /// Queued footnotes that didn't fit in previous regions.
@@ -336,6 +373,7 @@ impl<'a, 'b> Work<'a, 'b> {
         Self {
             children,
             spill: None,
+            par: None,
             floats: EcoVec::new(),
             footnotes: EcoVec::new(),
             footnote_spill: None,
@@ -358,6 +396,7 @@ impl<'a, 'b> Work<'a, 'b> {
     fn done(&self) -> bool {
         self.children.is_empty()
             && self.spill.is_none()
+            && self.par.is_none()
             && self.floats.is_empty()
             && self.footnote_spill.is_none()
             && self.footnotes.is_empty()
@@ -372,8 +411,39 @@ impl<'a, 'b> Work<'a, 'b> {
     }
 }
 
+/// The width and number of columns of a region of a flow.
+#[derive(Debug, Copy, Clone, PartialEq, Hash)]
+pub struct RegionShape {
+    /// The width of the region.
+    pub width: Abs,
+    /// The number of columns in the region.
+    pub columns: NonZeroUsize,
+}
+
+/// The shapes of the regions of a flow whose regions differ in width or number
+/// of columns.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub struct RegionShapes {
+    /// The shapes of the first regions.
+    pub first: Vec<RegionShape>,
+    /// The shape of all regions after `first`.
+    pub last: RegionShape,
+}
+
+impl RegionShapes {
+    /// The shape of the region with the given index.
+    pub fn get(&self, index: usize) -> RegionShape {
+        self.first.get(index).copied().unwrap_or(self.last)
+    }
+
+    /// Whether all regions have the same width.
+    fn uniform_width(&self) -> bool {
+        self.first.iter().all(|shape| shape.width == self.last.width)
+    }
+}
+
 /// Options defining the column layout.
-#[derive(Hash)]
+#[derive(Clone, Hash)]
 pub struct ColumnOptions {
     /// The number of columns.
     pub count: NonZeroUsize,

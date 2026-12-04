@@ -5,7 +5,6 @@ use typst_library::text::{
     BottomEdge, BottomEdgeMetric, DropCapElem, TextEdgeBounds, TopEdge, TopEdgeMetric,
     variant,
 };
-use typst_syntax::Span;
 
 use super::*;
 use crate::inline::shaping::first_font;
@@ -21,8 +20,9 @@ pub struct DropCap {
     pub top: Abs,
     /// How far the lines next to the drop cap are inset.
     pub inset: Abs,
-    /// The span of the drop cap element.
-    pub span: Span,
+    /// How far the top edge of the line after the drop cap's last line lies
+    /// below that last line's baseline.
+    pub below: Abs,
 }
 
 impl DropCap {
@@ -71,7 +71,7 @@ impl DropCap {
         }
 
         let inset = frame.width() + gap;
-        Ok(Self { frame, lines, top, inset, span: elem.span() })
+        Ok(Self { frame, lines, top, inset, below: pitch - top })
     }
 }
 

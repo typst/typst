@@ -79,7 +79,8 @@ pub struct PlaceElem {
     /// - If `float` is `{false}`, then this can be any alignment other than
     ///   `{auto}`.
     /// - If `float` is `{true}`, then this must be `{auto}`, `{top}`, or
-    ///   `{bottom}`.
+    ///   `{bottom}`. A @place.wrap[wrapping] element may also have no vertical
+    ///   alignment.
     ///
     /// When `float` is `{false}` and no vertical alignment is specified, the
     /// content is placed at the current position on the vertical axis.
@@ -160,6 +161,40 @@ pub struct PlaceElem {
     /// #lorem(10)
     /// ```
     pub float: bool,
+
+    /// Whether text flows around the floating element.
+    ///
+    /// A wrapping element sits at the left or right edge of the column. Instead
+    /// of displacing in-flow content, it shortens the lines of paragraphs next
+    /// to it. The @place.clearance[`clearance`] is kept between the element and
+    /// the text beside and below it.
+    ///
+    /// Wrapping requires floating placement in the column scope and a
+    /// horizontal alignment of `{left}` or `{right}` (or `{start}` or
+    /// `{end}`). The vertical alignment decides where the element goes:
+    /// - Without a vertical alignment, the element starts where the `place`
+    ///   call is in the flow. If it doesn't fit there, it moves to the top of
+    ///   the next column.
+    /// - With `{top}` or `{bottom}`, it goes to the top or bottom of the
+    ///   column.
+    /// - With `{auto}`, it goes to the top or bottom, whichever is closer.
+    ///
+    /// Blocks next to a wrapping element become narrower if they fit beside it
+    /// in full. Otherwise, they move below it.
+    ///
+    /// ```example
+    /// #set page(height: 150pt)
+    /// #place(
+    ///   right,
+    ///   float: true,
+    ///   wrap: true,
+    ///   clearance: 8pt,
+    ///   rect(width: 50pt, height: 60pt, fill: aqua),
+    /// )
+    /// #lorem(45)
+    /// ```
+    #[default(false)]
+    pub wrap: bool,
 
     /// The spacing between the placed element and other elements in a floating
     /// layout.

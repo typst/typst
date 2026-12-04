@@ -46,8 +46,17 @@ use crate::layout::{Em, Length};
 /// the body of a @box[box].
 ///
 /// If the paragraph has fewer lines than the drop cap spans, the drop cap
-/// extends below the paragraph and may overlap what follows, so Typst emits a
-/// warning. The drop cap replaces the paragraph's
+/// extends below the paragraph and the content that follows makes room for
+/// it, just like the paragraph's own lines.
+///
+/// ```example
+/// #drop-cap[A] short paragraph.
+///
+/// The next paragraph flows
+/// around the rest of the drop cap.
+/// ```
+///
+/// The drop cap replaces the paragraph's
 /// @par.first-line-indent[first-line indent], while a
 /// @par.hanging-indent[hanging indent] applies to the lines after the drop
 /// cap.

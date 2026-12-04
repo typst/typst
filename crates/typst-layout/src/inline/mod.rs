@@ -16,6 +16,7 @@ use std::sync::Arc;
 use crate::inline::collect::CollectedData;
 
 pub use self::box_::layout_box;
+pub use self::linebreak::LineEnd;
 pub use self::prepare::{Tofu, warn_tofus};
 pub use self::ruby::layout_ruby;
 pub use self::shaping::{SharedShapingContext, create_shape_plan, get_font_and_covers};
@@ -28,7 +29,7 @@ use typst_library::introspection::{
     Introspector, Locator, LocatorLink, SplitLocator, TagElem,
 };
 use typst_library::layout::{
-    Abs, AlignElem, Dir, FixedAlignment, Fragment, HideElem, Size,
+    Abs, AlignElem, Dir, FixedAlignment, Fragment, Frame, HideElem, Size,
 };
 use typst_library::model::{
     EnumElem, FirstLineIndent, JustificationLimits, Linebreaks, LinkElem, Linkage,
@@ -52,7 +53,61 @@ use self::shaping::{ShapedGlyph, ShapedText, cjk_punct_style, shape_range};
 /// Range of a substring of text.
 type Range = std::ops::Range<usize>;
 
+/// How the flow wants a paragraph's lines laid out, in addition to the
+/// paragraph's own shape.
+#[derive(Debug, Default, Clone, PartialEq, Hash)]
+pub struct ParRequest {
+    /// How far each line must keep clear of the region's left and right edges,
+    /// by line index. Lines past the end of the list keep clear of nothing.
+    pub insets: Vec<Gap>,
+    /// Where the first lines end. These lines keep their breaks and only the
+    /// text after them is broken into lines anew.
+    pub frozen: Vec<LineEnd>,
+}
+
+/// Space that a line must keep clear of at the left and right edges of its
+/// region.
+#[derive(Debug, Default, Copy, Clone, PartialEq, Hash)]
+pub struct Gap {
+    /// The space at the left edge.
+    pub left: Abs,
+    /// The space at the right edge.
+    pub right: Abs,
+}
+
+impl Gap {
+    /// Whether no space must be kept clear.
+    pub fn is_zero(self) -> bool {
+        self.left.is_zero() && self.right.is_zero()
+    }
+}
+
+/// A paragraph laid out into lines.
+#[derive(Debug, Clone)]
+pub struct ParLines {
+    /// The frame of each line.
+    pub frames: Vec<Frame>,
+    /// Where each line ends.
+    pub ends: Vec<LineEnd>,
+    /// The area that the paragraph's drop cap covers, if it has one.
+    pub overhang: Option<Overhang>,
+}
+
+/// The area that a drop cap covers, measured from the top of the paragraph's
+/// first line.
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub struct Overhang {
+    /// How far the drop cap reaches down from the top of the first line.
+    pub bottom: Abs,
+    /// The space below the drop cap that content below it keeps clear of, as
+    /// far as the top of a line below the drop cap's last line.
+    pub clearance: Abs,
+    /// The space the drop cap and its gap take at the edges of the region.
+    pub gap: Gap,
+}
+
 /// Layouts the paragraph.
+#[expect(clippy::too_many_arguments)]
 pub fn layout_par(
     elem: &Packed<ParElem>,
     engine: &mut Engine,
@@ -61,7 +116,8 @@ pub fn layout_par(
     region: Size,
     expand: bool,
     situation: ParSituation,
-) -> SourceResult<Fragment> {
+    request: &ParRequest,
+) -> SourceResult<ParLines> {
     layout_par_impl(
         elem,
         engine.world,
@@ -73,8 +129,8 @@ pub fn layout_par(
         locator.track(),
         styles,
         region,
-        expand,
-        situation,
+        (expand, situation),
+        request,
     )
 }
 
@@ -92,9 +148,10 @@ fn layout_par_impl(
     locator: Tracked<Locator>,
     styles: StyleChain,
     region: Size,
-    expand: bool,
-    situation: ParSituation,
-) -> SourceResult<Fragment> {
+    options: (bool, ParSituation),
+    request: &ParRequest,
+) -> SourceResult<ParLines> {
+    let (expand, situation) = options;
     let introspector = Protected::from_raw(introspector);
     let link = LocatorLink::new(locator);
     let mut locator = Locator::link(&link).split();
@@ -131,6 +188,7 @@ fn layout_par_impl(
             first_line_indent: elem.first_line_indent.get(styles),
             hanging_indent: elem.hanging_indent.resolve(styles),
         },
+        request,
     )
 }
 
@@ -143,6 +201,28 @@ pub fn layout_inline<'a>(
     region: Size,
     expand: bool,
 ) -> SourceResult<Fragment> {
+    layout_inline_lines(
+        engine,
+        children,
+        locator,
+        shared,
+        region,
+        expand,
+        &ParRequest::default(),
+    )
+    .map(|lines| Fragment::frames(lines.frames))
+}
+
+/// Lays out realized content with inline layout, for the given request.
+pub fn layout_inline_lines<'a>(
+    engine: &mut Engine,
+    children: &[Pair<'a>],
+    locator: &mut SplitLocator<'a>,
+    shared: StyleChain<'a>,
+    region: Size,
+    expand: bool,
+    request: &ParRequest,
+) -> SourceResult<ParLines> {
     layout_inline_impl(
         engine,
         children,
@@ -157,6 +237,7 @@ pub fn layout_inline<'a>(
             first_line_indent: shared.get(ParElem::first_line_indent),
             hanging_indent: shared.resolve(ParElem::hanging_indent),
         },
+        request,
     )
 }
 
@@ -171,7 +252,8 @@ fn layout_inline_impl<'a>(
     expand: bool,
     par: Option<ParSituation>,
     base: &ConfigBase,
-) -> SourceResult<Fragment> {
+    request: &ParRequest,
+) -> SourceResult<ParLines> {
     // Prepare configuration that is shared across the whole inline layout.
     let drop_cap_elem = drop_cap(children, par);
     let config = configuration(base, children, shared, par, drop_cap_elem.is_some());
@@ -194,10 +276,10 @@ fn layout_inline_impl<'a>(
     let p = prepare(engine, &config, &text, initial_events, segments, spans)?;
 
     // Determine how far each line is inset.
-    let shape = shape(&config, drop_cap.as_ref());
+    let shape = shape(&config, drop_cap.as_ref(), &request.insets);
 
     // Break the text into lines.
-    let lines = linebreak(engine, &p, &shape, region.x);
+    let lines = linebreak(engine, &p, &shape, region.x, &request.frozen);
 
     // Turn the selected lines into frames.
     finalize(engine, &p, &lines, &shape, drop_cap, region, expand, locator)
@@ -213,8 +295,9 @@ fn drop_cap<'a>(
     Some((child.to_packed::<DropCapElem>()?, styles))
 }
 
-/// Determine the paragraph's shape.
-fn shape(config: &Config, drop_cap: Option<&DropCap>) -> ParShape {
+/// Determine the paragraph's shape: its own, plus the space its lines must
+/// keep clear at the region's edges.
+fn shape(config: &Config, drop_cap: Option<&DropCap>, gaps: &[Gap]) -> ParShape {
     let mut shape = ParShape::default();
     if !config.hanging_indent.is_zero() {
         shape.leading.push(LineInsets::default());
@@ -224,7 +307,23 @@ fn shape(config: &Config, drop_cap: Option<&DropCap>) -> ParShape {
         let insets = LineInsets { start: cap.inset, end: Abs::zero() };
         shape.leading = vec![insets; cap.lines];
     }
-    shape
+    if gaps.is_empty() {
+        return shape;
+    }
+
+    let count = shape.leading.len().max(gaps.len());
+    let leading = (0..count)
+        .map(|i| {
+            let own = shape.line(i);
+            let gap = gaps.get(i).copied().unwrap_or_default();
+            let (start, end) = match config.dir {
+                Dir::RTL => (gap.right, gap.left),
+                _ => (gap.left, gap.right),
+            };
+            LineInsets { start: own.start + start, end: own.end + end }
+        })
+        .collect();
+    ParShape { leading, rest: shape.rest }
 }
 
 /// Determine the inline layout's configuration.

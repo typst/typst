@@ -20,9 +20,10 @@ use typst_library::model::{
 use typst_syntax::Span;
 use typst_utils::{NonZeroExt, Numeric};
 
-use super::distribute::{Grid, distribute};
+use super::distribute::{Grid, Zone, distribute};
 use super::{Config, FlowMode, LineNumberConfig, PlacedChild, Work};
 use crate::find::{find_in_frame, find_in_frame_impl, find_in_frames};
+use crate::inline::Gap;
 
 /// A control flow event during layout.
 ///
@@ -450,7 +451,8 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
         }
 
         let grid = self.baseline_grid();
-        distribute(self, regions, balancing_target, grid)
+        let zones = self.column_insertions.wrap_zones(regions.size.y);
+        distribute(self, regions, balancing_target, grid, zones)
     }
 
     /// The baseline grid as seen from the top of the current column's
@@ -509,6 +511,10 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
         // Lay out the placed element.
         let frame = placed.layout(self.engine, base)?;
 
+        if placed.wrap {
+            return self.wrap(placed, frame, regions, migration);
+        }
+
         // Determine the remaining space in the scope. This is exact for column
         // placement, but only an approximation for page placement.
         let remaining = match placed.scope {
@@ -562,6 +568,51 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
 
         // Trigger relayout.
         Err(FloatStop::Relayout(placed.scope))
+    }
+
+    /// Puts a float that text wraps around at the top or bottom of the column.
+    ///
+    /// Unlike other floats, it doesn't take vertical space away from the
+    /// column. Instead, distribution keeps in-flow content clear of it.
+    fn wrap<M: Copy>(
+        &mut self,
+        placed: &'b PlacedChild<'a>,
+        frame: Frame,
+        regions: &Regions,
+        migration: Migration<M>,
+    ) -> Result<(), FloatStop<M>> {
+        // The space of the column next to the insertions, which a wrapping
+        // float shares with in-flow content and earlier wrapping floats.
+        // It moves on to the next column if it doesn't fit, unless that
+        // wouldn't give it more space.
+        let height = regions.full - self.column_insertions.height();
+        let stacked = self.column_insertions.wrap_height(placed.align_x);
+        let has_next = !regions.backlog.is_empty() || regions.last.is_some();
+        let may_progress = regions.may_progress() || (stacked > Abs::zero() && has_next);
+        if !(height - stacked).fits(frame.height()) && may_progress {
+            self.work.floats.push(placed);
+            return Ok(());
+        }
+
+        self.footnotes(regions, &frame, Abs::zero(), false, migration)?;
+
+        // A float without a vertical alignment comes here if it didn't fit
+        // where it was placed and goes to the top of the column. With `auto`,
+        // it goes to the top if it would end up in the upper half of the
+        // column in the flow.
+        let align_y = match placed.align_y {
+            Smart::Custom(align) => align.unwrap_or(FixedAlignment::Start),
+            Smart::Auto => {
+                let used = height - regions.size.y;
+                let ratio = (used + frame.height() / 2.0) / height;
+                if ratio <= 0.5 { FixedAlignment::Start } else { FixedAlignment::End }
+            }
+        };
+
+        let loc = placed.location();
+        self.column_insertions.push_wrap(placed, frame, align_y);
+        self.column_insertions.skips.push(loc);
+        Err(FloatStop::Relayout(PlacementScope::Column))
     }
 
     /// Lays out footnotes in the `frame` if this is the root flow and there are
@@ -875,6 +926,7 @@ fn layout_column_separator(
 struct Insertions<'a, 'b> {
     top_floats: Vec<(&'b PlacedChild<'a>, Frame)>,
     bottom_floats: Vec<(&'b PlacedChild<'a>, Frame)>,
+    wraps: Vec<Wrap<'a, 'b>>,
     footnotes: Vec<Frame>,
     footnote_separator: Option<Frame>,
     top_size: Abs,
@@ -904,6 +956,52 @@ impl<'a, 'b> Insertions<'a, 'b> {
             self.bottom_size += amount;
             self.bottom_floats.push(pair);
         }
+    }
+
+    /// Add a float that text wraps around.
+    fn push_wrap(
+        &mut self,
+        placed: &'b PlacedChild<'a>,
+        frame: Frame,
+        align_y: FixedAlignment,
+    ) {
+        self.width.set_max(frame.width());
+        self.wraps.push(Wrap { placed, frame, align_y, y: Abs::zero() });
+    }
+
+    /// The height taken by the floats that text wraps around on the side
+    /// given by `align_x`.
+    fn wrap_height(&self, align_x: FixedAlignment) -> Abs {
+        self.wraps
+            .iter()
+            .filter(|wrap| wrap.placed.align_x == align_x)
+            .map(|wrap| wrap.frame.height() + wrap.placed.clearance)
+            .sum()
+    }
+
+    /// Stacks the floats that text wraps around at the top and bottom of a
+    /// distribution region of the given `height` on their sides and returns
+    /// the zones that in-flow content keeps clear of.
+    fn wrap_zones(&mut self, height: Abs) -> Vec<Zone> {
+        let mut tops = [Abs::zero(); 2];
+        let mut bottoms = [height; 2];
+        let mut zones = Vec::with_capacity(self.wraps.len());
+        for wrap in &mut self.wraps {
+            let side = usize::from(wrap.placed.align_x == FixedAlignment::End);
+            let amount = wrap.frame.height() + wrap.placed.clearance;
+            let (top, bottom) =
+                if wrap.align_y == FixedAlignment::End && height.is_finite() {
+                    bottoms[side] -= amount;
+                    wrap.y = bottoms[side] + wrap.placed.clearance;
+                    (bottoms[side], bottoms[side] + amount)
+                } else {
+                    wrap.y = tops[side];
+                    tops[side] += amount;
+                    (wrap.y, tops[side])
+                };
+            zones.push(Zone { top, bottom, gap: wrap.gap() });
+        }
+        zones
     }
 
     /// Add a footnote to the bottom area.
@@ -946,6 +1044,7 @@ impl<'a, 'b> Insertions<'a, 'b> {
 
         if self.top_floats.is_empty()
             && self.bottom_floats.is_empty()
+            && self.wraps.is_empty()
             && self.footnote_separator.is_none()
             && self.footnotes.is_empty()
         {
@@ -974,6 +1073,13 @@ impl<'a, 'b> Insertions<'a, 'b> {
         }
 
         output.push_frame(Point::with_y(self.top_size), inner);
+
+        for wrap in self.wraps {
+            let x = wrap.placed.align_x.position(size.x - wrap.frame.width());
+            let y = self.top_size + wrap.y;
+            let delta = wrap.placed.delta.zip_map(size, Rel::relative_to).to_point();
+            output.push_frame(Point::new(x, y) + delta, wrap.frame);
+        }
 
         // We put floats first and then footnotes. This differs from what LaTeX
         // does and is a little inconsistent w.r.t column vs page floats (page
@@ -1010,6 +1116,33 @@ impl<'a, 'b> Insertions<'a, 'b> {
         }
 
         output
+    }
+}
+
+/// A float that text wraps around, at the top or bottom of a column.
+struct Wrap<'a, 'b> {
+    placed: &'b PlacedChild<'a>,
+    frame: Frame,
+    align_y: FixedAlignment,
+    /// The float's position in the distribution region.
+    y: Abs,
+}
+
+impl Wrap<'_, '_> {
+    /// The space next to the float that in-flow content keeps clear of.
+    fn gap(&self) -> Gap {
+        wrap_gap(self.placed, &self.frame)
+    }
+}
+
+/// The space next to a float that text wraps around which in-flow content
+/// keeps clear of.
+pub(super) fn wrap_gap(placed: &PlacedChild, frame: &Frame) -> Gap {
+    let width = frame.width() + placed.clearance;
+    if placed.align_x == FixedAlignment::End {
+        Gap { left: Abs::zero(), right: width }
+    } else {
+        Gap { left: width, right: Abs::zero() }
     }
 }
 
