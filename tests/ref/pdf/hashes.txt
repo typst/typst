@@ -1933,6 +1933,9 @@ f9da7e7185cb28f0cf2a0db4f800981c text-font-covers-chinese
 65a895d453715bfc86cd601410575e64 text-font-covers-riffle
 9a71644aecc17261c9c863ddaebc7811 text-font-just-a-space
 f69ecea11575ca09acc8dcef4d343376 text-font-properties
+aec3130514e68000a946ff2c84548705 text-font-tofu-warning
+48c8a70f6bd80513b9b71595b61d6207 text-font-tofu-warning-many
+a8f56c3ea98be13051320a3c54249ce5 text-font-tofu-warning-none
 f374a33a50f119e83fafdfa705a96c89 text-font-variable-and-static
 f93147ce30479f9a5b4000d7164aa3c5 text-font-variable-custom-grad
 ecddd524564c6d2192b2e5142ffd5835 text-font-variable-custom-soft

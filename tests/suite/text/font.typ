@@ -39,6 +39,10 @@ Emoji: 🐪, 🌋, 🏞
 // Disable font fallback beyond the user-specified list.
 // Without disabling, New Computer Modern Math would come to the rescue.
 #set text(font: ("PT Sans", "Twitter Color Emoji"), fallback: false)
+// Warning: 6-7 no font could render "𝛼" (U+1D6FC)
+// Hint: 6-7 font fallback is disabled, enabling it might help
+// Warning: 10-12 no font could render "𝛽" (U+1D6FD)
+// Hint: 10-12 font fallback is disabled, enabling it might help
 2π = 𝛼 + 𝛽. ✅
 
 --- text-call-body paged ---
@@ -334,3 +338,20 @@ Hello _world_ *with* #text(weight: 550)[_Source Serif._]
 // Hint: 23-34 found 5 characters
 // Hint: 23-34 occurred in tag at index 0 (`"grade"`)
 #set text(variations: (grade: 10))
+
+--- text-font-tofu-warning paged ---
+// Characters that no font can render are listed once per text.
+#set text(font: "Libertinus Serif", fallback: false)
+// Warning: 1-9 no font could render "数" (U+6570) and "学" (U+5B66)
+// Hint: 1-9 font fallback is disabled, enabling it might help
+数学 and 数
+
+--- text-font-tofu-warning-many paged ---
+// Long lists of missing characters are cut short.
+// Warning: 1-12 no font could render "ዀ" (U+12C0), "ዂ" (U+12C2), "ዃ" (U+12C3), and 2 more
+// Hint: 1-12 add a font that covers these characters to the font list
+ዀ ዂ ዃ ዄ ዅ ዀ
+
+--- text-font-tofu-warning-none paged ---
+// Emoji and characters found through fallback don't warn.
+A😀 دع

@@ -1,6 +1,11 @@
+use ecow::{EcoString, eco_format};
 use either::Either;
+use typst_library::diag::warning;
+use typst_library::foundations::Repr;
+use typst_library::foundations::repr::separated_list;
 use typst_library::layout::{Dir, Em};
 use typst_library::text::TextElem;
+use typst_syntax::Span;
 use unicode_bidi::{BidiInfo, Level as BidiLevel};
 
 use super::*;
@@ -104,6 +109,8 @@ pub fn prepare<'a>(
         cursor = end;
     }
 
+    warn_tofus(engine, &items, &spans);
+
     // Build the mapping from byte to item indices.
     let mut indices = Vec::with_capacity(text.len());
     for (i, (range, _)) in items.iter().enumerate() {
@@ -123,6 +130,70 @@ pub fn prepare<'a>(
         indices,
         spans,
     })
+}
+
+/// Emits one warning per source text node listing the characters that no font
+/// could render and that thus show up as tofus.
+fn warn_tofus(engine: &mut Engine, items: &[(Range, Item)], spans: &SpanMapper) {
+    struct Tofus {
+        span: Span,
+        fallback: bool,
+        /// The characters along with their text offsets.
+        chars: Vec<(usize, char)>,
+    }
+
+    // Consecutive tofus mostly share a span, so search from the back.
+    let mut groups: Vec<Tofus> = vec![];
+    for (_, item) in items {
+        let Item::Text(shaped) = item else { continue };
+        // Mandatory breaks are trimmed before lines are shaped, so their
+        // tofus never show up.
+        let tofus = shaped.glyphs.all().iter().filter(|g| g.is_tofu());
+        for glyph in tofus.filter(|g| !is_mandatory_break(g.c)) {
+            let span = spans.span_at(glyph.range.start).0;
+            let tofu = (glyph.range.start, glyph.c);
+            match groups.iter_mut().rfind(|group| group.span == span) {
+                Some(group) => group.chars.push(tofu),
+                None => {
+                    let fallback = shaped.styles.get(TextElem::fallback);
+                    groups.push(Tofus { span, fallback, chars: vec![tofu] });
+                }
+            }
+        }
+    }
+
+    for mut group in groups {
+        // List each character once, in logical order. Right-to-left glyphs
+        // are in visual order.
+        group.chars.sort_unstable_by_key(|&(offset, c)| (c, offset));
+        group.chars.dedup_by_key(|&mut (_, c)| c);
+        group.chars.sort_unstable_by_key(|&(offset, _)| offset);
+
+        const MAX_LISTED: usize = 4;
+        let listed =
+            if group.chars.len() > MAX_LISTED { MAX_LISTED - 1 } else { MAX_LISTED };
+        let mut pieces: Vec<EcoString> = group
+            .chars
+            .iter()
+            .take(listed)
+            .map(|&(_, c)| eco_format!("{} (U+{:04X})", c.repr(), c as u32))
+            .collect();
+        if group.chars.len() > listed {
+            pieces.push(eco_format!("{} more", group.chars.len() - listed));
+        }
+
+        let hint = if group.fallback {
+            "add a font that covers these characters to the font list"
+        } else {
+            "font fallback is disabled, enabling it might help"
+        };
+        engine.sink.warn(warning!(
+            group.span,
+            "no font could render {}",
+            separated_list(&pieces, "and");
+            hint: "{hint}";
+        ));
+    }
 }
 
 /// Add some spacing between Han characters and western characters. See

@@ -1925,6 +1925,9 @@ f8459e3a88487b40bddf398e749fab14 text-font-covers-repeat
 4ea3cbc0114c866814a6f29619a60018 text-font-covers-riffle
 4f9d7579087b7f59afaca812459e909a text-font-just-a-space
 217130b2497a306a2a41b5adef5868e1 text-font-properties
+4b6919678bfbd55018e7a8c496db6857 text-font-tofu-warning
+2743161218867a0aca41a87709bedf3d text-font-tofu-warning-many
+c5dcac6088295ec4f83d6e7aa3c73bfc text-font-tofu-warning-none
 78f77e2ee4b1330dd98371667eb03338 text-font-variable-and-static
 ec711c2dfff59bfc647f3f21eef711bb text-font-variable-custom-grad
 a8f3b61da5fd4d46cceede0caef68a57 text-font-variable-custom-soft

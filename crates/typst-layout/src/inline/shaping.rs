@@ -219,6 +219,14 @@ impl ShapedGlyph {
         is_cjk_center_aligned_punctuation(self.c, style)
     }
 
+    /// Whether this is a tofu, i.e. no font could render the character.
+    ///
+    /// Shaping only keeps the notdef glyph (id 0) when all fonts, including
+    /// fallback fonts, were exhausted.
+    pub fn is_tofu(&self) -> bool {
+        self.glyph_id == 0
+    }
+
     /// Whether the glyph is a western letter or number.
     pub fn is_letter_or_number(&self) -> bool {
         matches!(self.c.script(), Script::Latin | Script::Greek | Script::Cyrillic)

@@ -73,8 +73,12 @@ Lריווח #h(1cm) R
 --- issue-1373-bidi-tofus paged ---
 // Test that shaping missing characters in both left-to-right and
 // right-to-left directions does not cause a crash.
+// Warning: 2-32 no font could render "\u{590}" (U+0590), "\u{591}" (U+0591), "\u{592}" (U+0592), and "\u{593}" (U+0593)
+// Hint: 2-32 add a font that covers these characters to the font list
 #"\u{590}\u{591}\u{592}\u{593}"
 
+// Warning: 2-40 no font could render "𰀀" (U+30000), "𰀁" (U+30001), "𰀂" (U+30002), and "𰀃" (U+30003)
+// Hint: 2-40 add a font that covers these characters to the font list
 #"\u{30000}\u{30001}\u{30002}\u{30003}"
 
 --- issue-5490-bidi-invalid-range paged ---

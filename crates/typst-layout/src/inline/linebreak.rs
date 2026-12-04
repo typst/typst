@@ -61,6 +61,18 @@ static CJ_SEGMENTER: LazyLock<LineSegmenter> = LazyLock::new(|| {
 const LINEBREAK_DATA: CodePointMapDataBorrowed<LineBreak> =
     CodePointMapDataBorrowed::new();
 
+/// Whether the character forces a line break. Such characters are trimmed
+/// from the end of a line before it is shaped.
+pub fn is_mandatory_break(c: char) -> bool {
+    matches!(
+        LINEBREAK_DATA.get(c),
+        LineBreak::MandatoryBreak
+            | LineBreak::CarriageReturn
+            | LineBreak::LineFeed
+            | LineBreak::NextLine
+    )
+}
+
 /// A line break opportunity.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum Breakpoint {
@@ -105,15 +117,7 @@ impl Breakpoint {
 
             // Trim linebreaks.
             Self::Mandatory => {
-                let trimmed = line.trim_end_matches(|c| {
-                    matches!(
-                        LINEBREAK_DATA.get(c),
-                        LineBreak::MandatoryBreak
-                            | LineBreak::CarriageReturn
-                            | LineBreak::LineFeed
-                            | LineBreak::NextLine
-                    )
-                });
+                let trimmed = line.trim_end_matches(is_mandatory_break);
                 Trim::uniform(start + trimmed.len())
             }
 
