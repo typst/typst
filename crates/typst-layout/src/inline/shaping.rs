@@ -216,7 +216,12 @@ impl ShapedGlyph {
 
     /// See <https://www.w3.org/TR/clreq/#punctuation_width_adjustment>
     pub fn is_cjk_center_aligned_punctuation(&self, style: CjkPunctStyle) -> bool {
-        is_cjk_center_aligned_punctuation(self.c, self.x_advance, self.stretchability(), style)
+        is_cjk_center_aligned_punctuation(
+            self.c,
+            self.x_advance,
+            self.stretchability(),
+            style,
+        )
     }
 
     /// Whether the glyph is a western letter or number.
