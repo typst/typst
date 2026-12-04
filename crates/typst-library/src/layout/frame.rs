@@ -147,6 +147,12 @@ impl Frame {
     pub fn items(&self) -> std::slice::Iter<'_, (Point, FrameItem)> {
         self.items.iter()
     }
+
+    /// A mutable iterator over the items inside this frame alongside their
+    /// positions.
+    pub fn items_mut(&mut self) -> std::slice::IterMut<'_, (Point, FrameItem)> {
+        Arc::make_mut(&mut self.items).iter_mut()
+    }
 }
 
 /// Insert items and subframes.

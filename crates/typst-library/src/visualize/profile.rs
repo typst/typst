@@ -10,7 +10,9 @@ use moxcms::{
 
 use crate::diag::StrResult;
 use crate::foundations::{Bytes, Cast};
-use crate::visualize::{Cmyk, ProcessColor};
+use crate::layout::{Frame, FrameItem};
+use crate::model::{FieldAppearanceBody, FieldAppearanceKind, FieldWidget};
+use crate::visualize::{Cmyk, Color, FixedStroke, Gradient, Paint, ProcessColor, Rgb};
 
 /// How colors outside the gamut of an output profile are mapped into it.
 #[derive(Debug, Default, Copy, Clone, Eq, PartialEq, Hash, Cast)]
@@ -192,10 +194,163 @@ impl PartialEq for CmykConversion {
     }
 }
 
+/// Simulates on screen how colors come out on an output device.
+///
+/// Every color takes the path a PDF export with color conversion would give
+/// it, into device CMYK, and then back to sRGB through the same profile.
+#[derive(Clone)]
+pub struct SoftProof {
+    conversion: CmykConversion,
+    to_srgb: Arc<TransformF32Executor>,
+}
+
+impl SoftProof {
+    /// Prepares the simulation of the given output profile.
+    pub fn new(profile: &OutputProfile, intent: RenderingIntent) -> StrResult<Self> {
+        let conversion = CmykConversion::new(profile, intent)?;
+        let srgb = ColorProfile::new_srgb();
+        let to_srgb = profile
+            .transform(intent, |options| {
+                profile.profile.create_transform_f32(
+                    Layout::Rgba,
+                    &srgb,
+                    Layout::Rgb,
+                    options,
+                )
+            })
+            .map_err(|err| {
+                eco_format!("output profile cannot convert colors from CMYK ({err})")
+            })?;
+        Ok(Self { conversion, to_srgb })
+    }
+
+    /// The sRGB color the device prints for the given color.
+    pub fn color(&self, color: &Color) -> Color {
+        let process = match color {
+            Color::Process(color) => *color,
+            Color::Spot(spot) => spot.fallback(),
+        };
+        let (Cmyk { c, m, y, k }, alpha) = self.conversion.convert(process);
+        let mut out = [0.0; 3];
+        self.to_srgb
+            .transform(&[c, m, y, k], &mut out)
+            .expect("transform accepts one CMYK pixel");
+        let [r, g, b] = out.map(|v| v.clamp(0.0, 1.0));
+        Color::Process(ProcessColor::Rgb(Rgb::new(r, g, b, alpha)))
+    }
+
+    /// Simulates every color of a paint.
+    pub fn paint(&self, paint: &Paint) -> Paint {
+        match paint {
+            Paint::Solid(color) => Paint::Solid(self.color(color)),
+            Paint::Gradient(gradient) => Paint::Gradient(self.gradient(gradient)),
+            Paint::Tiling(tiling) => {
+                let mut frame = tiling.frame().clone();
+                self.frame(&mut frame);
+                Paint::Tiling(tiling.clone().with_frame(frame))
+            }
+        }
+    }
+
+    /// Simulates every color in a frame and its descendants.
+    ///
+    /// Images keep their colors.
+    pub fn frame(&self, frame: &mut Frame) {
+        for (_, item) in frame.items_mut() {
+            match item {
+                FrameItem::Group(group) => self.frame(&mut group.frame),
+                FrameItem::Text(text) => {
+                    text.fill = self.paint(&text.fill);
+                    self.stroke(&mut text.stroke);
+                }
+                FrameItem::Shape(shape, _) => {
+                    shape.fill = shape.fill.as_ref().map(|fill| self.paint(fill));
+                    self.stroke(&mut shape.stroke);
+                }
+                FrameItem::FormField(widget) => self.widget(widget),
+                FrameItem::Image(..) | FrameItem::Link(..) | FrameItem::Tag(_) => {}
+            }
+        }
+    }
+
+    fn widget(&self, widget: &mut FieldWidget) {
+        let body = |body: &mut FieldAppearanceBody<Frame>| {
+            let states =
+                [Some(&mut body.normal), body.hover.as_mut(), body.down.as_mut()];
+            for frame in states.into_iter().flatten() {
+                self.frame(frame);
+            }
+        };
+        match Arc::make_mut(&mut widget.appearance) {
+            FieldAppearanceKind::Single { variable_text, body: normal } => {
+                if let Some(text) = variable_text {
+                    text.fill_color = self.paint(&text.fill_color);
+                }
+                body(normal);
+            }
+            FieldAppearanceKind::Dual { body_off, body_on, .. } => {
+                body(body_off);
+                body(body_on);
+            }
+        }
+    }
+
+    fn stroke(&self, stroke: &mut Option<FixedStroke>) {
+        if let Some(stroke) = stroke {
+            stroke.paint = self.paint(&stroke.paint);
+        }
+    }
+
+    fn gradient(&self, gradient: &Gradient) -> Gradient {
+        let stops = |stops: &[(Color, _)]| {
+            stops
+                .iter()
+                .map(|(color, offset)| (self.color(color), *offset))
+                .collect()
+        };
+        let mut gradient = gradient.clone();
+        match &mut gradient {
+            Gradient::Linear(linear) => {
+                Arc::make_mut(linear).stops = stops(&linear.stops);
+            }
+            Gradient::Radial(radial) => {
+                Arc::make_mut(radial).stops = stops(&radial.stops);
+            }
+            Gradient::Conic(conic) => {
+                Arc::make_mut(conic).stops = stops(&conic.stops);
+            }
+        }
+        gradient
+    }
+}
+
+impl Debug for SoftProof {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        f.debug_tuple("SoftProof").field(&self.conversion).finish()
+    }
+}
+
+impl Hash for SoftProof {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.conversion.hash(state);
+    }
+}
+
+impl Eq for SoftProof {}
+
+impl PartialEq for SoftProof {
+    fn eq(&self, other: &Self) -> bool {
+        self.conversion == other.conversion
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use typst_syntax::Span;
+
     use super::*;
-    use crate::visualize::{Luma, Rgb};
+    use crate::layout::{Point, Size};
+    use crate::visualize::{Geometry, Luma};
 
     const SYNTHETIC: &[u8] = include_bytes!("../../../../tests/data/synthetic-cmyk.icc");
 
@@ -244,5 +399,24 @@ mod tests {
         assert_eq!(conversion().convert(ProcessColor::Cmyk(cmyk)), (cmyk, 1.0));
         let (gray, _) = conversion().convert(ProcessColor::Luma(Luma::new(0.25, 1.0)));
         assert_eq!(approx(gray), [0, 0, 0, 75]);
+    }
+
+    #[test]
+    fn test_soft_proof_simulates_press() {
+        let proof =
+            SoftProof::new(&synthetic(), RenderingIntent::RelativeColorimetric).unwrap();
+        let black = proof.color(&Color::BLACK);
+        let Color::Process(ProcessColor::Rgb(black)) = black else { panic!() };
+        // The simulated press cannot print deeper than its black ink.
+        assert!(black.red > 0.1 && black.red < 0.4, "{black:?}");
+
+        let mut frame = Frame::soft(Size::zero());
+        let shape = Geometry::Line(Point::zero()).filled(Color::BLACK);
+        frame.push(Point::zero(), FrameItem::Shape(shape, Span::detached()));
+        proof.frame(&mut frame);
+        let Some((_, FrameItem::Shape(shape, _))) = frame.items().next() else {
+            panic!()
+        };
+        assert_eq!(shape.fill, Some(Paint::Solid(proof.color(&Color::BLACK))));
     }
 }

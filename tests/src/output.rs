@@ -611,6 +611,7 @@ fn render(document: &PagedDocument, pixel_per_pt: f32) -> sk::Pixmap {
     let opts = typst_render::RenderOptions {
         format: PngFormatOptions { ppi: Some(Scalar::new(ppi as f64)) },
         render_bleed: false,
+        soft_proof: None,
     };
     let mut pixmap =
         typst_render::render_merged(document, &opts, gap, Some(Color::BLACK));

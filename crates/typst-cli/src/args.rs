@@ -425,6 +425,23 @@ pub struct CompileArgs {
     )]
     pub pdf_tagged: Option<bool>,
 
+    /// Path to the ICC profile of the CMYK output device.
+    ///
+    /// Overrides the profile set with `pdf(output-profile: ..)` in the
+    /// document. Used for PDF export and for `--soft-proof`.
+    #[arg(long = "output-profile", value_name = "PATH", value_hint = ValueHint::FilePath)]
+    pub output_profile: Option<PathBuf>,
+
+    /// Simulates the colors of the output device in PNG and SVG export.
+    ///
+    /// Every color is converted to CMYK through the output profile and back,
+    /// so that the image shows how the document comes out in print. Uses the
+    /// profile from `--output-profile` or the document's
+    /// `pdf(output-profile: ..)`, and the document's
+    /// `pdf(rendering-intent: ..)`. Images keep their colors.
+    #[arg(long = "soft-proof")]
+    pub soft_proof: bool,
+
     /// The PPI (pixels per inch) to use for PNG export.
     ///
     /// [default: 144]

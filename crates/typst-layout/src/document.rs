@@ -9,7 +9,7 @@ use typst_library::foundations::{Content, Output, Smart, StyleChain, Target};
 use typst_library::introspection::Introspector;
 use typst_library::layout::{Abs, Frame, Sides};
 use typst_library::model::{Document, DocumentInfo, Numbering};
-use typst_library::visualize::{Color, Paint};
+use typst_library::visualize::{Color, Paint, SoftProof};
 
 use crate::PagedIntrospector;
 
@@ -132,6 +132,17 @@ impl Page {
     /// This is used in raster and SVG export.
     pub fn fill_or_white(&self) -> Option<Paint> {
         self.fill.clone().unwrap_or_else(|| Some(Color::WHITE.into()))
+    }
+
+    /// The page as it comes out on the output device simulated by the soft
+    /// proof, for raster and SVG export.
+    ///
+    /// An automatic background becomes the simulated paper white.
+    pub fn soft_proofed(&self, proof: &SoftProof) -> Page {
+        let mut page = self.clone();
+        proof.frame(&mut page.frame);
+        page.fill = Smart::Custom(self.fill_or_white().map(|fill| proof.paint(&fill)));
+        page
     }
 }
 
