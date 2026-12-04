@@ -20,11 +20,11 @@ impl PageLabelExt for PageLabel {
             return None;
         };
 
-        let (prefix, system) = pat.pieces.first()?;
+        let (prefix, system) = pat.first();
 
         // If there is a suffix, we cannot use the common style optimization,
         // since PDF does not provide a suffix field.
-        let style = if pat.suffix.is_empty() {
+        let style = if pat.suffix().is_empty() {
             use codex::numeral_systems::NamedNumeralSystem as System;
             use krilla::page::NumberingStyle as Style;
             match system {

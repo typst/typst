@@ -3,10 +3,10 @@ use std::str::FromStr;
 
 use codex::numeral_systems::{NamedNumeralSystem, RepresentationError};
 use comemo::Tracked;
-use ecow::{EcoString, EcoVec};
+use ecow::{EcoString, EcoVec, eco_format};
 use typst_syntax::Span;
 
-use crate::diag::{At, SourceResult, StrResult, bail, warning};
+use crate::diag::{At, HintedString, SourceResult, StrResult, bail, warning};
 use crate::engine::Engine;
 use crate::foundations::{Context, Func, Str, Value, cast, func};
 
@@ -58,10 +58,39 @@ pub fn numbering(
     span: Span,
     /// Defines how the numbering works.
     ///
-    /// *Counting symbols* are `1`, `a`, `A`, `i`, `I`, `α`, `Α`, `一`, `壹`,
-    /// `あ`, `い`, `ア`, `イ`, `א`, `가`, `ㄱ`, `*`, `١`, `۱`, `१`, `১`, `ক`,
-    /// `①`, and `⓵`. They are replaced by the number in the sequence,
-    /// preserving the original case.
+    /// *Counting symbols* are `1`, `a`, `A`, `i`, `I`, `α`, `Α`, `ա`, `Ա`,
+    /// `א`, `一`, `壹`, `あ`, `い`, `ア`, `イ`, `ㄱ`, `가`, `١`, `أ`, `۱`, `१`,
+    /// `১`, `ক`, `༡`, `①`, `⓵`, and `*`. They are replaced by the number in
+    /// the sequence, preserving the original case.
+    ///
+    /// A counting symbol or the name of a numeral system in braces also counts,
+    /// so `{"1"}`, `{"{1}"}`, and `{"{arabic}"}` are the same pattern. As soon
+    /// as a pattern contains such a braced counting symbol, _only_ braced
+    /// counting symbols count and all other characters are displayed as-is. In
+    /// such a pattern, `{{` and `}}` stand for literal braces. Braces let a
+    /// pattern contain letters that would otherwise count, and they reach
+    /// numeral systems that have no counting symbol, such as
+    /// `{"{chinese.trad}"}`.
+    ///
+    /// ```example
+    /// #numbering("Part {I}", 4) \
+    /// #numbering("Index {a}", 2) \
+    /// #numbering("{{{roman}}}", 5)
+    /// ```
+    ///
+    /// The names of the numeral systems, with their counting symbol if they
+    /// have one, are:
+    /// - `arabic` (`1`), `arabic.o` (`①`), `arabic.oo` (`⓵`), `latin` (`a`),
+    ///   `Latin` (`A`), `roman` (`i`), `Roman` (`I`), `symbol` (`*`)
+    /// - `greek` (`α`), `Greek` (`Α`), `armenian` (`ա`), `Armenian` (`Ա`),
+    ///   `hebrew` (`א`)
+    /// - `arabic.eastern` (`١`), `arabic.abjad` (`أ`), `persian` (`۱`)
+    /// - `devanagari` (`१`), `bengali` (`১`), `bengali.letter` (`ক`),
+    ///   `tibetan` (`༡`)
+    /// - `chinese.simple` (`一`), `Chinese.simple` (`壹`), `chinese.trad`,
+    ///   `Chinese.trad`, `hiragana.aiueo` (`あ`), `hiragana.iroha` (`い`),
+    ///   `katakana.aiueo` (`ア`), `katakana.iroha` (`イ`), `korean.jamo`
+    ///   (`ㄱ`), `korean.syllable` (`가`)
     ///
     /// The `*` character means that symbols should be used to count, in the
     /// order of `*`, `†`, `‡`, `§`, `¶`, `‖`. If there are more than six items,
@@ -149,18 +178,56 @@ cast! {
 
 /// How to turn a number into text.
 ///
-/// A pattern consists of a prefix, followed by one of the counter symbols (see
-/// [`numbering()`] docs), and then a suffix.
+/// A pattern consists of counting symbols with their prefixes, and then a
+/// suffix (see [`numbering()`] docs).
 ///
 /// Examples of valid patterns:
 /// - `1)`
 /// - `a.`
 /// - `(I)`
+/// - `Part {1}`
+/// - `{chinese.trad}`
 #[derive(Debug, Clone, Eq, PartialEq, Hash)]
 pub struct NumberingPattern {
-    pub pieces: EcoVec<(EcoString, NamedNumeralSystem)>,
-    pub suffix: EcoString,
+    /// Never empty.
+    pieces: EcoVec<(EcoString, NamedNumeralSystem)>,
+    suffix: EcoString,
+    syntax: PatternSyntax,
     trimmed: bool,
+}
+
+/// The syntax a numbering pattern was written in.
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
+enum PatternSyntax {
+    /// Every character that is the shorthand of a numeral system counts. All
+    /// systems in such a pattern have a shorthand.
+    Legacy,
+    /// Only braced shorthands and names like `{1}` or `{arabic}` count, and
+    /// `{{` and `}}` are literal braces.
+    Braced,
+}
+
+impl PatternSyntax {
+    /// Writes literal text such that it parses back in this syntax.
+    fn write_text(self, out: &mut EcoString, text: &str) {
+        match self {
+            Self::Legacy => out.push_str(text),
+            Self::Braced => out.push_str(&text.replace('{', "{{").replace('}', "}}")),
+        }
+    }
+
+    /// Writes a counting symbol such that it parses back in this syntax.
+    fn write_system(self, out: &mut EcoString, system: NamedNumeralSystem) {
+        match self {
+            Self::Legacy => out.push_str(
+                system.shorthand().expect("legacy patterns only contain shorthands"),
+            ),
+            Self::Braced => {
+                let name = system.shorthand().unwrap_or(system.name());
+                write!(out, "{{{name}}}").unwrap();
+            }
+        }
+    }
 }
 
 impl NumberingPattern {
@@ -251,6 +318,17 @@ impl NumberingPattern {
     pub fn pieces(&self) -> usize {
         self.pieces.len()
     }
+
+    /// The first counting symbol's prefix and numeral system.
+    pub fn first(&self) -> (&EcoString, NamedNumeralSystem) {
+        let (prefix, system) = &self.pieces[0];
+        (prefix, *system)
+    }
+
+    /// The text after the last counting symbol.
+    pub fn suffix(&self) -> &EcoString {
+        &self.suffix
+    }
 }
 
 fn apply_system(system: NamedNumeralSystem, number: u64) -> StrResult<impl Display> {
@@ -292,9 +370,21 @@ fn apply_system_with_fallback(
 }
 
 impl FromStr for NumberingPattern {
-    type Err = &'static str;
+    type Err = HintedString;
 
+    /// Parses a braced pattern if it contains a braced shorthand or name, and a
+    /// legacy pattern otherwise.
     fn from_str(pattern: &str) -> Result<Self, Self::Err> {
+        let tokens = BraceToken::lex(pattern);
+        let is_braced = tokens.iter().any(|token| {
+            matches!(token, BraceToken::Group(name) if system_by_name(name).is_some())
+        });
+        if is_braced { Self::parse_braced(&tokens) } else { Self::parse_legacy(pattern) }
+    }
+}
+
+impl NumberingPattern {
+    fn parse_legacy(pattern: &str) -> Result<Self, HintedString> {
         let mut pieces = EcoVec::new();
         let mut handled = 0;
 
@@ -312,10 +402,98 @@ impl FromStr for NumberingPattern {
 
         let suffix = pattern[handled..].into();
         if pieces.is_empty() {
-            return Err("invalid numbering pattern");
+            bail!("invalid numbering pattern");
         }
 
-        Ok(Self { pieces, suffix, trimmed: false })
+        Ok(Self {
+            pieces,
+            suffix,
+            syntax: PatternSyntax::Legacy,
+            trimmed: false,
+        })
+    }
+
+    fn parse_braced(tokens: &[BraceToken]) -> Result<Self, HintedString> {
+        let mut pieces = EcoVec::new();
+        let mut text = EcoString::new();
+
+        for token in tokens {
+            match *token {
+                BraceToken::Text(literal) => text.push_str(literal),
+                BraceToken::Group("") => bail!(
+                    "empty braces in numbering pattern";
+                    hint: "write `{{{{}}}}` for literal braces";
+                ),
+                BraceToken::Group(name) => {
+                    let Some(system) = system_by_name(name) else {
+                        let names = NamedNumeralSystem::iter()
+                            .map(|system| eco_format!("`{}`", system.name()))
+                            .collect::<Vec<_>>();
+                        bail!(
+                            "unknown numeral system `{name}`";
+                            hint: "valid names are {}", names.join(", ");
+                            hint: "write `{{{{` and `}}}}` for literal braces";
+                        );
+                    };
+                    pieces.push((std::mem::take(&mut text), system));
+                }
+                BraceToken::Stray(brace) => bail!(
+                    "unmatched `{brace}` in numbering pattern";
+                    hint: "write `{brace}{brace}` for a literal `{brace}`";
+                ),
+            }
+        }
+
+        Ok(Self {
+            pieces,
+            suffix: text,
+            syntax: PatternSyntax::Braced,
+            trimmed: false,
+        })
+    }
+}
+
+/// Resolves the shorthand or name of a numeral system.
+fn system_by_name(name: &str) -> Option<NamedNumeralSystem> {
+    NamedNumeralSystem::from_name(name)
+        .or_else(|| NamedNumeralSystem::from_shorthand(name))
+}
+
+/// A part of a pattern, split at braces.
+enum BraceToken<'a> {
+    /// Literal text, where `{{` and `}}` are already unescaped.
+    Text(&'a str),
+    /// The text between a `{` and the next `}`.
+    Group(&'a str),
+    /// A `{` or `}` that neither escapes nor encloses a group.
+    Stray(char),
+}
+
+impl<'a> BraceToken<'a> {
+    fn lex(mut rest: &'a str) -> Vec<Self> {
+        let mut tokens = vec![];
+        while !rest.is_empty() {
+            let (token, tail) = if let Some(tail) = rest.strip_prefix("{{") {
+                (Self::Text("{"), tail)
+            } else if let Some(tail) = rest.strip_prefix("}}") {
+                (Self::Text("}"), tail)
+            } else if let Some(tail) = rest.strip_prefix('{') {
+                match tail.find(['{', '}']) {
+                    Some(end) if tail[end..].starts_with('}') => {
+                        (Self::Group(&tail[..end]), &tail[end + 1..])
+                    }
+                    _ => (Self::Stray('{'), tail),
+                }
+            } else if let Some(tail) = rest.strip_prefix('}') {
+                (Self::Stray('}'), tail)
+            } else {
+                let end = rest.find(['{', '}']).unwrap_or(rest.len());
+                (Self::Text(&rest[..end]), &rest[end..])
+            };
+            tokens.push(token);
+            rest = tail;
+        }
+        tokens
     }
 }
 
@@ -324,14 +502,10 @@ cast! {
     self => {
         let mut pat = EcoString::new();
         for (prefix, system) in &self.pieces {
-            pat.push_str(prefix);
-            pat.push_str(
-                system
-                    .shorthand()
-                    .expect("it is not possible to construct numbering systems that don't have a shorthand within Typst for now"),
-            );
+            self.syntax.write_text(&mut pat, prefix);
+            self.syntax.write_system(&mut pat, *system);
         }
-        pat.push_str(&self.suffix);
+        self.syntax.write_text(&mut pat, &self.suffix);
         pat.into_value()
     },
     v: Str => v.parse()?,

@@ -134,3 +134,73 @@ Hello
 // Warning: 2-12 the number 101 is too large to be represented with the `arabic.o` numeral system
 // Hint: 2-12 this will become a hard error in the future
 #footnote[]
+
+--- numbering-braced eval ---
+// Braced shorthands and names are equivalent.
+#test(numbering("{1}", 3), "3")
+#test(numbering("{arabic}", 3), "3")
+#test(numbering("{1}.{a})", 1, 2), "1.b)")
+#test(numbering("{roman}.{Latin}", 4, 2), "iv.B")
+#test(numbering("({1}.{a})", 1, 2, 3), "(1.b.c)")
+
+// Outside of braces, shorthands are text.
+#test(numbering("Teil {1}", 3), "Teil 3")
+#test(numbering("Appendix {A}", 2), "Appendix B")
+#test(numbering("{I} a", 4), "IV a")
+
+--- numbering-braced-names eval ---
+// Numeral systems without a shorthand (#6484).
+#test(numbering("{chinese.trad}", 10000), "一萬")
+#test(numbering("{Chinese.trad}", 2), "貳")
+#test(numbering("{Chinese.simple}", 2), "贰")
+#test(numbering("{arabic.o}-{greek}", 3, 2), "③-β")
+
+--- numbering-braced-escapes eval ---
+#test(numbering("{{{1}}}", 5), "{5}")
+#test(numbering("{1} {{i}}", 5), "5 {i}")
+#test(numbering("}}{a}{{", 2), "}b{")
+#test(numbering("{{}}{1}", 5), "{}5")
+
+--- numbering-legacy eval ---
+// Without a valid braced shorthand or name, patterns work as before.
+#test(numbering("Teil 1", 3), "Teiii")
+#test(numbering("1.a)", 1, 2), "1.b)")
+#test(numbering("{x} 1", 5), "{x} 5")
+#test(numbering("{ 1 }", 5), "{ 5 }")
+#test(numbering("{{1}}", 5), "{{5}}")
+#test(numbering("{}1", 5), "{}5")
+#test(numbering("1}", 5), "5}")
+
+--- numbering-braced-repr paged empty ---
+// Patterns keep their syntax, braced ones prefer shorthands.
+#set enum(numbering: "{1}.{a})")
+#context test(enum.numbering, "{1}.{a})")
+#set enum(numbering: "{arabic} {{x}}")
+#context test(enum.numbering, "{1} {{x}}")
+#set enum(numbering: "{chinese.trad}")
+#context test(enum.numbering, "{chinese.trad}")
+#set enum(numbering: "Teil 1")
+#context test(enum.numbering, "Teil 1")
+#set enum(numbering: "{x} 1")
+#context test(enum.numbering, "{x} 1")
+
+--- numbering-braced-unknown-name eval ---
+// Error: 12-28 unknown numeral system `roemisch`
+// Hint: 12-28 valid names are `arabic`, `arabic.o`, `arabic.oo`, `latin`, `Latin`, `roman`, `Roman`, `greek`, `Greek`, `armenian`, `Armenian`, `hebrew`, `chinese.simple`, `Chinese.simple`, `chinese.trad`, `Chinese.trad`, `hiragana.aiueo`, `hiragana.iroha`, `katakana.aiueo`, `katakana.iroha`, `korean.jamo`, `korean.syllable`, `arabic.eastern`, `arabic.abjad`, `persian`, `devanagari`, `tibetan`, `bengali`, `bengali.letter`, `symbol`
+// Hint: 12-28 write `{{` and `}}` for literal braces
+#numbering("{1}.{roemisch}", 1)
+
+--- numbering-braced-empty eval ---
+// Error: 12-19 empty braces in numbering pattern
+// Hint: 12-19 write `{{}}` for literal braces
+#numbering("{1}{}", 1)
+
+--- numbering-braced-unmatched-open eval ---
+// Error: 12-21 unmatched `{` in numbering pattern
+// Hint: 12-21 write `{{` for a literal `{`
+#numbering("{1} { x", 1)
+
+--- numbering-braced-unmatched-close eval ---
+// Error: 12-18 unmatched `}` in numbering pattern
+// Hint: 12-18 write `}}` for a literal `}`
+#numbering("{1}}", 1)
