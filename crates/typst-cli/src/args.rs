@@ -18,6 +18,11 @@ use semver::Version;
 use serde::Serialize;
 use typst_utils::{display_possible_values, parse_sys_input_pair};
 
+#[path = "check_args.rs"]
+mod check_args;
+
+pub use self::check_args::CheckCommand;
+
 /// The character typically used to separate path components
 /// in environment variables.
 pub const ENV_PATH_SEP: char = if cfg!(windows) { ';' } else { ':' };
@@ -86,6 +91,9 @@ pub enum Command {
     /// Watches an input file and recompiles on changes.
     #[command(visible_alias = "w")]
     Watch(WatchCommand),
+
+    /// Compiles an input file and reports problems without exporting anything.
+    Check(CheckCommand),
 
     /// Initializes a new project from a template.
     Init(InitCommand),

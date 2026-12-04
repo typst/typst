@@ -110,6 +110,27 @@ impl SystemWorld {
         deps.filter_map(|id| loader.resolve(id).ok())
     }
 
+    /// The main source and the project's other Typst sources that the last
+    /// compilation read, ordered by path.
+    pub fn project_sources(&mut self) -> Vec<Source> {
+        let main = self.main();
+        let (_, ids) = self.files.dependencies();
+        let mut ids: Vec<FileId> = ids
+            .filter(|&id| {
+                id != main
+                    && *id.get().root() == VirtualRoot::Project
+                    && id.get().vpath().extension() == Some("typ")
+            })
+            .collect();
+        ids.sort_by(|a, b| {
+            a.get().vpath().get_with_slash().cmp(b.get().vpath().get_with_slash())
+        });
+        std::iter::once(main)
+            .chain(ids)
+            .filter_map(|id| self.source(id).ok())
+            .collect()
+    }
+
     /// Reset the compilation state in preparation of a new compilation.
     pub fn reset(&mut self) {
         self.files.reset();

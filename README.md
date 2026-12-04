@@ -151,6 +151,22 @@ compilation.
 typst watch file.typ
 ```
 
+To find problems without exporting anything, check a document. With `--lint`,
+Typst also reports error-prone patterns, like a `set` rule inside an `if` block
+that has no effect. Rules are configured in the `[tool.lint]` table of the
+project's `typst.toml`, and a `// lint-allow: <rule>` comment silences a rule on
+the next line.
+```sh
+# Reports errors and warnings.
+typst check file.typ
+
+# Also runs the linter.
+typst check --lint file.typ
+
+# Lists the lint rules.
+typst check --list-lints
+```
+
 Typst further allows you to add custom font paths for your project and list all
 of the fonts it discovered:
 ```sh

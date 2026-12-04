@@ -5,6 +5,7 @@ mod complete;
 mod definition;
 mod docs;
 mod jump;
+mod lint;
 mod matchers;
 mod tooltip;
 mod utils;
@@ -13,8 +14,10 @@ pub use self::analyze::{analyze_expr, analyze_import, analyze_labels};
 pub use self::complete::{Completion, CompletionKind, autocomplete};
 pub use self::definition::{Definition, definition};
 pub use self::jump::{Jump, jump_from_click, jump_from_click_in_frame, jump_from_cursor};
+pub use self::lint::lint;
 pub use self::matchers::{DerefTarget, NamedItem, deref_target, named_items};
 pub use self::tooltip::{Tooltip, tooltip};
+pub use typst_lint::{Level, Lint, Rule};
 
 use ecow::EcoString;
 use typst::World;

@@ -63,6 +63,17 @@ impl TestWorld {
         self
     }
 
+    /// Add an additional text file to the test world.
+    #[track_caller]
+    pub fn with_file(mut self, path: &str, text: &str) -> Self {
+        let id = RootedPath::new(VirtualRoot::Project, VirtualPath::new(path).unwrap())
+            .intern();
+        Arc::make_mut(&mut self.files)
+            .assets
+            .insert(id, Bytes::from_string(text.to_owned()));
+        self
+    }
+
     /// The ID of the main file in a `TestWorld`.
     pub fn main_id() -> FileId {
         *singleton!(

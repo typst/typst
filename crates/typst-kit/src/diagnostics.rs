@@ -44,6 +44,22 @@ pub fn emit<'a>(
     diagnostics: impl IntoIterator<Item = &'a SourceDiagnostic>,
     format: DiagnosticFormat,
 ) -> Result<(), codespan_reporting::files::Error> {
+    emit_with_codes(
+        dest,
+        world,
+        diagnostics.into_iter().map(|diagnostic| (diagnostic, None)),
+        format,
+    )
+}
+
+/// Emits diagnostic messages that may carry a code, like the id of the lint
+/// rule that produced them. A code shows up as in `warning[code]: message`.
+pub fn emit_with_codes<'a>(
+    dest: &mut dyn WriteColor,
+    world: &dyn DiagnosticWorld,
+    diagnostics: impl IntoIterator<Item = (&'a SourceDiagnostic, Option<&'a str>)>,
+    format: DiagnosticFormat,
+) -> Result<(), codespan_reporting::files::Error> {
     let mut files = WorldFiles { world, sources: HashMap::new() };
 
     let mut config = term::Config { tab_width: 2, ..Default::default() };
@@ -51,8 +67,8 @@ pub fn emit<'a>(
         config.display_style = term::DisplayStyle::Short;
     }
 
-    for diagnostic in diagnostics {
-        let diag = match diagnostic.severity {
+    for (diagnostic, code) in diagnostics {
+        let mut diag = match diagnostic.severity {
             Severity::Error => Diagnostic::error(),
             Severity::Warning => Diagnostic::warning(),
             Severity::Info => Diagnostic::note(),
@@ -82,6 +98,9 @@ pub fn emit<'a>(
                 }))
                 .collect(),
         );
+        if let Some(code) = code {
+            diag = diag.with_code(code);
+        }
 
         term::emit(dest, &config, &files, &diag)?;
 

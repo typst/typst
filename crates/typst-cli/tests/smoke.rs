@@ -640,6 +640,77 @@ fn test_tracepoints_of_panic_in_show_rule() {
 }
 
 #[test]
+fn test_check_reports_errors_without_exporting() {
+    let project = tempfs();
+    let main =
+        project.write("main.typ", "#text(font: \"Unknown Font\")[A]\n#panic(\"oh no\")");
+    exec()
+        .arg("check")
+        .arg(&main)
+        .must_fail()
+        .stderr
+        .must_contain("panicked with: oh no")
+        .must_contain("warning: unknown font family: unknown font");
+    assert!(!project.resolve("main.pdf").exists());
+}
+
+#[test]
+fn test_check_lint() {
+    let project = tempfs();
+    let main =
+        project.write("main.typ", "#let draft = true\n#if draft { set text(red) }");
+    exec().arg("check").arg(&main).must_succeed().stderr.must_be_empty();
+    exec()
+        .arg("check")
+        .arg("--lint")
+        .arg("--diagnostic-format=short")
+        .arg(&main)
+        .must_succeed()
+        .stderr
+        .must_contain(
+            "main.typ:2:12: warning[if-set]: `set` inside `if` has no effect outside the block",
+        );
+}
+
+#[test]
+fn test_check_lint_config() {
+    let project = tempfs();
+    let main =
+        project.write("main.typ", "#{ let x = 1 }\n#text(font: \"Unknown Font\")[A]");
+    project.write(
+        "typst.toml",
+        "[tool.lint]\nunused-binding = \"allow\"\nunknown-font = \"error\"",
+    );
+    exec()
+        .arg("check")
+        .arg("--lint")
+        .arg(&main)
+        .must_fail()
+        .stderr
+        .must_contain("error[unknown-font]: unknown font family: unknown font")
+        .must_not_contain("unused-binding");
+
+    project.write("typst.toml", "[tool.lint]\nunused-bindings = \"allow\"");
+    exec()
+        .arg("check")
+        .arg("--lint")
+        .arg(&main)
+        .must_fail()
+        .stderr
+        .must_contain("unknown lint rule `unused-bindings`");
+}
+
+#[test]
+fn test_check_list_lints() {
+    exec()
+        .args(["check", "--list-lints"])
+        .must_succeed()
+        .stdout
+        .must_contain("if-set")
+        .must_contain("unreferenced-label   allow");
+}
+
+#[test]
 fn test_target_available() {
     let project = tempfs();
     let main = project.write("main.typ", "#context target()");

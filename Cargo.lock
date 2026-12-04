@@ -3304,6 +3304,7 @@ dependencies = [
  "typst-html",
  "typst-kit",
  "typst-layout",
+ "typst-lint",
  "typst-macros",
  "typst-pdf",
  "typst-render",
@@ -3431,6 +3432,7 @@ dependencies = [
  "typst-eval",
  "typst-html",
  "typst-layout",
+ "typst-lint",
  "typst-pdf",
  "typst-render",
  "typst-svg",
@@ -3572,6 +3574,18 @@ dependencies = [
  "utf8_iter",
  "wasmi",
  "xmlwriter",
+]
+
+[[package]]
+name = "typst-lint"
+version = "0.15.1"
+dependencies = [
+ "ecow",
+ "rustc-hash",
+ "toml",
+ "typst",
+ "typst-library",
+ "typst-syntax",
 ]
 
 [[package]]
