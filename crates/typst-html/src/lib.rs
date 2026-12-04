@@ -13,6 +13,7 @@ mod encode;
 mod format;
 mod fragment;
 mod introspect;
+mod layout;
 mod link;
 mod mathml;
 mod rules;

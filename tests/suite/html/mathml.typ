@@ -94,7 +94,6 @@ $
 
 --- mathml-ignored-external-content html ---
 $
-  // Warning: 23-30 grid was ignored during HTML export
   a + #box[b] + c != #grid[d]
 $
 

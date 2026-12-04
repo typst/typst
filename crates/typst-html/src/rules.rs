@@ -103,6 +103,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     // written and its slots show nothing.
     rules.register::<ChainElem>(Html, |elem, _, _| Ok(elem.body.clone()));
     rules.register::<ChainSlot>(Html, |_, _, _| Ok(Content::empty()));
+    crate::layout::register(rules);
 
     // Visualize.
     rules.register(Html, IMAGE_RULE);
