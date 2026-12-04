@@ -230,8 +230,11 @@ ca8179625e96abf569dc89999b4bd843 enum-numbering-closure-nested
 36a109cf4350117c3d0cb9e61e5e05f6 enum-ref-start-and-resume
 7a5bfa3f614fc42bd5ae8a11b54daddb enum-ref-supplement-function
 f906f44ac72db2f632a3d9c71cd1ac53 enum-resume
+53a452b96519849edc76940c718e24a0 enum-resume-after-nested
+53a452b96519849edc76940c718e24a0 enum-resume-after-nested-call
 1c651eb1e4252eb163986033b06e1957 enum-resume-chain
-04d85b06914a8939b1ea9987288b4ca3 enum-resume-nested
+8c4f44c03314fbcbaed5273a857df062 enum-resume-nested
+fdd5e6cc64672d202a7fb9084fe1ebc6 enum-resume-nested-after-deeper
 85f2e3e4088c951a51eda7716dbc5869 enum-resume-reversed
 28fc47813389f1142c92ec3955f4c21c enum-resume-start
 a85ccd31b4f97887fb396004153203f3 enum-resume-without-predecessor

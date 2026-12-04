@@ -329,6 +329,34 @@ Text
 
 #enum(resume: true)[Continued top][Continued top]
 
+--- enum-resume-after-nested paged ---
+// A nested enumeration in the preceding one doesn't interrupt resuming.
++ One
+  + Nested
++ Two
+Text
+#set enum(resume: true)
++ Three
+
+--- enum-resume-after-nested-call paged ---
++ One
+  + Nested
++ Two
+Text
+#enum(resume: true)[Three]
+
+--- enum-resume-nested-after-deeper paged ---
+// The same holds when the resumed enumeration is nested itself.
++ Top
+  + One
+    + Nested
+  + Two
+  Text
+  #set enum(resume: true)
+  + Three
+  Text
+  #enum(resume: true)[Four]
+
 --- enum-resume-start paged ---
 // An explicit start takes precedence over resuming. Later enumerations resume
 // after it and explicit item numbers carry over, too.

@@ -9,7 +9,7 @@ use crate::diag::{SourceDiagnostic, SourceResult, bail, warning};
 use crate::engine::Engine;
 use crate::foundations::{
     Args, Construct, Content, Context, NativeElement, Packed, Selector, ShowFn, Smart,
-    StyleChain, Styles, cast, elem, scope,
+    StyleChain, Styles, Synthesize, cast, elem, scope,
 };
 use crate::introspection::{History, Introspect, Introspector, Location};
 use crate::layout::{Alignment, Em, HAlignment, Length};
@@ -95,7 +95,7 @@ use crate::model::{
 /// Enumeration items can contain multiple paragraphs and other block-level
 /// content. All content that is indented more than an item's marker becomes
 /// part of that item.
-#[elem(scope, title = "Numbered List", since = "forever", Locatable, Tagged)]
+#[elem(scope, title = "Numbered List", since = "forever", Locatable, Synthesize, Tagged)]
 pub struct EnumElem {
     /// Defines the default @enum.spacing[spacing] of the enumeration. If it is
     /// `{false}`, the items are spaced apart with
@@ -295,13 +295,25 @@ pub struct EnumElem {
     pub children: Vec<Packed<EnumItem>>,
 
     /// The numbers of parent items.
-    ///
-    /// This is not a ghost field so that it is materialized on located
-    /// enumerations, which is how [`EnumResumeIntrospection`] finds out their
-    /// nesting depth.
     #[internal]
     #[fold]
+    #[ghost]
     pub parents: SmallVec<[u64; 4]>,
+
+    /// How many enumerations this one is nested in.
+    ///
+    /// Internal fields are not materialized, so located enumerations carry
+    /// their nesting depth in this field for [`EnumResumeIntrospection`].
+    #[internal]
+    #[synthesized]
+    pub depth: usize,
+}
+
+impl Synthesize for Packed<EnumElem> {
+    fn synthesize(&mut self, _: &mut Engine, styles: StyleChain) -> SourceResult<()> {
+        self.depth = Some(styles.get_cloned(EnumElem::parents).len());
+        Ok(())
+    }
 }
 
 impl EnumElem {
@@ -525,7 +537,6 @@ impl Introspect for EnumResumeIntrospection {
         // Located enumerations are materialized, so their fields can be read
         // without the styles they were realized with.
         let styles = StyleChain::default();
-        let depth = |elem: &Packed<EnumElem>| elem.parents.get_cloned(styles).len();
         let current = current.to_packed::<EnumElem>()?;
 
         // Collect the preceding enumerations that continue each other, up to
@@ -533,7 +544,7 @@ impl Introspect for EnumResumeIntrospection {
         let mut chain = vec![];
         for prev in before.iter().rev() {
             let prev = prev.to_packed::<EnumElem>()?;
-            if depth(prev) != depth(current) {
+            if prev.depth != current.depth {
                 continue;
             }
             chain.push(prev);
