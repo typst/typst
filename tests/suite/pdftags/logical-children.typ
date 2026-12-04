@@ -80,3 +80,17 @@ Some other text.
 ]
 
 Some other text.
+
+--- logical-children-tags-place-page pdftags ---
+#set pdf(standard: "ua-1")
+First paragraph.
+
+#place(scope: "page", bottom + right, dx: -1cm, dy: -1cm)[Corner]
+Second paragraph.
+
+--- logical-children-tags-margin-note pdftags ---
+#set pdf(standard: "ua-1")
+#set page(margin: (right: 3cm))
+Some text#margin-note[A note.] and more text.
+
+Another paragraph.

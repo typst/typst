@@ -29,7 +29,7 @@ use typst_library::foundations::{Content, ContextElem};
 use typst_library::introspection::Location;
 use typst_library::layout::{
     Frame, FrameItem, FrameParent, GridCell, GridElem, GroupItem, HideElem, Inherit,
-    PlaceElem, RepeatElem,
+    MarginNoteElem, PlaceElem, PlacementScope, RepeatElem,
 };
 use typst_library::math::EquationElem;
 use typst_library::model::{
@@ -276,6 +276,7 @@ fn visit_frame(tree: &mut TreeBuilder, frame: &Frame) -> SourceResult<()> {
 /// Currently the frame parent is only set for:
 /// - place elements [`PlaceElem`]
 /// - footnote entries [`FootnoteEntry`]
+/// - margin notes [`MarginNoteElem`]
 /// - broken table/grid cells [`TableCell`]/[`GridCell`]
 fn visit_group_frame(tree: &mut TreeBuilder, group: &GroupItem) -> SourceResult<()> {
     let Some(parent) = group.parent else {
@@ -494,6 +495,8 @@ fn progress_tree_start(tree: &mut TreeBuilder, elem: &Content) -> GroupId {
         push_located(tree, elem, GroupKind::LogicalParent(elem.clone()))
     } else if elem.is::<FootnoteEntry>() || elem.is::<EndnoteEntry>() {
         push_tag(tree, elem, Tag::Note)
+    } else if let Some(_) = elem.to_packed::<MarginNoteElem>() {
+        push_located(tree, elem, GroupKind::LogicalParent(elem.clone()))
     } else if let Some(quote) = elem.to_packed::<QuoteElem>() {
         // TODO: should the attribution be handled somehow?
         if quote.block.val() {
@@ -515,7 +518,7 @@ fn progress_tree_start(tree: &mut TreeBuilder, elem: &Content) -> GroupId {
             no_progress(tree)
         }
     } else if let Some(place) = elem.to_packed::<PlaceElem>() {
-        if place.float.val() {
+        if place.float.val() || place.scope.val() == PlacementScope::Page {
             push_located(tree, elem, GroupKind::LogicalParent(elem.clone()))
         } else {
             no_progress(tree)

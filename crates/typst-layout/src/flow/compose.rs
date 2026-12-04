@@ -10,7 +10,7 @@ use typst_library::introspection::{
     SplitLocator, Tag,
 };
 use typst_library::layout::{
-    Abs, Axes, Dir, FixedAlignment, Fragment, Frame, FrameItem, FrameParent, Inherit,
+    Abs, Axes, Dir, FixedAlignment, Fragment, Frame, FrameParent, Inherit,
     OuterHAlignment, PlacementScope, Point, Region, Regions, Rel, Size,
 };
 use typst_library::model::{
@@ -22,6 +22,7 @@ use typst_utils::{NonZeroExt, Numeric};
 
 use super::distribute::distribute;
 use super::{Config, FlowMode, LineNumberConfig, PlacedChild, Work};
+use crate::find::{find_in_frame, find_in_frame_impl, find_in_frames};
 
 /// A control flow event during layout.
 ///
@@ -377,6 +378,9 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
                 Err(RelayoutStop::Relayout(PlacementScope::Parent)) => {
                     return Err(RelayoutStop::Relayout(ParentScope));
                 }
+                Err(RelayoutStop::Relayout(PlacementScope::Page)) => {
+                    unreachable!("page-scoped placement never floats")
+                }
                 Err(RelayoutStop::Error(error)) => {
                     return Err(RelayoutStop::Error(error));
                 }
@@ -486,6 +490,7 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
         let base = match placed.scope {
             PlacementScope::Column => regions.base(),
             PlacementScope::Parent => self.page_base,
+            PlacementScope::Page => unreachable!("page-scoped placement never floats"),
         };
 
         // Lay out the placed element.
@@ -503,6 +508,7 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
                     .sum();
                 remaining / self.config.columns.count as f64
             }
+            PlacementScope::Page => unreachable!("page-scoped placement never floats"),
         };
 
         // We only require clearance if there is other content.
@@ -534,6 +540,7 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
         let area = match placed.scope {
             PlacementScope::Column => &mut self.column_insertions,
             PlacementScope::Parent => &mut self.page_insertions,
+            PlacementScope::Page => unreachable!("page-scoped placement never floats"),
         };
 
         // Put the float there.
@@ -1158,44 +1165,4 @@ fn layout_line_number(
     frame.translate(Point::with_y(-frame.baseline()));
 
     Ok(frame)
-}
-
-/// Collect all matching elements and their vertical positions in the frame.
-///
-/// On each subframe we encounter, we add that subframe's position to `prev_y`,
-/// until we reach a tag, at which point we add the tag's position and finish.
-/// That gives us the absolute height of the tag from the start of the root
-/// frame.
-fn find_in_frame<T: NativeElement>(frame: &Frame) -> Vec<(Abs, Packed<T>)> {
-    let mut output = vec![];
-    find_in_frame_impl(&mut output, frame, Abs::zero());
-    output
-}
-
-/// Collect all matching elements and their vertical positions in the frames.
-fn find_in_frames<T: NativeElement>(frames: &[Frame]) -> Vec<(Abs, Packed<T>)> {
-    let mut output = vec![];
-    for frame in frames {
-        find_in_frame_impl(&mut output, frame, Abs::zero());
-    }
-    output
-}
-
-fn find_in_frame_impl<T: NativeElement>(
-    output: &mut Vec<(Abs, Packed<T>)>,
-    frame: &Frame,
-    y_offset: Abs,
-) {
-    for (pos, item) in frame.items() {
-        let y = y_offset + pos.y;
-        match item {
-            FrameItem::Group(group) => find_in_frame_impl(output, &group.frame, y),
-            FrameItem::Tag(Tag::Start(elem, _)) => {
-                if let Some(elem) = elem.to_packed::<T>() {
-                    output.push((y, elem.clone()));
-                }
-            }
-            _ => {}
-        }
-    }
 }

@@ -8,11 +8,11 @@ use crate::diag::{HintedStrResult, SourceResult, bail};
 use crate::engine::Engine;
 use crate::foundations::{
     Args, Array, Cast, CastInfo, Construct, Content, Dict, Fold, FromValue, IntoValue,
-    NativeElement, Reflect, Set, Smart, Value, cast, dict, elem,
+    NativeElement, Reflect, Set, Smart, Value, cast, dict, elem, scope,
 };
 use crate::layout::{
-    Abs, Alignment, FlushElem, HAlignment, Length, OuterVAlignment, Ratio, Rel, Sides,
-    SpecificAlignment,
+    Abs, Alignment, FlushElem, HAlignment, Length, OuterVAlignment, PageNextElem,
+    PageThisElem, Ratio, Rel, Sides, SpecificAlignment,
 };
 use crate::model::Numbering;
 use crate::text::LocalName;
@@ -50,7 +50,7 @@ use crate::visualize::Paint;
 /// instead configure the @page.header[`header`], @page.footer[`footer`],
 /// @page.background[`background`], and @page.foreground[`foreground`]
 /// properties with a set rule.
-#[elem(since = "forever", Construct)]
+#[elem(scope, since = "forever", Construct)]
 pub struct PageElem {
     /// A standard paper size to set width and height.
     ///
@@ -505,6 +505,15 @@ pub struct PageElem {
     #[external]
     #[required]
     pub body: Content,
+}
+
+#[scope]
+impl PageElem {
+    #[elem]
+    type PageThisElem;
+
+    #[elem]
+    type PageNextElem;
 }
 
 impl Construct for PageElem {

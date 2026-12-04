@@ -1,7 +1,9 @@
 //! Layout of content into a [`PagedDocument`].
 
+mod adjust;
 mod collect;
 mod finalize;
+mod notes;
 mod run;
 
 use comemo::{Track, Tracked, TrackedMut};

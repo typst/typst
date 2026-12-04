@@ -1,6 +1,7 @@
 //! Typst's layout engine.
 
 mod document;
+mod find;
 mod flow;
 mod form;
 mod grid;
@@ -10,6 +11,7 @@ mod introspect;
 mod lists;
 mod math;
 mod modifiers;
+mod overlay;
 mod pad;
 mod pages;
 mod repeat;

@@ -90,6 +90,8 @@ e3874ccf47ebeccaacb21c332a2044cd list-tags-wide-with-nested-list
 cae2c891243e1ea9d26281971b2b96ae logical-children-tags-decorations-in-broken-grid-cell
 f341a9c41f5d6b0640dc00792f664c46 logical-children-tags-hide-around-footnote
 2ee14c0faf6a0c21914ad7892411d881 logical-children-tags-hide-around-place
+19088cf2dcca969a1b4336bba4c7def8 logical-children-tags-margin-note
+25231cf4ddf982c1de945084f61504ec logical-children-tags-place-page
 4a26e6866ba3a68893f95cfe8416013a logical-children-tags-underline-around-footnote
 3003cff4123e7089e12273cfdd01cfdc logical-children-tags-underline-around-place
 fc3c9a90414a4b2bfc2107147d62f0e4 outline-spacing

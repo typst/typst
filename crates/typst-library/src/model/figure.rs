@@ -185,7 +185,8 @@ pub struct FigureElem {
     /// Set this to `{"parent"}` to create a full-width figure in a two-column
     /// document.
     ///
-    /// Has no effect if `placement` is `{none}`.
+    /// Has no effect if `placement` is `{none}`. The `{"page"}` scope is not
+    /// available for figures.
     ///
     /// ```example
     /// #set page(height: 250pt, columns: 2)
