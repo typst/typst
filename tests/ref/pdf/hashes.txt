@@ -224,6 +224,12 @@ ee1de403b0e1ddeafafecd30a1b653aa enum-numbering-pattern
 1f6f595ee420099088535fb939a6436d enum-numbering-reversed-overridden
 a2ef4a899f7a02ccae7a3fee4928b47f enum-numbering-too-high
 9fb7cf2c6a8f6e48d44ec081e21bd6af enum-par
+c2632e219788853336c4d61f65583fa8 enum-resume
+ed211f405619fbd26242afaf6a658003 enum-resume-chain
+33803498201b207a7d56a1d31ffd2640 enum-resume-nested
+fe378bde22d1f9d8ac65a9d2bb9f338b enum-resume-reversed
+7bf2cea3fd840e0ed8e614886ae9125f enum-resume-start
+81876d9f850e3f149f6934a52de82b90 enum-resume-without-predecessor
 22759ca9437474543ad94b7e6c0a539c enum-syntax-at-start
 ee256bd8fcf94b5b546ff9d345584e19 enum-syntax-edge-cases
 60f6938a6eb82371b2c2f2a42567c7a2 enum-syntax-number-length

@@ -283,3 +283,70 @@ a + 0.
 + #text(48pt)[E]
 + #block(inset: 10pt, stroke: red)[Hello world!]
 + #rect[Hello world!]
+
+--- enum-resume paged html ---
++ Preheat the oven
++ Grease the pan
+
+Prepare the batter.
+
+#set enum(resume: true)
++ Pour in the batter
++ Bake
+
+Let it cool.
+
++ Serve
+
+--- enum-resume-without-predecessor paged ---
+// Without a preceding enumeration, numbering starts as usual.
+#set enum(resume: true)
++ First
++ Second
+
+--- enum-resume-nested paged ---
+// Nested enumerations continue the closest preceding one on the same level,
+// and enumerations on other levels in between don't interrupt.
++ Top
+  + Nested
+  + Nested
++ Top
+  #set enum(resume: true)
+  + Continued
+
+Text
+
+#enum(resume: true)[Continued top][Continued top]
+
+--- enum-resume-start paged ---
+// An explicit start takes precedence over resuming. Later enumerations resume
+// after it and explicit item numbers carry over, too.
++ One
++ Two
+
+#enum(start: 10, resume: true)[Ten][Eleven]
+
+#set enum(resume: true)
++ Twelve
+7. Seven
++ Eight
+
+Text
+
++ Nine
+
+--- enum-resume-reversed paged ---
+// A reversed enumeration continues counting down.
+#set enum(reversed: true)
+#enum(start: 5)[Five][Four][Three]
+
+#enum(resume: true)[Two][One]
+
+--- enum-resume-chain paged ---
+// A long chain of resumed enumerations converges.
+#set enum(resume: true)
+#for i in range(8) [
+  + Item
+  #parbreak()
+  Text
+]
