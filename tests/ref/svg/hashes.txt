@@ -1230,6 +1230,7 @@ fcc6209da8cdc4f4995f7c8065b00f7a math-font-covers
 349739138759d5dc0b3e202240f79bf0 math-font-features
 12b8d62fa6bfc65a2ef97d154c898ec3 math-font-features-switch
 4eaeb1313a9fb7b3fffc14a54f214645 math-font-switch
+d948c0c69e60d0922d43c391c3ce4650 math-font-tofu-warning
 083d32ef7d199e45acc429a1acf1e0cf math-font-warning
 3e35d3e4f93589e86000c1c54cf65a0e math-frac-associativity
 b137bccdf722409b2168a504d2d6b8e6 math-frac-baseline

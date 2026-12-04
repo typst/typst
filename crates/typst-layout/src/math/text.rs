@@ -56,6 +56,7 @@ pub fn layout_number(
     let mut fragments = vec![];
     for c in text.chars() {
         if let Some(glyph) = GlyphFragment::synthetic(ctx.engine, styles, c, span) {
+            ctx.record_tofu(&glyph, styles, span);
             fragments.push(glyph.into());
         }
     }
@@ -112,6 +113,7 @@ pub fn layout_glyph(
         props,
         item.class,
     ) {
+        ctx.record_tofu(&glyph, styles, props.span);
         if glyph.class == MathClass::Large {
             // TeXbook p 155. Large operators are always vertically centered on
             // the axis.

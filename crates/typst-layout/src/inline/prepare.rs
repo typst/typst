@@ -109,7 +109,7 @@ pub fn prepare<'a>(
         cursor = end;
     }
 
-    warn_tofus(engine, &items, &spans);
+    warn_text_tofus(engine, &items, &spans);
 
     // Build the mapping from byte to item indices.
     let mut indices = Vec::with_capacity(text.len());
@@ -132,33 +132,55 @@ pub fn prepare<'a>(
     })
 }
 
-/// Emits one warning per source text node listing the characters that no font
-/// could render and that thus show up as tofus.
-fn warn_tofus(engine: &mut Engine, items: &[(Range, Item)], spans: &SpanMapper) {
+/// Warns about the tofus in the shaped text items.
+fn warn_text_tofus(engine: &mut Engine, items: &[(Range, Item)], spans: &SpanMapper) {
+    let tofus = items.iter().filter_map(|(_, item)| item.text()).flat_map(|shaped| {
+        let fallback = shaped.styles.get(TextElem::fallback);
+        // Mandatory breaks are trimmed before lines are shaped, so their
+        // tofus never show up.
+        shaped
+            .glyphs
+            .all()
+            .iter()
+            .filter(|g| g.is_tofu() && !is_mandatory_break(g.c))
+            .map(move |g| Tofu {
+                span: spans.span_at(g.range.start).0,
+                offset: g.range.start,
+                c: g.c,
+                fallback,
+            })
+    });
+    warn_tofus(engine, tofus);
+}
+
+/// A character that no font could render and that thus shows up as a tofu.
+pub struct Tofu {
+    /// The span of the source node the character stems from.
+    pub span: Span,
+    /// The character's offset, which determines the order of the listing.
+    pub offset: usize,
+    /// The character itself.
+    pub c: char,
+    /// Whether font fallback was enabled.
+    pub fallback: bool,
+}
+
+/// Emits one warning per source node listing the characters that no font
+/// could render.
+pub fn warn_tofus(engine: &mut Engine, tofus: impl IntoIterator<Item = Tofu>) {
     struct Tofus {
         span: Span,
         fallback: bool,
-        /// The characters along with their text offsets.
+        /// The characters along with their offsets.
         chars: Vec<(usize, char)>,
     }
 
     // Consecutive tofus mostly share a span, so search from the back.
     let mut groups: Vec<Tofus> = vec![];
-    for (_, item) in items {
-        let Item::Text(shaped) = item else { continue };
-        // Mandatory breaks are trimmed before lines are shaped, so their
-        // tofus never show up.
-        let tofus = shaped.glyphs.all().iter().filter(|g| g.is_tofu());
-        for glyph in tofus.filter(|g| !is_mandatory_break(g.c)) {
-            let span = spans.span_at(glyph.range.start).0;
-            let tofu = (glyph.range.start, glyph.c);
-            match groups.iter_mut().rfind(|group| group.span == span) {
-                Some(group) => group.chars.push(tofu),
-                None => {
-                    let fallback = shaped.styles.get(TextElem::fallback);
-                    groups.push(Tofus { span, fallback, chars: vec![tofu] });
-                }
-            }
+    for Tofu { span, offset, c, fallback } in tofus {
+        match groups.iter_mut().rfind(|group| group.span == span) {
+            Some(group) => group.chars.push((offset, c)),
+            None => groups.push(Tofus { span, fallback, chars: vec![(offset, c)] }),
         }
     }
 

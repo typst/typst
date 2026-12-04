@@ -38,13 +38,14 @@ use self::accent::layout_accent;
 use self::cancel::layout_cancel;
 use self::fenced::layout_fenced;
 use self::fraction::{layout_fraction, layout_skewed_fraction};
-use self::fragment::{FrameFragment, MathFragment};
+use self::fragment::{FrameFragment, GlyphFragment, MathFragment};
 use self::line::layout_line;
 use self::radical::layout_radical;
 use self::run::{MathFragmentsExt, MathRun, MathRunFrameBuilder, layout_multiline};
 use self::scripts::{layout_primes, layout_scripts};
 use self::table::layout_table;
 use self::text::{layout_glyph, layout_number, layout_text};
+use crate::inline::{Tofu, warn_tofus};
 
 /// Layout an inline equation (in a paragraph).
 #[typst_macros::time(span = elem.span())]
@@ -73,6 +74,7 @@ pub fn layout_equation_inline(
     } else {
         vec![InlineItem::Frame(ctx.layout_into_fragment(&item, styles)?.into_frame())]
     };
+    ctx.finish();
 
     // An empty equation should have a height, so we still create a frame
     // (which is then resized in the loop).
@@ -133,6 +135,7 @@ pub fn layout_equation_block(
     } else {
         ctx.layout_into_fragments(&item, styles)?.into_frame().into()
     };
+    ctx.finish();
     let width = full_equation_builder.size.x;
 
     let equation_builders = if styles.get(BlockElem::breakable) {
@@ -368,6 +371,7 @@ struct MathContext<'v, 'e> {
     // Mutable.
     fonts_stack: Vec<FontInstance>,
     fragments: MathRun,
+    tofus: Vec<Tofu>,
 }
 
 impl<'v, 'e> MathContext<'v, 'e> {
@@ -378,7 +382,22 @@ impl<'v, 'e> MathContext<'v, 'e> {
             region: Region::new(base, Axes::splat(false)),
             fonts_stack: vec![font],
             fragments: vec![],
+            tofus: vec![],
         }
+    }
+
+    /// Records the glyph's character if no font could render it.
+    fn record_tofu(&mut self, glyph: &GlyphFragment, styles: StyleChain, span: Span) {
+        if let Some(c) = glyph.tofu() {
+            let fallback = styles.get(TextElem::fallback);
+            let offset = self.tofus.len();
+            self.tofus.push(Tofu { span, offset, c, fallback });
+        }
+    }
+
+    /// Emits the warnings collected during layout.
+    fn finish(self) {
+        warn_tofus(self.engine, self.tofus);
     }
 
     /// Get the current base font.

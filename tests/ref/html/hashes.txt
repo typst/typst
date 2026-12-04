@@ -232,7 +232,6 @@ b9af9dacaeb933c3975829546a14ee6f math-equation-numbering
 a038ed65a536d1fc0d04e94d1c4a1e0d math-equation-show-rule
 aa8afabd2f89b78bea73c41860e00bc4 math-font-covers
 5f3ee9bcbaad1e5d14a4e524fbed5e03 math-font-fallback
-dc0b7d3a54f848b29f43855c210ecae3 math-font-fallback-class
 ceff2e8d875c62a48e879aead3d2aa06 math-font-features
 b608bb8bb4847c46f1686e11e35782b6 math-font-features-switch
 8d7a75b20e522ec521da054f1b7174c0 math-font-switch

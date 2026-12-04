@@ -251,6 +251,19 @@ impl GlyphFragment {
         self.size.y - self.ascent()
     }
 
+    /// The character that no font could render, if this glyph is a tofu.
+    ///
+    /// Shaping only keeps the notdef glyph (id 0) when all fonts, including
+    /// fallback fonts, were exhausted.
+    pub fn tofu(&self) -> Option<char> {
+        self.item
+            .glyphs
+            .iter()
+            .any(|g| g.id == 0)
+            .then(|| self.item.text.chars().next())
+            .flatten()
+    }
+
     pub(super) fn into_frame(self) -> Frame {
         let mut frame = Frame::soft(self.size);
         frame.set_baseline(self.baseline());

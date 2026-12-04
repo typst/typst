@@ -70,10 +70,18 @@ $ x + y = z $
 // Error: 1-39 no font could be found
 $ brace.stroked.l -1 brace.stroked.r $
 
---- math-font-fallback-class paged html ---
+--- math-font-fallback-class paged ---
 // Test that math class is preserved even when the result is a tofu.
 #show math.equation: set text(font: "Garamond-Math", fallback: false)
+// Warning: 3-18 no font could render "⦃" (U+2983)
+// Hint: 3-18 font fallback is disabled, enabling it might help
+// Warning: 22-37 no font could render "⦄" (U+2984)
+// Hint: 22-37 font fallback is disabled, enabling it might help
 $ brace.stroked.l -1 brace.stroked.r $
+// Warning: 6-21 no font could render "⦃" (U+2983)
+// Hint: 6-21 font fallback is disabled, enabling it might help
+// Warning: 25-40 no font could render "⦄" (U+2984)
+// Hint: 25-40 font fallback is disabled, enabling it might help
 $ lr(brace.stroked.l -1 brace.stroked.r) $
 
 --- math-optical-size-nested-scripts paged html ---
@@ -137,3 +145,17 @@ $ "..." $
 --- issue-8261-string-as-non-numeric paged html ---
 // Testing that various "bogus" strings produce `<mtext>` in MathML, not `<mn>`
 $ "1..1" ".1.1" "1.1." "1..1..1" "1.1.1" ".." $
+
+--- math-font-tofu-warning paged ---
+// Test that characters no font can render are reported in math.
+// Warning: 3-4 no font could render "ዲ" (U+12F2)
+// Hint: 3-4 add a font that covers these characters to the font list
+// Warning: 7-8 no font could render "ዲ" (U+12F2)
+// Hint: 7-8 add a font that covers these characters to the font list
+// Warning: 9-10 no font could render "ሞ" (U+121E)
+// Hint: 9-10 add a font that covers these characters to the font list
+// Warning: 11-12 no font could render "ዲ" (U+12F2)
+// Hint: 11-12 add a font that covers these characters to the font list
+// Warning: 15-18 no font could render "ሞ" (U+121E)
+// Hint: 15-18 add a font that covers these characters to the font list
+$ ዲ + ዲ ሞ_ዲ + "ሞ" + 1 $

@@ -1236,6 +1236,7 @@ afd72c6f55ed65c23db960bf7634e399 math-font-fallback
 f5367058421c08b68f5ed4be83977dad math-font-features
 efc1ccdfefdc816d4ce67285a9287f06 math-font-features-switch
 a8c7d33677e136eee72b426eb86b8f19 math-font-switch
+d06e6d58d53568d8344e73df2f547b5d math-font-tofu-warning
 28812ffd55138928cc3c1f79cab9201b math-font-warning
 bb98a4834ea0bfb48aaa82743ba3769d math-frac-associativity
 e2a51dc286d30e6d8ce7616c0547787c math-frac-baseline
