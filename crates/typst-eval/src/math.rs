@@ -1,10 +1,11 @@
 use ecow::eco_format;
-use typst_library::diag::{At, SourceResult};
+use typst_library::diag::{At, SourceResult, warning};
 use typst_library::foundations::{Content, NativeElement, Symbol, SymbolElem, Value};
 use typst_library::math::{
     AlignPointElem, AttachElem, EquationElem, FracElem, LrElem, PrimesElem, RootElem,
 };
 use typst_library::text::TextElem;
+use typst_syntax::SyntaxKind;
 use typst_syntax::ast::{self, AstNode};
 
 use crate::{Eval, Vm};
@@ -151,6 +152,7 @@ impl Eval for ast::MathAttach<'_> {
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
         let base = self.base().eval_display(vm)?;
         let mut elem = AttachElem::new(base);
+        warn_missing_attachments(vm, self);
 
         if let Some(expr) = self.top() {
             elem.t.set(Some(expr.eval_display(vm)?));
@@ -167,6 +169,37 @@ impl Eval for ast::MathAttach<'_> {
         }
 
         Ok(elem.pack())
+    }
+}
+
+/// Warns about attachment operators without an operand. The parser leaves a
+/// line break or alignment point after an attachment operator alone instead of
+/// attaching it: `$a_ \ b$`.
+fn warn_missing_attachments(vm: &mut Vm, attach: ast::MathAttach) {
+    // Embedded code expressions start with a hash outside of the expression.
+    let mut children = attach
+        .to_untyped()
+        .children()
+        .filter(|n| !n.kind().is_trivia() && n.kind() != SyntaxKind::Hash);
+    while let Some(child) = children.next() {
+        let script = match child.kind() {
+            SyntaxKind::Underscore => "subscript",
+            SyntaxKind::Hat => "superscript",
+            _ => continue,
+        };
+        if children
+            .clone()
+            .next()
+            .is_none_or(|next| next.cast::<ast::Expr>().is_none())
+        {
+            vm.engine.sink.warn(warning!(
+                child.span(),
+                "missing {script}";
+                hint: "line breaks and alignment points are not attached";
+                hint: "to display the operator as text, escape it: `\\{}`",
+                    child.leaf_text();
+            ));
+        }
     }
 }
 

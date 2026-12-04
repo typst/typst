@@ -163,9 +163,11 @@ d17cfe6ce8f30ff1b59929679d31ed0f math-align-aligned-in-source
 411271e25af223edfcc3b76b97159190 math-align-wider-first-column
 900113e594386f7551cfd969870a6fb4 math-at-par-end
 1a5cdeaec63a7252c851b6f024cbfc50 math-at-par-start
+5815685dcb74430ae6cffee67c16867b math-attach-align-point
 b7d6ba97dcafabe29173da826e25ec0c math-attach-default-placement
 23e62413cab17006bc9e60f213103ecb math-attach-descender-collision
 a7b51372d828f112ff9214ebc00d824f math-attach-double-chain
+37718b6e53e9c4845016577e71903a7e math-attach-embedded-code-no-warning
 d7d158ec72cdeddf85cf190a179cdaa9 math-attach-followed-by-func-call
 d9f299b00172d6b893537078aa654142 math-attach-force-scripts-and-limits
 2cb2fdf5dbb15971abad8024e42da4bc math-attach-high
@@ -176,6 +178,7 @@ d40e0830494ae97086adde098f459932 math-attach-kerning-mixed
 2c6b85889117bb727f1fa7d5fd008e4b math-attach-large-operator
 c8ac20508dde137cf0185d10aae00242 math-attach-limit
 86f146a5ecfccb082a34dbc2af9dfec6 math-attach-limit-long
+323368fe8923bc418b088e7743856d8c math-attach-linebreak
 a1885c32e329c19097b35739551a5657 math-attach-mixed
 594bbfeda7b19feb83fc0cd3309c8c9b math-attach-nested
 18c45db28d043c69a68ec9e6a50dc0f1 math-attach-nested-base
