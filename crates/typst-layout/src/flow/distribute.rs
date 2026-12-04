@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use ecow::EcoVec;
 use typst_library::diag::{SourceDiagnostic, SourceResult};
+use typst_library::foundations::Smart;
 use typst_library::introspection::Tag;
 use typst_library::layout::{
     Abs, Axes, FixedAlignment, Fr, Frame, FrameItem, PlacementScope, Point, Region,
@@ -9,7 +10,7 @@ use typst_library::layout::{
 };
 use typst_utils::Numeric;
 
-use super::compose::{Composer, InsertionStop, Migration, RelayoutStop};
+use super::compose::{Composer, InsertionStop, Migration, RelayoutStop, wrap_gap};
 use super::{
     Child, LineChild, MultiChild, MultiSpill, ParChild, ParLayout, ParSpill, PlacedChild,
     SingleChild, Work,
@@ -73,6 +74,11 @@ impl Zone {
     /// Whether the zone overlaps the vertical range from `top` to `bottom`.
     fn overlaps(&self, top: Abs, bottom: Abs) -> bool {
         self.top < bottom && self.bottom > top
+    }
+
+    /// Whether the zone reaches from `y` or above to below `y`.
+    fn covers(&self, y: Abs) -> bool {
+        self.top <= y && self.bottom > y
     }
 }
 
@@ -138,6 +144,7 @@ pub fn distribute(
         target: balancing_target,
         grid,
         zones,
+        wrap_bottom: -Abs::inf(),
         sticky: None,
         stickable: None,
     };
@@ -172,6 +179,9 @@ struct Distributor<'a, 'b, 'x, 'y, 'z> {
     grid: Option<Grid>,
     /// Areas at the edges of the region that in-flow content keeps clear of.
     zones: Vec<Zone>,
+    /// The bottom of the lowest float that text wraps around and that was
+    /// placed in the flow, so that the region's frame encloses it.
+    wrap_bottom: Abs,
     /// A snapshot which can be restored to migrate a suffix of sticky blocks to
     /// the next region.
     sticky: Option<DistributionSnapshot<'a, 'b>>,
@@ -203,6 +213,7 @@ struct DistributionSnapshot<'a, 'b> {
     items: usize,
     used: Size,
     zones: usize,
+    wrap_bottom: Abs,
 }
 
 /// A laid out item in a distribution.
@@ -213,8 +224,9 @@ enum Item<'a, 'b> {
     Abs(Abs, u8),
     /// Fractional spacing or a fractional block.
     Fr(Fr, u8, Option<&'b SingleChild<'a>>),
-    /// A frame for a laid out line or block.
-    Frame(Frame, Axes<FixedAlignment>),
+    /// A frame for a laid out line or block and the space it keeps clear of
+    /// at the region's edges.
+    Frame(Frame, Axes<FixedAlignment>, Gap),
     /// A frame for an absolutely (not floatingly) placed child.
     Placed(Frame, &'b PlacedChild<'a>),
 }
@@ -225,7 +237,7 @@ impl Item<'_, '_> {
     fn migratable(&self) -> bool {
         match self {
             Self::Tag(_) => true,
-            Self::Frame(frame, _) => {
+            Self::Frame(frame, _, _) => {
                 frame.size().is_zero()
                     && frame.items().all(|(_, item)| {
                         matches!(item, FrameItem::Link(_, _) | FrameItem::Tag(_))
@@ -270,7 +282,10 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             Child::Tag(tag) => self.tag(tag),
             Child::Rel(amount, weakness) => self.rel(*amount, *weakness),
             Child::Fr(fr, weakness) => self.fr(*fr, *weakness),
-            Child::Line(line) => self.line(line)?,
+            Child::Line(line) => {
+                self.clear(line.frame.height())?;
+                self.line(line)?;
+            }
             Child::Par(par) => self.par(par)?,
             Child::Single(single) => self.single(single)?,
             Child::Multi(multi) => self.multi(multi)?,
@@ -597,16 +612,37 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             return Err(Stop::Finish(Finish::Soft));
         }
 
-        self.frame(line.frame.clone(), line.align, false, false)
+        self.frame(line.frame.clone(), line.align, Gap::default(), false, false)
     }
 
     /// Processes an unbreakable block.
     fn single(&mut self, single: &'b SingleChild<'a>) -> Result<(), Stop> {
         // Lay out the block.
-        let frame = single.layout(
+        let mut frame = single.layout(
             self.composer.engine,
             Region::new(self.regions.base(), self.regions.expand),
         )?;
+
+        // Next to zones, the block becomes narrower. As its height depends on
+        // its width, it may then reach next to other zones, so it is laid out
+        // anew until it fits or a few attempts were made.
+        let mut gap = Gap::default();
+        if single.fr.is_none() && !self.zones.is_empty() {
+            for _ in 0..MAX_PAR_FITS {
+                let top = self.used.y + self.grid_shift(&frame);
+                let needed = self.gap_at(top, top + frame.height());
+                if needed == gap {
+                    break;
+                }
+                gap = needed;
+                let mut base = self.regions.base();
+                base.x = (base.x - gap.left - gap.right).max(Abs::zero());
+                frame = single.layout(
+                    self.composer.engine,
+                    Region::new(base, self.regions.expand),
+                )?;
+            }
+        }
 
         // Handle fractionally sized blocks.
         if let Some(fr) = single.fr {
@@ -629,12 +665,20 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             return Err(Stop::Finish(Finish::Soft));
         }
 
-        self.frame(frame, single.align, single.sticky, false)
+        self.frame(frame, single.align, gap, single.sticky, false)
     }
 
     /// Processes a breakable block.
     fn multi(&mut self, multi: &'b MultiChild<'a>) -> Result<(), Stop> {
+        // A breakable block becomes narrower next to zones if it fits beside
+        // them in full. Otherwise, it keeps clear of zones by moving below
+        // them and breaking before the next one.
+        if !self.zones.is_empty() && self.multi_beside(multi)? {
+            return Ok(());
+        }
+        self.clear(Abs::zero())?;
         let mut pod = self.regions;
+        pod.size.y.set_min(self.next_zone());
 
         // For column balancing, reduce the region size for layout.
         if let Some(lim) = self.target {
@@ -670,7 +714,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             return Err(Stop::Finish(Finish::Soft));
         }
 
-        self.frame(frame, multi.align, multi.sticky, true)?;
+        self.frame(frame, multi.align, Gap::default(), multi.sticky, true)?;
 
         // If the block didn't fully fit into the current region, save it into
         // the `spill` and finish the region.
@@ -683,9 +727,59 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         Ok(())
     }
 
+    /// Distributes a breakable block narrower next to the zones it lands next
+    /// to, if it ends beside them without breaking. Returns whether it did.
+    fn multi_beside(&mut self, multi: &'b MultiChild<'a>) -> Result<bool, Stop> {
+        let mut pod = self.regions;
+        if let Some(lim) = self.target {
+            pod.size.y.set_min(lim - self.used.y);
+        }
+        if pod.is_full() {
+            return Ok(false);
+        }
+
+        let mut gap = Gap::default();
+        let (mut frame, mut spill) = multi.layout(self.composer.engine, pod)?;
+        for _ in 0..MAX_PAR_FITS {
+            let top = self.used.y + self.grid_shift(&frame);
+            let needed = self.gap_at(top, top + frame.height());
+            if needed == gap {
+                break;
+            }
+            gap = needed;
+            pod.size.x = (self.regions.size.x - gap.left - gap.right).max(Abs::zero());
+            (frame, spill) = multi.layout(self.composer.engine, pod)?;
+        }
+
+        let shift = self.grid_shift(&frame);
+        let top = self.used.y + shift;
+        let bottom = top + frame.height();
+        let beside = self
+            .zones
+            .iter()
+            .filter(|zone| zone.overlaps(top, bottom))
+            .any(|zone| zone.bottom >= bottom);
+        if gap.is_zero()
+            || spill.is_some()
+            || !beside
+            || self.gap_at(top, bottom) != gap
+            || !self.fits(shift + frame.height())
+        {
+            return Ok(false);
+        }
+
+        self.frame(frame, multi.align, gap, multi.sticky, true)?;
+        Ok(true)
+    }
+
     /// Processes spillover from a breakable block.
     fn multi_spill(&mut self, spill: MultiSpill<'a, 'b>) -> Result<(), Stop> {
+        if let Err(stop) = self.clear(Abs::zero()) {
+            self.composer.work.spill = Some(spill);
+            return Err(stop);
+        }
         let mut pod = self.regions;
+        pod.size.y.set_min(self.next_zone());
 
         // For column balancing, reduce the region size for layout.
         if let Some(lim) = self.target {
@@ -714,7 +808,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             (frame, rest) = spill.layout(self.composer.engine, pod)?;
         }
         let spill = rest;
-        self.frame(frame, align, false, true)?;
+        self.frame(frame, align, Gap::default(), false, true)?;
 
         // If there's still more, save it into the `spill` and finish the
         // region.
@@ -731,6 +825,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         &mut self,
         frame: Frame,
         align: Axes<FixedAlignment>,
+        gap: Gap,
         sticky: bool,
         breakable: bool,
     ) -> Result<(), Stop> {
@@ -789,15 +884,55 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
 
         // Push an item for the frame.
         self.use_height(frame.height());
-        self.used.x.set_max(frame.width());
+        self.used.x.set_max(gap.left + frame.width() + gap.right);
         self.flush_tags();
-        self.items.push(Item::Frame(frame, align));
+        self.items.push(Item::Frame(frame, align, gap));
         Ok(())
+    }
+
+    /// Moves down below the zones that content spanning `height` from the
+    /// current position would land next to.
+    fn clear(&mut self, height: Abs) -> Result<(), Stop> {
+        let mut y = self.used.y;
+        while let Some(bottom) = self
+            .zones
+            .iter()
+            .filter(|zone| zone.covers(y) || zone.overlaps(y, y + height))
+            .map(|zone| zone.bottom)
+            .max()
+            .filter(|&bottom| bottom > y)
+        {
+            y = bottom;
+        }
+
+        let amount = y - self.used.y;
+        if amount <= Abs::zero() {
+            return Ok(());
+        }
+        if !self.fits(amount) && self.regions.may_progress() {
+            return Err(Stop::Finish(Finish::Soft));
+        }
+        self.use_height(amount);
+        self.items.push(Item::Abs(amount, 0));
+        Ok(())
+    }
+
+    /// The space from the current position to the top of the next zone below
+    /// it.
+    fn next_zone(&self) -> Abs {
+        self.zones
+            .iter()
+            .filter(|zone| zone.top > self.used.y)
+            .map(|zone| zone.top - self.used.y)
+            .min()
+            .unwrap_or(Abs::inf())
     }
 
     /// Processes an absolutely or floatingly placed child.
     fn placed(&mut self, placed: &'b PlacedChild<'a>) -> Result<(), Stop> {
-        if placed.float {
+        if placed.wrap && placed.align_y == Smart::Custom(None) {
+            self.wrap(placed)?;
+        } else if placed.float {
             // If the element is floatingly placed, let the composer handle it.
             // It might require relayout because the area available for
             // distribution shrinks. We make the spacing occupied by weak
@@ -824,6 +959,41 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             self.flush_tags();
             self.items.push(Item::Placed(frame, placed));
         }
+        Ok(())
+    }
+
+    /// Processes a float that text wraps around and that has no vertical
+    /// alignment. It starts at the current position, unless it doesn't fit
+    /// there. Then, the composer puts it at the top of the next column.
+    fn wrap(&mut self, placed: &'b PlacedChild<'a>) -> Result<(), Stop> {
+        if !self.composer.work.floats.is_empty() {
+            self.composer.work.floats.push(placed);
+            return Ok(());
+        }
+
+        let frame = placed.layout(self.composer.engine, self.regions.base())?;
+        if !self.regions.size.y.fits(frame.height()) && self.regions.may_progress() {
+            self.composer.work.floats.push(placed);
+            return Ok(());
+        }
+
+        self.composer.footnotes(
+            &self.regions,
+            &frame,
+            Abs::zero(),
+            false,
+            Migration::ALLOW,
+        )?;
+
+        let top = self.used.y;
+        self.zones.push(Zone {
+            top,
+            bottom: top + frame.height() + placed.clearance,
+            gap: wrap_gap(placed, &frame),
+        });
+        self.wrap_bottom.set_max(top + frame.height());
+        self.flush_tags();
+        self.items.push(Item::Placed(frame, placed));
         Ok(())
     }
 
@@ -874,6 +1044,13 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         }
 
         self.trim_spacing();
+
+        // The region encloses the floats that text wraps around.
+        if self.used.y < self.wrap_bottom {
+            let amount = self.wrap_bottom - self.used.y;
+            self.items.push(Item::Abs(amount, 0));
+            self.used.y += amount;
+        }
 
         let used_height_without_fr = self.used.y;
 
@@ -949,10 +1126,11 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
                     }
                     offset += length;
                 }
-                Item::Frame(frame, align) => {
+                Item::Frame(frame, align, gap) => {
                     ruler = ruler.max(align.y);
 
-                    let x = align.x.position(size.x - frame.width());
+                    let free_x = size.x - gap.left - gap.right - frame.width();
+                    let x = gap.left + align.x.position(free_x);
                     let y = offset + snap(ruler.position(free));
                     let pos = Point::new(x, y);
                     offset += frame.height();
@@ -1001,6 +1179,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             items: self.items.len(),
             used: self.used,
             zones: self.zones.len(),
+            wrap_bottom: self.wrap_bottom,
         }
     }
 
@@ -1010,6 +1189,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         self.items.truncate(snapshot.items);
         self.used = snapshot.used;
         self.zones.truncate(snapshot.zones);
+        self.wrap_bottom = snapshot.wrap_bottom;
     }
 }
 

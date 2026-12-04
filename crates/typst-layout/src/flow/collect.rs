@@ -279,8 +279,30 @@ impl<'a> Collector<'a, '_, '_> {
         let align_y = alignment.map(|align| align.y().map(|y| y.resolve(styles)));
         let scope = elem.scope.get(styles);
         let float = elem.float.get(styles);
+        let wrap = elem.wrap.get(styles);
+
+        if wrap {
+            if !float {
+                bail!(
+                    elem.span(),
+                    "text can only wrap around floating placement";
+                    hint: "you can enable floating placement with `place(float: true, ..)`";
+                );
+            }
+            if scope != PlacementScope::Column {
+                bail!(elem.span(), "wrapping placement must be column-scoped");
+            }
+            if align_x == FixedAlignment::Center {
+                bail!(
+                    elem.span(),
+                    "wrapping placement must be aligned to the left or right";
+                    hint: "text only flows around one side of the placed content";
+                );
+            }
+        }
 
         match (float, align_y) {
+            (true, Smart::Custom(None)) if wrap => {}
             (true, Smart::Custom(None | Some(FixedAlignment::Center))) => bail!(
                 elem.span(),
                 "vertical floating placement must be `auto`, `top`, or `bottom`"
@@ -326,6 +348,7 @@ impl<'a> Collector<'a, '_, '_> {
             align_y,
             scope,
             float,
+            wrap,
             clearance,
             delta,
             elem,
@@ -754,6 +777,7 @@ pub struct PlacedChild<'a> {
     pub align_y: Smart<Option<FixedAlignment>>,
     pub scope: PlacementScope,
     pub float: bool,
+    pub wrap: bool,
     pub clearance: Abs,
     pub delta: Axes<Rel<Abs>>,
     elem: &'a Packed<PlaceElem>,

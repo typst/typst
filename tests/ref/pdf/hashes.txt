@@ -1815,6 +1815,16 @@ f68053efc6e036e2365b44b98a7a9952 place-flush
 2959d0abfdb8a213b87431d37e664e8e place-page-relative-size
 99fdc2c7babe7ba9cfed4497661601ad place-page-styled
 d7dbd084bc474f933a564a77115ae06b place-top-left-in-box
+ce48ee9cb765e5ab24673a9ea26198ca place-wrap-across-pages
+7ffd75e8dea5b89b6f0e5ecb009428ea place-wrap-baseline-grid
+bc56cf2d544adbed4083ab5745b6c39e place-wrap-blocks
+20a588700355996d2bd42d04b9c2f08a place-wrap-both-sides
+fe310c95eacde4e54289d8f345ed6834 place-wrap-bottom
+6d7ff4fe7dc503d32ea0b29d8d066385 place-wrap-here
+a9337ecfa523453c2c9c0ea5c4f46613 place-wrap-in-block
+e1a23520b5d99d60059d29e610efcec9 place-wrap-next-column
+b22ad83cec84a2cfc626e731e4f0e490 place-wrap-rtl
+40f241e172d81e87e7cba9131065cbb0 place-wrap-top-left
 0c8f36ecf7fea062c4d2b635f955d34f polygon
 826c9e72f64d6cce4b4238f0690049f4 polygon-line-join
 95f98242c526cdffd96bba950efd1b45 presentation-selectors
