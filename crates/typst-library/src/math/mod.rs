@@ -148,6 +148,53 @@ pub fn module() -> Module {
             keywords: &[],
             def_site: None,
         });
+    math.define("negthin", HElem::new((-THIN).into()).pack())
+        .with_documentation(BindingDocumentation {
+            name: "negthin",
+            title: "Negative thin space",
+            docs: "
+            A negative mathematical space of width one sixth of an em. It
+            undoes a @math.thin[thin space] or pulls neighbors closer together.
+
+            ```example
+            $ integral integral f quad
+              integral negthin integral f $
+            ```
+            ",
+            since: Some(Since::Unreleased),
+            keywords: &["negative"],
+            def_site: None,
+        });
+    math.define("negmed", HElem::new((-MEDIUM).into()).pack())
+        .with_documentation(BindingDocumentation {
+            name: "negmed",
+            title: "Negative medium space",
+            docs: "
+            A negative mathematical space of width two ninths of an em.
+
+            ```example
+            $ a + b quad a + negmed b $
+            ```
+            ",
+            since: Some(Since::Unreleased),
+            keywords: &["negative"],
+            def_site: None,
+        });
+    math.define("negthick", HElem::new((-THICK).into()).pack())
+        .with_documentation(BindingDocumentation {
+            name: "negthick",
+            title: "Negative thick space",
+            docs: "
+            A negative mathematical space of width five eighteenths of an em.
+
+            ```example
+            $ a = b quad a = negthick b $
+            ```
+            ",
+            since: Some(Since::Unreleased),
+            keywords: &["negative"],
+            def_site: None,
+        });
     math.define("quad", HElem::new(QUAD.into()).pack())
         .with_documentation(BindingDocumentation {
             name: "quad",

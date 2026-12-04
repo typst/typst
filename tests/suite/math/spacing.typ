@@ -80,3 +80,9 @@ $
 10.1degree \
 10.1 degree
 $
+
+--- math-spacing-negative paged html ---
+// Test predefined negative spacings.
+$a thin negthin b, a med negmed b, a thick negthick b$ \
+$a negthin b, a negmed b, a negthick b$ \
+$integral integral f, integral negthin integral f$
