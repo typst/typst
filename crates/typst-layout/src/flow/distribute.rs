@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use ecow::EcoVec;
 use typst_library::diag::{SourceDiagnostic, SourceResult};
 use typst_library::introspection::Tag;
@@ -8,7 +10,15 @@ use typst_library::layout::{
 use typst_utils::Numeric;
 
 use super::compose::{Composer, InsertionStop, Migration, RelayoutStop};
-use super::{Child, LineChild, MultiChild, MultiSpill, PlacedChild, SingleChild, Work};
+use super::{
+    Child, LineChild, MultiChild, MultiSpill, ParChild, ParLayout, ParSpill, PlacedChild,
+    SingleChild, Work,
+};
+use crate::inline::{Gap, ParRequest};
+
+/// How often the lines of a paragraph are laid out anew at most to fit them
+/// around the zones they land next to.
+const MAX_PAR_FITS: usize = 3;
 
 /// A control flow event during distribution.
 enum Stop {
@@ -44,6 +54,25 @@ where
 impl From<EcoVec<SourceDiagnostic>> for Stop {
     fn from(error: EcoVec<SourceDiagnostic>) -> Self {
         Self::Error(error)
+    }
+}
+
+/// An area at the left or right edge of the region being distributed into that
+/// in-flow content keeps clear of.
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub struct Zone {
+    /// The top of the zone, relative to the region's top.
+    pub top: Abs,
+    /// The bottom of the zone, relative to the region's top.
+    pub bottom: Abs,
+    /// The space the zone takes at the edges of the region.
+    pub gap: Gap,
+}
+
+impl Zone {
+    /// Whether the zone overlaps the vertical range from `top` to `bottom`.
+    fn overlaps(&self, top: Abs, bottom: Abs) -> bool {
+        self.top < bottom && self.bottom > top
     }
 }
 
@@ -99,6 +128,7 @@ pub fn distribute(
     regions: Regions,
     balancing_target: Option<Abs>,
     grid: Option<Grid>,
+    zones: Vec<Zone>,
 ) -> Result<(Frame, Abs), RelayoutStop> {
     let mut distributor = Distributor {
         composer,
@@ -107,6 +137,7 @@ pub fn distribute(
         used: Size::zero(),
         target: balancing_target,
         grid,
+        zones,
         sticky: None,
         stickable: None,
     };
@@ -139,6 +170,8 @@ struct Distributor<'a, 'b, 'x, 'y, 'z> {
     target: Option<Abs>,
     /// The baseline grid that in-flow frames snap to.
     grid: Option<Grid>,
+    /// Areas at the edges of the region that in-flow content keeps clear of.
+    zones: Vec<Zone>,
     /// A snapshot which can be restored to migrate a suffix of sticky blocks to
     /// the next region.
     sticky: Option<DistributionSnapshot<'a, 'b>>,
@@ -169,6 +202,7 @@ struct DistributionSnapshot<'a, 'b> {
     work: Work<'a, 'b>,
     items: usize,
     used: Size,
+    zones: usize,
 }
 
 /// A laid out item in a distribution.
@@ -206,9 +240,12 @@ impl Item<'_, '_> {
 impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
     /// Distributes content into the region.
     fn run(&mut self) -> Result<(), Stop> {
-        // First, handle spill of a breakable block.
+        // First, handle spill of a breakable block or paragraph.
         if let Some(spill) = self.composer.work.spill.take() {
             self.multi_spill(spill)?;
+        }
+        if let Some(spill) = self.composer.work.par.take() {
+            self.par_lines(spill, false)?;
         }
 
         // If spill are taken care of, process children until no space is left
@@ -234,6 +271,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             Child::Rel(amount, weakness) => self.rel(*amount, *weakness),
             Child::Fr(fr, weakness) => self.fr(*fr, *weakness),
             Child::Line(line) => self.line(line)?,
+            Child::Par(par) => self.par(par)?,
             Child::Single(single) => self.single(single)?,
             Child::Multi(multi) => self.multi(multi)?,
             Child::Placed(placed) => self.placed(placed)?,
@@ -397,8 +435,146 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             .map_or(Abs::zero(), |(grid, baseline)| grid.shift(self.used.y + baseline))
     }
 
+    /// Processes a paragraph.
+    fn par(&mut self, par: &'b ParChild<'a>) -> Result<(), Stop> {
+        let spill = ParSpill { par, layout: par.default.clone(), next: 0 };
+        self.par_lines(spill, true)
+    }
+
+    /// Distributes the lines of a paragraph, starting at `spill.next`.
+    ///
+    /// With `fresh`, the paragraph is the current child, else it is the
+    /// spill of a paragraph that broke across regions.
+    fn par_lines(
+        &mut self,
+        mut spill: ParSpill<'a, 'b>,
+        fresh: bool,
+    ) -> Result<(), Stop> {
+        spill.layout = self.fit_par(spill.par, spill.layout, spill.next)?;
+        let layout = spill.layout.clone();
+        let first = spill.next;
+
+        for (i, line) in layout.lines.iter().enumerate().skip(first) {
+            if i > first {
+                self.rel(spill.par.leading.into(), 5);
+            }
+
+            if let Err(stop) = self.line(line) {
+                // If no line fit, the paragraph starts in the next region.
+                if fresh && i == 0 {
+                    return Err(stop);
+                }
+                spill.next = i;
+                self.composer.work.par = Some(spill);
+                if fresh {
+                    self.composer.work.advance();
+                }
+                return Err(stop);
+            }
+
+            // The paragraph's drop cap may reach below its last line. Content
+            // after the paragraph keeps clear of it.
+            if i == 0
+                && let Some(overhang) = layout.overhang
+            {
+                let top = self.used.y - line.frame.height();
+                self.zones.push(Zone {
+                    top,
+                    bottom: top + overhang.bottom,
+                    gap: overhang.gap,
+                });
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Lays out the lines of a paragraph anew if the lines from `from` on would
+    /// land next to zones they don't keep clear of or if the region's width
+    /// differs from the one the lines were laid out for.
+    ///
+    /// Where the lines land depends on their heights, which depend on how
+    /// the text is broken into lines. The lines are thus laid out anew until
+    /// they fit or a few attempts were made.
+    fn fit_par(
+        &mut self,
+        par: &ParChild<'a>,
+        mut layout: Rc<ParLayout>,
+        from: usize,
+    ) -> Result<Rc<ParLayout>, Stop> {
+        let width = self.regions.size.x;
+        for _ in 0..MAX_PAR_FITS {
+            let gaps = self.line_gaps(&layout.lines, from, par.leading);
+            let fits = (from..gaps.len().max(layout.request.insets.len())).all(|i| {
+                gaps.get(i).copied().unwrap_or_default()
+                    == layout.request.insets.get(i).copied().unwrap_or_default()
+            });
+            if fits && layout.width == width {
+                break;
+            }
+
+            let mut insets: Vec<Gap> = (0..gaps.len().max(from))
+                .map(|i| {
+                    if i < from {
+                        layout.request.insets.get(i).copied().unwrap_or_default()
+                    } else {
+                        gaps[i]
+                    }
+                })
+                .collect();
+            while insets.last().is_some_and(|gap| gap.is_zero()) {
+                insets.pop();
+            }
+
+            let frozen = layout.ends[..from.min(layout.ends.len())].to_vec();
+            let request = ParRequest { insets, frozen };
+            layout = par.layout(self.composer.engine, width, request)?;
+        }
+        Ok(layout)
+    }
+
+    /// The space that each of the given lines of a paragraph must keep clear
+    /// of when the lines from `from` on are distributed from the current
+    /// position.
+    fn line_gaps(&self, lines: &[LineChild], from: usize, leading: Abs) -> Vec<Gap> {
+        let mut gaps = vec![Gap::default(); lines.len()];
+        if self.zones.is_empty() {
+            return gaps;
+        }
+
+        let bottom = self.used.y + self.regions.size.y;
+        let mut y = self.used.y;
+        for (i, line) in lines.iter().enumerate().skip(from) {
+            if i > from {
+                y += leading;
+            }
+            let shift = self
+                .grid
+                .zip(first_baseline(&line.frame))
+                .map_or(Abs::zero(), |(grid, baseline)| grid.shift(y + baseline));
+            let top = y + shift;
+            if top >= bottom {
+                break;
+            }
+            y = top + line.frame.height();
+            gaps[i] = self.gap_at(top, y);
+        }
+        gaps
+    }
+
+    /// The space that content which spans the vertical range from `top` to
+    /// `bottom` must keep clear of.
+    fn gap_at(&self, top: Abs, bottom: Abs) -> Gap {
+        let mut gap = Gap::default();
+        for zone in self.zones.iter().filter(|zone| zone.overlaps(top, bottom)) {
+            gap.left.set_max(zone.gap.left);
+            gap.right.set_max(zone.gap.right);
+        }
+        gap
+    }
+
     /// Processes a line of a paragraph.
-    fn line(&mut self, line: &'b LineChild) -> Result<(), Stop> {
+    fn line(&mut self, line: &LineChild) -> Result<(), Stop> {
         let shift = self.grid_shift(&line.frame);
 
         // If the line doesn't fit and a followup region may improve things,
@@ -824,6 +1000,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             work: self.composer.work.clone(),
             items: self.items.len(),
             used: self.used,
+            zones: self.zones.len(),
         }
     }
 
@@ -832,6 +1009,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         *self.composer.work = snapshot.work;
         self.items.truncate(snapshot.items);
         self.used = snapshot.used;
+        self.zones.truncate(snapshot.zones);
     }
 }
 

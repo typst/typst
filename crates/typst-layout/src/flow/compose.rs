@@ -450,7 +450,7 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
         }
 
         let grid = self.baseline_grid();
-        distribute(self, regions, balancing_target, grid)
+        distribute(self, regions, balancing_target, grid, vec![])
     }
 
     /// The baseline grid as seen from the top of the current column's

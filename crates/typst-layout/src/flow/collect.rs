@@ -1,6 +1,7 @@
 use std::cell::{LazyCell, RefCell};
 use std::fmt::{self, Debug, Formatter};
 use std::hash::Hash;
+use std::rc::Rc;
 
 use bumpalo::Bump;
 use bumpalo::boxed::Box as BumpBox;
@@ -18,12 +19,12 @@ use typst_library::layout::{
 };
 use typst_library::model::ParElem;
 use typst_library::routines::Pair;
-use typst_library::text::TextElem;
+use typst_library::text::{Costs, TextElem};
 use typst_library::{Library, World};
 use typst_utils::{LazyHash, Protected, SliceExt};
 
 use super::{FlowMode, layout_multi_block, layout_single_block};
-use crate::inline::ParSituation;
+use crate::inline::{LineEnd, Overhang, ParRequest, ParSituation};
 use crate::modifiers::layout_and_modify;
 
 /// Collects all elements of the flow into prepared children. These are much
@@ -142,7 +143,16 @@ impl<'a> Collector<'a, '_, '_> {
         .into_frames();
 
         let leading = styles.resolve(ParElem::leading);
-        self.lines(lines, leading, styles);
+        let align = styles.resolve(AlignElem::alignment);
+        let costs = styles.get(TextElem::costs);
+        for (i, line) in
+            line_children(lines, leading, align, costs).into_iter().enumerate()
+        {
+            if i > 0 {
+                self.output.push(Child::Rel(leading.into(), 5));
+            }
+            self.output.push(Child::Line(self.boxed(line)));
+        }
 
         Ok(())
     }
@@ -157,80 +167,35 @@ impl<'a> Collector<'a, '_, '_> {
         });
     }
 
-    /// Collect a paragraph into [`LineChild`]ren. This already performs line
-    /// layout since it is not dependent on the concrete regions.
+    /// Collect a paragraph into a [`ParChild`]. This already lays out its
+    /// lines for the flow's base width. The distributor only lays them out
+    /// anew if the space where the paragraph lands differs.
     fn par(
         &mut self,
         elem: &'a Packed<ParElem>,
         styles: StyleChain<'a>,
     ) -> SourceResult<()> {
-        let lines = crate::inline::layout_par(
-            elem,
-            self.engine,
-            self.locator.next(&elem.span()),
-            styles,
-            self.base,
-            self.expand,
-            self.par_situation,
-        )?
-        .into_frames();
-
         let spacing = elem.spacing.resolve(styles);
-        let leading = elem.leading.resolve(styles);
+        let mut par = ParChild {
+            elem,
+            styles,
+            locator: self.locator.next(&elem.span()),
+            situation: self.par_situation,
+            base: self.base,
+            expand: self.expand,
+            leading: elem.leading.resolve(styles),
+            align: styles.resolve(AlignElem::alignment),
+            costs: styles.get(TextElem::costs),
+            default: Rc::new(ParLayout::default()),
+        };
+        par.default = par.layout(self.engine, self.base.x, ParRequest::default())?;
 
         self.output.push(Child::Rel(spacing.into(), 4));
-
-        self.lines(lines, leading, styles);
-
+        self.output.push(Child::Par(self.boxed(par)));
         self.output.push(Child::Rel(spacing.into(), 4));
         self.par_situation = ParSituation::Consecutive;
 
         Ok(())
-    }
-
-    /// Collect laid-out lines.
-    fn lines(&mut self, lines: Vec<Frame>, leading: Abs, styles: StyleChain<'a>) {
-        let align = styles.resolve(AlignElem::alignment);
-        let costs = styles.get(TextElem::costs);
-
-        // Determine whether to prevent widow and orphans.
-        let len = lines.len();
-        let prevent_orphans =
-            costs.orphan() > Ratio::zero() && len >= 2 && !lines[1].is_empty();
-        let prevent_widows =
-            costs.widow() > Ratio::zero() && len >= 2 && !lines[len - 2].is_empty();
-        let prevent_all = len == 3 && prevent_orphans && prevent_widows;
-
-        // Store the heights of lines at the edges because we'll potentially
-        // need these later when `lines` is already moved.
-        let height_at = |i| lines.get(i).map(Frame::height).unwrap_or_default();
-        let front_1 = height_at(0);
-        let front_2 = height_at(1);
-        let back_2 = height_at(len.saturating_sub(2));
-        let back_1 = height_at(len.saturating_sub(1));
-
-        for (i, frame) in lines.into_iter().enumerate() {
-            if i > 0 {
-                self.output.push(Child::Rel(leading.into(), 5));
-            }
-
-            // To prevent widows and orphans, we require enough space for
-            // - all lines if it's just three
-            // - the first two lines if we're at the first line
-            // - the last two lines if we're at the second to last line
-            let need = if prevent_all && i == 0 {
-                front_1 + leading + front_2 + leading + back_1
-            } else if prevent_orphans && i == 0 {
-                front_1 + leading + front_2
-            } else if prevent_widows && i >= 2 && i + 2 == len {
-                back_2 + leading + back_1
-            } else {
-                frame.height()
-            };
-
-            self.output
-                .push(Child::Line(self.boxed(LineChild { frame, align, need })));
-        }
     }
 
     /// Collect a block into a [`SingleChild`] or [`MultiChild`] depending on
@@ -391,8 +356,10 @@ pub enum Child<'a> {
     Rel(Rel<Abs>, u8),
     /// Fractional spacing with a specific weakness level.
     Fr(Fr, u8),
-    /// An already layouted line of a paragraph.
+    /// An already layouted line of inline content.
     Line(BumpBox<'a, LineChild>),
+    /// A paragraph.
+    Par(BumpBox<'a, ParChild<'a>>),
     /// An unbreakable block.
     Single(BumpBox<'a, SingleChild<'a>>),
     /// A breakable block.
@@ -409,11 +376,131 @@ pub enum Child<'a> {
 }
 
 /// A child that encapsulates a layouted line of a paragraph.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct LineChild {
     pub frame: Frame,
     pub align: Axes<FixedAlignment>,
     pub need: Abs,
+}
+
+/// Turns the laid-out lines of a paragraph into line children, which know how
+/// much space they need to prevent widows and orphans.
+fn line_children(
+    lines: Vec<Frame>,
+    leading: Abs,
+    align: Axes<FixedAlignment>,
+    costs: Costs,
+) -> Vec<LineChild> {
+    // Determine whether to prevent widow and orphans.
+    let len = lines.len();
+    let prevent_orphans =
+        costs.orphan() > Ratio::zero() && len >= 2 && !lines[1].is_empty();
+    let prevent_widows =
+        costs.widow() > Ratio::zero() && len >= 2 && !lines[len - 2].is_empty();
+    let prevent_all = len == 3 && prevent_orphans && prevent_widows;
+
+    // Store the heights of lines at the edges because we'll potentially
+    // need these later when `lines` is already moved.
+    let height_at = |i| lines.get(i).map(Frame::height).unwrap_or_default();
+    let front_1 = height_at(0);
+    let front_2 = height_at(1);
+    let back_2 = height_at(len.saturating_sub(2));
+    let back_1 = height_at(len.saturating_sub(1));
+
+    lines
+        .into_iter()
+        .enumerate()
+        .map(|(i, frame)| {
+            // To prevent widows and orphans, we require enough space for
+            // - all lines if it's just three
+            // - the first two lines if we're at the first line
+            // - the last two lines if we're at the second to last line
+            let need = if prevent_all && i == 0 {
+                front_1 + leading + front_2 + leading + back_1
+            } else if prevent_orphans && i == 0 {
+                front_1 + leading + front_2
+            } else if prevent_widows && i >= 2 && i + 2 == len {
+                back_2 + leading + back_1
+            } else {
+                frame.height()
+            };
+            LineChild { frame, align, need }
+        })
+        .collect()
+}
+
+/// A child that encapsulates a paragraph.
+///
+/// The paragraph's lines are first laid out for the flow's base width. When
+/// the paragraph lands where its lines must be narrower or wider, the
+/// distributor lays them out anew.
+#[derive(Debug)]
+pub struct ParChild<'a> {
+    elem: &'a Packed<ParElem>,
+    styles: StyleChain<'a>,
+    locator: Locator<'a>,
+    situation: ParSituation,
+    base: Size,
+    expand: bool,
+    pub leading: Abs,
+    align: Axes<FixedAlignment>,
+    costs: Costs,
+    /// The lines for the flow's base width.
+    pub default: Rc<ParLayout>,
+}
+
+impl ParChild<'_> {
+    /// Lays out the paragraph's lines into a region of the given width.
+    pub fn layout(
+        &self,
+        engine: &mut Engine,
+        width: Abs,
+        request: ParRequest,
+    ) -> SourceResult<Rc<ParLayout>> {
+        let lines = crate::inline::layout_par(
+            self.elem,
+            engine,
+            self.locator.relayout(),
+            self.styles,
+            Size::new(width, self.base.y),
+            self.expand,
+            self.situation,
+            &request,
+        )?;
+        Ok(Rc::new(ParLayout {
+            width,
+            request,
+            lines: line_children(lines.frames, self.leading, self.align, self.costs),
+            ends: lines.ends,
+            overhang: lines.overhang,
+        }))
+    }
+}
+
+/// The lines of a paragraph, laid out for a specific width and request.
+#[derive(Debug, Default)]
+pub struct ParLayout {
+    /// The width of the region the lines were laid out for.
+    pub width: Abs,
+    /// What the lines were laid out for, in addition to the width.
+    pub request: ParRequest,
+    /// The lines.
+    pub lines: Vec<LineChild>,
+    /// Where each line ends in the paragraph's text.
+    pub ends: Vec<LineEnd>,
+    /// The area covered by the paragraph's drop cap, if any.
+    pub overhang: Option<Overhang>,
+}
+
+/// The remaining lines of a paragraph that broke across regions.
+#[derive(Debug, Clone)]
+pub struct ParSpill<'a, 'b> {
+    /// The paragraph.
+    pub par: &'b ParChild<'a>,
+    /// The lines as laid out so far.
+    pub layout: Rc<ParLayout>,
+    /// The index of the first line that was not yet distributed.
+    pub next: usize,
 }
 
 /// A child that encapsulates a prepared unbreakable block.

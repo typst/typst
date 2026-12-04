@@ -17,7 +17,7 @@ pub fn finalize(
     region: Size,
     expand: bool,
     locator: &mut SplitLocator<'_>,
-) -> SourceResult<Fragment> {
+) -> SourceResult<ParLines> {
     // Determine the resulting width: Full width of the region if we should
     // expand or there's fractional spacing, fit-to-width otherwise.
     let width = if !region.x.is_finite()
@@ -55,11 +55,11 @@ pub fn finalize(
         })
         .collect::<SourceResult<Vec<_>>>()?;
 
-    if let Some(cap) = drop_cap {
-        place_drop_cap(engine, p, cap, lines.len(), &mut frames);
-    }
+    let overhang =
+        drop_cap.and_then(|cap| place_drop_cap(engine, p, cap, lines.len(), &mut frames));
 
-    Ok(Fragment::frames(frames))
+    let ends = lines.iter().map(|line| line.end).collect();
+    Ok(ParLines { frames, ends, overhang })
 }
 
 /// Hangs the drop cap from the first line so that it extends down over the
@@ -70,7 +70,7 @@ fn place_drop_cap(
     cap: DropCap,
     lines: usize,
     frames: &mut [Frame],
-) {
+) -> Option<Overhang> {
     if lines < cap.lines {
         engine.sink.warn(warning!(
             cap.span,
@@ -79,11 +79,16 @@ fn place_drop_cap(
         ));
     }
 
-    let Some(first) = frames.first_mut() else { return };
-    let x = match p.config.dir {
-        Dir::RTL => first.width() - cap.frame.width(),
-        _ => Abs::zero(),
+    let first = frames.first_mut()?;
+    let (x, gap) = match p.config.dir {
+        Dir::RTL => (
+            first.width() - cap.frame.width(),
+            Gap { left: Abs::zero(), right: cap.inset },
+        ),
+        _ => (Abs::zero(), Gap { left: cap.inset, right: Abs::zero() }),
     };
     let y = first.baseline() - cap.top;
+    let bottom = y + cap.frame.height();
     first.prepend_frame(Point::new(x, y), cap.frame);
+    Some(Overhang { bottom, gap })
 }
