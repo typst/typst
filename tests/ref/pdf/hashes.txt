@@ -1281,6 +1281,7 @@ a239e5924ce15cc34b4ae4e8413e91d8 math-lr-nested
 8c70fb8be7bba746be531e2beecfcdea math-lr-single-line-align
 c3384348b22fbf38b18bd2e9d44f36bf math-lr-size
 78020a31c7ec23ca7c9a1d3b42abaf4c math-lr-sym-call
+11b32916076cd774cfb36add2e5d972d math-lr-sym-call-multiple-args
 eb8490d0a02a8ef8d3a89efeb9eb7259 math-lr-sym-call-size
 e25be4a101d8314391a178ae354bb6c3 math-lr-symbol-unmatched
 435c610f280f43f7378ac93f4637f297 math-lr-unbalanced

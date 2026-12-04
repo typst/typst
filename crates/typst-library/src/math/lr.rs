@@ -3,7 +3,9 @@ use std::sync::LazyLock;
 
 use bumpalo::Bump;
 use comemo::Tracked;
+use typst_syntax::Span;
 
+use crate::diag::{SourceResult, bail};
 use crate::engine::Engine;
 use crate::foundations::{
     Args, CastInfo, Content, Context, Func, IntoValue, NativeElement, NativeFunc,
@@ -56,15 +58,19 @@ pub struct MidElem {
 /// ```
 #[func(since = "forever")]
 pub fn floor(
+    span: Span,
     /// The size of the brackets, relative to the height of the wrapped content.
     ///
     /// Default: The current value of @math.lr.size[`lr.size`].
     #[named]
     size: Option<Rel<Length>>,
     /// The expression to floor.
-    body: Content,
-) -> Content {
-    delimited(body, '⌊', '⌋', size)
+    ///
+    /// Multiple arguments are joined with commas, like with @math.lr[`lr`].
+    #[variadic]
+    body: Vec<Content>,
+) -> SourceResult<Content> {
+    delimited_args(span, body, '⌊', '⌋', size)
 }
 
 /// Ceils an expression.
@@ -74,15 +80,19 @@ pub fn floor(
 /// ```
 #[func(since = "forever")]
 pub fn ceil(
+    span: Span,
     /// The size of the brackets, relative to the height of the wrapped content.
     ///
     /// Default: The current value of @math.lr.size[`lr.size`].
     #[named]
     size: Option<Rel<Length>>,
     /// The expression to ceil.
-    body: Content,
-) -> Content {
-    delimited(body, '⌈', '⌉', size)
+    ///
+    /// Multiple arguments are joined with commas, like with @math.lr[`lr`].
+    #[variadic]
+    body: Vec<Content>,
+) -> SourceResult<Content> {
+    delimited_args(span, body, '⌈', '⌉', size)
 }
 
 /// Rounds an expression.
@@ -92,15 +102,19 @@ pub fn ceil(
 /// ```
 #[func(since = "forever")]
 pub fn round(
+    span: Span,
     /// The size of the brackets, relative to the height of the wrapped content.
     ///
     /// Default: The current value of @math.lr.size[`lr.size`].
     #[named]
     size: Option<Rel<Length>>,
     /// The expression to round.
-    body: Content,
-) -> Content {
-    delimited(body, '⌊', '⌉', size)
+    ///
+    /// Multiple arguments are joined with commas, like with @math.lr[`lr`].
+    #[variadic]
+    body: Vec<Content>,
+) -> SourceResult<Content> {
+    delimited_args(span, body, '⌊', '⌉', size)
 }
 
 /// Takes the absolute value of an expression.
@@ -110,15 +124,19 @@ pub fn round(
 /// ```
 #[func(since = "forever")]
 pub fn abs(
+    span: Span,
     /// The size of the brackets, relative to the height of the wrapped content.
     ///
     /// Default: The current value of @math.lr.size[`lr.size`].
     #[named]
     size: Option<Rel<Length>>,
     /// The expression to take the absolute value of.
-    body: Content,
-) -> Content {
-    delimited(body, '|', '|', size)
+    ///
+    /// Multiple arguments are joined with commas, like with @math.lr[`lr`].
+    #[variadic]
+    body: Vec<Content>,
+) -> SourceResult<Content> {
+    delimited_args(span, body, '|', '|', size)
 }
 
 /// Takes the norm of an expression.
@@ -128,15 +146,19 @@ pub fn abs(
 /// ```
 #[func(since = "forever")]
 pub fn norm(
+    span: Span,
     /// The size of the brackets, relative to the height of the wrapped content.
     ///
     /// Default: The current value of @math.lr.size[`lr.size`].
     #[named]
     size: Option<Rel<Length>>,
     /// The expression to take the norm of.
-    body: Content,
-) -> Content {
-    delimited(body, '‖', '‖', size)
+    ///
+    /// Multiple arguments are joined with commas, like with @math.lr[`lr`].
+    #[variadic]
+    body: Vec<Content>,
+) -> SourceResult<Content> {
+    delimited_args(span, body, '‖', '‖', size)
 }
 
 /// Gets the Left/Right wrapper function corresponding to a symbol value, if
@@ -215,8 +237,8 @@ fn create_lr_func_data(left: char, right: char, bump: &'static Bump) -> NativeFu
         function: NativeFuncPtr(bump.alloc(
             move |_: &mut Engine, _: Tracked<Context>, args: &mut Args| {
                 let size = args.named("size")?;
-                let body = args.expect("body")?;
-                Ok(delimited(body, left, right, size).into_value())
+                let body = args.all()?;
+                Ok(delimited_args(args.span, body, left, right, size)?.into_value())
             },
         )),
         name: "(..) => ..",
@@ -252,17 +274,34 @@ fn create_lr_param_info() -> Vec<NativeParamInfo> {
         },
         NativeParamInfo {
             name: "body",
-            docs: "The expression to wrap.",
+            docs: "The expression to wrap. Multiple arguments are joined with commas.",
             def_site: None,
             input: Content::input(),
             default: None,
             positional: true,
             named: false,
-            variadic: false,
+            variadic: true,
             required: true,
             settable: false,
         },
     ]
+}
+
+/// Creates an L/R element around the comma-joined arguments, matching how
+/// [`LrElem`] joins its arguments.
+fn delimited_args(
+    span: Span,
+    args: Vec<Content>,
+    left: char,
+    right: char,
+    size: Option<Rel<Length>>,
+) -> SourceResult<Content> {
+    let mut args = args.into_iter();
+    let Some(mut body) = args.next() else {
+        bail!(span, "missing argument: body");
+    };
+    args.for_each(|arg| body += SymbolElem::packed(',') + arg);
+    Ok(delimited(body, left, right, size))
 }
 
 /// Creates an L/R element with the given delimiters.
