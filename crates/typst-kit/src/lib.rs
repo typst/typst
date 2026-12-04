@@ -13,6 +13,8 @@
 //!   [`fonts::embedded`].
 //! - `scan-fonts`: Enables font discovery at paths and from the system via
 //!   [`fonts::scan`] and [`fonts::system`].
+//! - `remote-fonts`: Enables downloading fonts on demand via
+//!   [`fonts::remote::RemoteFonts`].
 //! - `system-files`: Enables loading of files from standard locations via
 //!   [`files::SystemFiles`].
 //! - `system-packages`: Enables loading of packages from standard locations via
@@ -36,6 +38,7 @@
         feature = "bundle",
         feature = "embedded-fonts",
         feature = "scan-fonts",
+        feature = "remote-fonts",
         feature = "system-files",
         feature = "system-packages",
         feature = "universe-packages",
