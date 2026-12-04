@@ -54,6 +54,11 @@
 #test(ruby(("東", "京"), ("とう", "きょう")).base, ([東], [京]))
 #test(ruby(position: bottom)[a][b].position, bottom)
 
+--- ruby-html html ---
+#ruby[漢字][かんじ]
+#ruby(("東", "京"), ("とう", "きょう"))
+#ruby(position: bottom, size: 0.4em)[汉字][hànzì]
+
 --- ruby-segment-count-mismatch paged empty ---
 // Error: 2-30 base has 2 segments, but annotation has 1
 // Hint: 2-30 mono ruby needs one annotation per base segment

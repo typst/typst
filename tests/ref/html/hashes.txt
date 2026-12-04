@@ -492,6 +492,7 @@ e9c863ebe3c177f34b94fcae961a4d72 quote-nesting-html
 579a4e43087174d0a68087fb296afddd raw-html-inline-spaces
 e7396dd243445deea1123be773e8cc6e ref-basic
 e87734ba4dba7fed32967be69484478c row-gutter-table
+879d5cc6ff3a4f51142e69921bf4e6be ruby-html
 a9fc169ae1d6a621514b3d8278c41f8c smallcaps-all
 69291c4864e3d188b14af93b73437b71 smartquote-inline-block
 1ac77c88f2c510e51c1e029a16c8148f smartquote-nesting-twice
