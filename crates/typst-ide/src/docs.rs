@@ -1,8 +1,7 @@
-use std::ops::Deref;
-
-use ecow::EcoString;
+use ecow::{EcoString, eco_format};
 use typst::foundations::{ParamInfo, Value};
-use typst::syntax::{LinkedNode, SyntaxKind, ast};
+use typst_doc::comment::{CommentStyle, DocComment};
+use typst_doc::model::{describe_func, describe_param};
 
 use crate::IdeWorld;
 
@@ -13,20 +12,10 @@ pub fn find_value_docs(world: &dyn IdeWorld, value: &Value) -> Option<Docs> {
     }
 
     // Try to find doc comment before a function definition.
-    if let Value::Func(func) = value
-        && let span = func.span()
-        && let Some(id) = span.id()
-        && let Ok(source) = world.source(id)
-        && let Some(node) = source.find(span)
-        && node.kind() == SyntaxKind::Closure
-        && let Some(parent) = node.parent()
-        && parent.kind() == SyntaxKind::LetBinding
-        && let Some(docs) = Docs::collect_doc_comment(parent.clone())
-    {
-        return Some(docs);
-    }
-
-    None
+    let Value::Func(func) = value else { return None };
+    let docs = describe_func(world.upcast(), func, CommentStyle::Any)?;
+    let signature = func.name().and_then(|name| docs.signature(name));
+    Docs::comment(docs.docs, signature)
 }
 
 /// Tries to determine documentation for a parameter.
@@ -34,15 +23,14 @@ pub fn find_param_docs(world: &dyn IdeWorld, param: &ParamInfo) -> Option<Docs> 
     match param {
         ParamInfo::Native(param) => Some(Docs::Native(param.docs)),
         ParamInfo::Closure(param) => {
-            // Try to find doc comment before parameter.
-            if let Some(id) = param.span.id()
-                && let Ok(source) = world.source(id)
-                && let Some(node) = source.find(param.span)
-                && let Some(docs) = Docs::collect_doc_comment(node.clone())
-            {
-                return Some(docs);
-            }
-            None
+            let docs = describe_param(
+                world.upcast(),
+                param.v.clone(),
+                param.span,
+                CommentStyle::Any,
+            );
+            let signature = (!docs.types.is_empty()).then(|| docs.signature());
+            Docs::comment(docs.docs, signature)
         }
         ParamInfo::Plugin => None,
     }
@@ -50,55 +38,45 @@ pub fn find_param_docs(world: &dyn IdeWorld, param: &ParamInfo) -> Option<Docs> 
 
 /// Documentation for something.
 pub enum Docs {
+    /// The documentation of a built-in definition.
     Native(&'static str),
-    Comment(EcoString),
+    /// A doc comment, with the signature of the function or parameter it
+    /// documents if that has types: `sinc(x: int | float) -> float` or
+    /// `x: int | float`.
+    Comment { body: EcoString, signature: Option<EcoString> },
 }
 
 impl Docs {
-    /// Tries to collect the contents of a doc comment before the given node.
-    ///
-    /// Important: This is a pragmatic function that deals with doc comments that
-    /// are currently in use in the ecosystem. It's solely used for best-effort IDE
-    /// functionality.
-    ///
-    /// The presence of this function in typst/typst has *zero* implications on
-    /// standardization of any kind of doc comment format at the language level!
-    pub fn collect_doc_comment(node: LinkedNode) -> Option<Docs> {
-        let mut lines = Vec::new();
-
-        let mut current = node;
-        while let Some(prev) = current.prev_sibling_with_trivia() {
-            if let Some(comment) = prev.get().cast::<ast::LineComment>() {
-                // Triple slash doc comments are pretty common in the ecosystem, so
-                // we strip that extra slash.
-                let text = comment.text();
-                lines.push(text.strip_prefix('/').unwrap_or(text));
-            } else if let Some(comment) = prev.get().cast::<ast::BlockComment>() {
-                lines.push(comment.text());
-            } else if !matches!(
-                prev.kind(),
-                SyntaxKind::SpaceNoNewline
-                    | SyntaxKind::SpaceWithNewline
-                    | SyntaxKind::Hash
-            ) {
-                break;
-            }
-            current = prev;
-        }
-
-        if lines.is_empty() {
+    /// Documentation from a doc comment and a signature, if there is either.
+    fn comment(docs: Option<DocComment>, signature: Option<EcoString>) -> Option<Self> {
+        if docs.is_none() && signature.is_none() {
             return None;
         }
+        let body = docs.map(|docs| docs.body).unwrap_or_default();
+        Some(Self::Comment { body, signature })
+    }
 
-        let mut output = EcoString::new();
-        for line in lines.iter().rev() {
-            // Remove up to one leading space for each line.
-            output.push_str(line.strip_prefix(' ').unwrap_or(line));
-            output.push('\n');
+    /// The full text of the documentation.
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Native(text) => text,
+            Self::Comment { body, .. } => body,
         }
-        output.pop();
+    }
 
-        Some(Self::Comment(output))
+    /// The summary for a hover tooltip, followed by the signature with types
+    /// if there is one.
+    pub fn tooltip(&self) -> EcoString {
+        let summary = self.summary();
+        match self {
+            Self::Comment { signature: Some(signature), .. } if summary.is_empty() => {
+                eco_format!("`{signature}`")
+            }
+            Self::Comment { signature: Some(signature), .. } => {
+                eco_format!("{summary}\n\n`{signature}`")
+            }
+            _ => summary,
+        }
     }
 
     /// Extract the first sentence of plain text of a piece of documentation,
@@ -107,7 +85,7 @@ impl Docs {
     /// For doc comments, it's unclear whether they contain plain text,
     /// Markdown, or Typst, but this is okay-ish for now.
     pub fn summary(&self) -> EcoString {
-        let paragraph = self.split("\n\n").next().unwrap_or_default();
+        let paragraph = self.text().split("\n\n").next().unwrap_or_default();
         let mut s = unscanny::Scanner::new(paragraph);
         let mut output = EcoString::new();
         let mut link = false;
@@ -151,25 +129,5 @@ impl Docs {
         }
 
         output
-    }
-}
-
-impl Deref for Docs {
-    type Target = str;
-
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::Native(s) => s,
-            Self::Comment(s) => s,
-        }
-    }
-}
-
-impl From<Docs> for EcoString {
-    fn from(docs: Docs) -> Self {
-        match docs {
-            Docs::Native(s) => s.into(),
-            Docs::Comment(s) => s,
-        }
     }
 }

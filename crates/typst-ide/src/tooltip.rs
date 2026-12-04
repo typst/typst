@@ -77,7 +77,7 @@ fn expr_tooltip(world: &dyn IdeWorld, leaf: &LinkedNode) -> Option<Tooltip> {
         && rest.iter().all(|(v, _)| value == v)
     {
         if let Some(docs) = find_value_docs(world, value) {
-            return Some(Tooltip::Text(docs.summary()));
+            return Some(Tooltip::Text(docs.tooltip()));
         }
 
         if let &Value::Length(length) = value
@@ -233,7 +233,7 @@ fn named_param_tooltip(world: &dyn IdeWorld, leaf: &LinkedNode) -> Option<Toolti
         && let Some(param) = func.param(&ident)
         && let Some(docs) = find_param_docs(world, &param)
     {
-        return Some(Tooltip::Text(docs.summary()));
+        return Some(Tooltip::Text(docs.tooltip()));
     }
 
     // Hovering over a string parameter value.
@@ -544,5 +544,35 @@ mod tests {
         test(&world, -18, Side::After).must_be_text("A useful function.");
         // Named parameter.
         test(&world, -8, Side::After).must_be_text("Tree with three slashes.");
+    }
+
+    #[test]
+    fn test_tooltip_user_function_types() {
+        let lib = "
+            /// Computes the cardinal sine.
+            /// -> float
+            #let sinc(
+              /// The argument. -> int | float
+              x,
+              /// A factor.
+              scale is int | float: 1,
+              ..rest is str,
+            ) = calc.sin(x) / x * scale
+        ";
+        let world = TestWorld::new("#import \"lib.typ\"\n#lib.sinc(1, scale: 2)")
+            .with_source("lib.typ", lib);
+        test(&world, -16, Side::After).must_be_text(
+            "Computes the cardinal sine.\n\n\
+             `sinc(x: int | float, scale: int | float, ..rest: str) -> float`",
+        );
+        test(&world, -7, Side::After).must_be_text("A factor.\n\n`scale: int | float`");
+    }
+
+    #[test]
+    fn test_tooltip_user_function_types_without_docs() {
+        let lib = "#let scaled(x is length, factor: 2) = x * factor";
+        let world = TestWorld::new("#import \"lib.typ\"\n#lib.scaled(1pt)")
+            .with_source("lib.typ", lib);
+        test(&world, -10, Side::After).must_be_text("`scaled(x: length, factor)`");
     }
 }
