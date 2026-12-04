@@ -6,6 +6,7 @@ mod finalize;
 mod line;
 mod linebreak;
 mod prepare;
+mod ruby;
 mod shaping;
 
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use crate::inline::collect::CollectedData;
 
 pub use self::box_::layout_box;
+pub use self::ruby::layout_ruby;
 pub use self::shaping::{SharedShapingContext, create_shape_plan, get_font_and_covers};
 
 use comemo::{Track, Tracked, TrackedMut};

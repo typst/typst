@@ -13,7 +13,7 @@ use typst_library::introspection::{
     Counter, CounterKey, DocumentIntrospection, Locator, QueryIntrospection,
 };
 use typst_library::layout::resolve::{Cell, CellGrid, Entry, Header};
-use typst_library::layout::{BlockElem, HElem, OuterVAlignment, Sizing};
+use typst_library::layout::{BlockElem, Em, HElem, OuterVAlignment, Sizing};
 use typst_library::math::EquationElem;
 use typst_library::math::ir::resolve_equation;
 use typst_library::model::{
@@ -29,8 +29,9 @@ use typst_library::model::{
 };
 use typst_library::routines::Arenas;
 use typst_library::text::{
-    HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, SmallcapsElem,
-    SpaceElem, StrikeElem, SubElem, SuperElem, TextElem, UnderlineElem,
+    HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, RubyElem,
+    SmallcapsElem, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem, TextSize,
+    UnderlineElem,
 };
 use typst_library::visualize::{Color, ImageElem};
 use typst_syntax::Span;
@@ -89,6 +90,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Html, SMALLCAPS_RULE);
     rules.register(Html, RAW_RULE);
     rules.register(Html, RAW_LINE_RULE);
+    rules.register(Html, RUBY_RULE);
 
     // Visualize.
     rules.register(Html, IMAGE_RULE);
@@ -1130,6 +1132,36 @@ pub fn html_span_filled(content: Content, color: Color) -> Content {
 }
 
 const RAW_LINE_RULE: ShowFn<RawLine> = |elem, _, _| Ok(elem.body.clone());
+
+const RUBY_RULE: ShowFn<RubyElem> = |elem, engine, styles| {
+    let span = elem.span();
+    let segments = elem.segments().at(span)?;
+
+    // Browsers render `<rt>` at half size by default.
+    let mut annotation_css = css::Properties::build(engine.binding_guard(span));
+    let TextSize(size) = elem.size.get(styles);
+    if size != Em::new(0.5).into() {
+        annotation_css.push("font-size", size);
+    }
+    let annotation_css = annotation_css.finish();
+
+    let mut body = EcoVec::with_capacity(2 * segments.len());
+    for (base, annotation) in segments {
+        body.push(base.clone());
+        body.push(
+            HtmlElem::new(tag::rt)
+                .with_css(annotation_css.clone())
+                .with_body(Some(annotation.clone()))
+                .pack(),
+        );
+    }
+
+    let mut ruby = HtmlElem::new(tag::ruby);
+    if elem.position.get(styles) == OuterVAlignment::Bottom {
+        ruby = ruby.with_css(css::Properties::new().with("ruby-position", "under"));
+    }
+    Ok(ruby.with_body(Some(Content::sequence(body))).pack())
+};
 
 // Also check `PATCHED_IMAGE_RULE` in `docs/src/main.rs` when editing this.
 const IMAGE_RULE: ShowFn<ImageElem> = |elem, engine, styles| {

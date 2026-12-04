@@ -1420,7 +1420,7 @@ fn is_space(c: char) -> bool {
 /// Whether the glyph is part of Chinese or Japanese script (i.e. CJ, not CJK).
 /// The function is dedicated to typesetting Chinese or Japanese, which do not
 /// have spaces between words, so K is not checked here.
-fn is_cj_script(c: char, script: Script) -> bool {
+pub(super) fn is_cj_script(c: char, script: Script) -> bool {
     use Script::*;
     // U+30FC: Katakana-Hiragana Prolonged Sound Mark
     matches!(script, Hiragana | Katakana | Han) || c == '\u{30FC}'
