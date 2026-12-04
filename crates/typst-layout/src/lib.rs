@@ -1,5 +1,6 @@
 //! Typst's layout engine.
 
+mod chain;
 mod document;
 mod find;
 mod flow;

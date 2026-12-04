@@ -13,7 +13,9 @@ use typst_library::introspection::{
     Counter, CounterKey, DocumentIntrospection, Locator, QueryIntrospection,
 };
 use typst_library::layout::resolve::{Cell, CellGrid, Entry, Header};
-use typst_library::layout::{BlockElem, Em, HElem, OuterVAlignment, Sizing};
+use typst_library::layout::{
+    BlockElem, ChainElem, ChainSlot, Em, HElem, OuterVAlignment, Sizing,
+};
 use typst_library::math::EquationElem;
 use typst_library::math::ir::resolve_equation;
 use typst_library::model::{
@@ -95,6 +97,11 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Html, RAW_RULE);
     rules.register(Html, RAW_LINE_RULE);
     rules.register(Html, RUBY_RULE);
+
+    // Layout. Without fixed-size areas, a chain's content stays where it is
+    // written and its slots show nothing.
+    rules.register::<ChainElem>(Html, |elem, _, _| Ok(elem.body.clone()));
+    rules.register::<ChainSlot>(Html, |_, _, _| Ok(Content::empty()));
 
     // Visualize.
     rules.register(Html, IMAGE_RULE);

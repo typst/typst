@@ -10,12 +10,12 @@ use typst_library::foundations::{
 };
 use typst_library::introspection::{Counter, Locator, LocatorLink};
 use typst_library::layout::{
-    Abs, AlignElem, Alignment, Axes, BlockBody, BlockElem, BoxElem, Celled, ColumnsElem,
-    Em, FixedAlignment, Fr, GridCell, GridChild, GridElem, GridItem, HAlignment, HElem,
-    HideElem, InlineElem, LayoutElem, Length, MarginNoteElem, MoveElem, OuterVAlignment,
-    OverlayElem, PadElem, PageElem, PlaceElem, PlacementScope, Ratio, Region, Rel,
-    RepeatElem, RotateElem, ScaleElem, Sides, Size, Sizing, SkewElem, Spacing,
-    StackChild, StackElem, TrackSizings, VAlignment, VElem,
+    Abs, AlignElem, Alignment, Axes, BlockBody, BlockElem, BoxElem, Celled, ChainElem,
+    ChainSlot, ColumnsElem, Em, FixedAlignment, Fr, GridCell, GridChild, GridElem,
+    GridItem, HAlignment, HElem, HideElem, InlineElem, LayoutElem, Length,
+    MarginNoteElem, MoveElem, OuterVAlignment, OverlayElem, PadElem, PageElem, PlaceElem,
+    PlacementScope, Ratio, Region, Rel, RepeatElem, RotateElem, ScaleElem, Sides, Size,
+    Sizing, SkewElem, Spacing, StackChild, StackElem, TrackSizings, VAlignment, VElem,
 };
 use typst_library::math::EquationElem;
 use typst_library::model::{
@@ -102,6 +102,8 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Paged, ALIGN_RULE);
     rules.register(Paged, PAD_RULE);
     rules.register(Paged, COLUMNS_RULE);
+    rules.register(Paged, CHAIN_RULE);
+    rules.register(Paged, CHAIN_SLOT_RULE);
     rules.register(Paged, STACK_RULE);
     rules.register(Paged, OVERLAY_RULE);
     rules.register(Paged, MARGIN_NOTE_RULE);
@@ -1126,6 +1128,20 @@ const PAD_RULE: ShowFn<PadElem> = |elem, _, _| {
 
 const COLUMNS_RULE: ShowFn<ColumnsElem> = |elem, _, _| {
     Ok(BlockElem::multi_layouter(elem.clone(), crate::flow::layout_columns).pack())
+};
+
+const CHAIN_RULE: ShowFn<ChainElem> =
+    |elem, engine, _| Ok(crate::chain::show_chain(elem, engine));
+
+const CHAIN_SLOT_RULE: ShowFn<ChainSlot> = |elem, _, _| {
+    let size = elem
+        .size
+        .expect_internal("chain slot size must be synthesized")
+        .at(elem.span())?;
+    Ok(BlockElem::single_layouter(elem.clone(), crate::chain::layout_chain_slot)
+        .with_width(Smart::Custom(size.x.into()))
+        .with_height(Sizing::Rel(size.y.into()))
+        .pack())
 };
 
 const STACK_RULE: ShowFn<StackElem> = |elem, _, _| {

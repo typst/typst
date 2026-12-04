@@ -32,6 +32,7 @@ ffa25d90e2baac1e02b03a60cae89720 block-html-block
 9c97626487e554505316c09c201e2672 box-html-text
 70108e658925ad830eb52315ae468ef2 box-invalid-html
 2aed0e9d684405e21767d60dd095416d cases-content-html
+1fc488c8ef92b9fea53b66317d9c2042 chain-html
 98dedb048606424f38be96c08c885d5b cite-assignment-auto
 7ff41d13a261fd9d9880af433772692b cite-assignment-by-chapter
 6f9bcc678f7d826be4de22b3137fee1b cite-assignment-mixed-group
