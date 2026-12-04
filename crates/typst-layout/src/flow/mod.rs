@@ -298,6 +298,10 @@ fn configuration<'x>(
                 )
             },
         }),
+        baseline_grid: (mode == FlowMode::Root)
+            .then(|| shared.resolve(PageElem::baseline_grid))
+            .flatten()
+            .filter(|step| *step > Abs::zero()),
     }
 }
 
@@ -395,6 +399,9 @@ struct Config<'x> {
     footnote: FootnoteConfig,
     /// Settings for line numbers.
     line_numbers: Option<LineNumberConfig>,
+    /// The step of the baseline grid that in-flow lines snap to. Only the root
+    /// flow has one.
+    baseline_grid: Option<Abs>,
 }
 
 /// Configuration of footnotes.
