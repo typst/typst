@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use az::SaturatingAs;
 use comemo::Tracked;
+use ecow::EcoVec;
 use rustybuzz::{BufferFlags, Feature, ShapePlan, UnicodeBuffer};
 use ttf_parser::Tag;
 use ttf_parser::gsub::SubstitutionSubtable;
@@ -369,7 +370,7 @@ impl<'a> ShapedText<'a> {
             }
 
             let pos = Point::new(offset, top + shift - y_offset.at(size));
-            let glyphs: Vec<Glyph> = group
+            let glyphs: EcoVec<Glyph> = group
                 .iter()
                 .map(|shaped: &ShapedGlyph| {
                     // Whether the glyph is _not_ trimmed end-of-line
