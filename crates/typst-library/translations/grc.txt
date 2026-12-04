@@ -7,5 +7,7 @@ outline = Περιεχόμενα
 # raw =
 page = Σελὶς
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

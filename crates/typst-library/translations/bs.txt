@@ -7,5 +7,7 @@ outline = Sadržaj
 # raw =
 page = Stranica
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

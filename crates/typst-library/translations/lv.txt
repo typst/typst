@@ -7,5 +7,7 @@ outline = Saturs
 raw = Saraksts
 page = lpp.
 footnote = Vēre
+# endnote =
+# endnotes =
 email = E-pasts
 telephone = Tālrunis

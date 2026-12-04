@@ -7,5 +7,7 @@ outline = Sisukord
 raw = List
 page = lk.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

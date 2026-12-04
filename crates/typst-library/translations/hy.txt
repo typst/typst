@@ -7,5 +7,7 @@ outline = Բովանդակություն
 # raw =
 page = էջ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

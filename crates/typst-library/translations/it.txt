@@ -7,5 +7,7 @@ outline = Indice
 raw = Codice
 page = pag.
 footnote = Nota
+endnote = Nota di chiusura
+endnotes = Note
 email = E-mail
 telephone = Telefono

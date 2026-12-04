@@ -7,5 +7,7 @@ outline = Índex
 raw = Llistat
 page = pàgina
 footnote = Nota
+# endnote =
+# endnotes =
 # email =
 # telephone =

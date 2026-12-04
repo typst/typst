@@ -7,5 +7,7 @@ outline = Гаршаг
 # raw =
 page = Хуудаһан
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

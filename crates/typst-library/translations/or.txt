@@ -7,5 +7,7 @@ outline = ସୁଚୀ ପତ୍ର
 # raw =
 page = ପୃଷ୍ଠା
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

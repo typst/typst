@@ -7,5 +7,7 @@ outline = İçindekiler
 raw = Liste
 page = sayfa
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

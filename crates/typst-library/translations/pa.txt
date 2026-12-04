@@ -7,5 +7,7 @@ outline = ਸਮਗਰੀ
 # raw =
 page = ਵਰਕਾ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

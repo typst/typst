@@ -7,5 +7,7 @@ outline = Moegloeg
 raw = Daihmax
 page = yieb
 footnote = Gejnaeuz
+# endnote =
+# endnotes =
 email = E-mail
 telephone = Denva

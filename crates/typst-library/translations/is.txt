@@ -7,5 +7,7 @@ outline = Efnisyfirlit
 raw = Sýnishorn
 page = blaðsíða
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

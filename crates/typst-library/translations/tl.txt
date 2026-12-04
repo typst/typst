@@ -7,5 +7,7 @@ outline = Talaan ng mga Nilalaman
 raw = Listahan
 # page =
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = 目錄
 raw = 程式
 page = 頁
 footnote = 註腳
+# endnote =
+# endnotes =
 email = 電子郵件
 telephone = 電話

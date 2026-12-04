@@ -7,5 +7,7 @@ outline = ສາລະບານ
 # raw =
 page = ໜ້າ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = Indhold
 raw = Liste
 page = side
 footnote = Fodnote
+# endnote =
+# endnotes =
 email = E-mail
 telephone = Telefon

@@ -7,5 +7,7 @@ outline = មាតិការ
 # raw =
 page = ទំព័រ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

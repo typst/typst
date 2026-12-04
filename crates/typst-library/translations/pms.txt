@@ -7,5 +7,7 @@ outline = Tàula
 # raw =
 page = Pàgina
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

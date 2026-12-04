@@ -7,5 +7,7 @@ outline = Table des matières
 raw = Liste
 page = page
 footnote = Note
+endnote = Note de fin
+endnotes = Notes
 email = E-mail
 telephone = Téléphone

@@ -7,5 +7,7 @@ outline = Inhoudsopgawe
 # raw =
 page = Bladsy
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

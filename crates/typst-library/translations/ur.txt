@@ -7,5 +7,7 @@ outline = فہرست عنوانات
 # raw =
 page = صفحہ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

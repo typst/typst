@@ -7,5 +7,7 @@ outline = Содержание
 # raw =
 page = с.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = ይዘት
 # raw =
 page = ገጽ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = Sadržaj
 raw = Kôd
 page = str.
 footnote = Fusnota
+# endnote =
+# endnotes =
 email = E-pošta
 telephone = Telefon

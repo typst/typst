@@ -7,5 +7,7 @@ outline = สารบัญ
 # raw =
 page = หน้า
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = ವಿಷಯಗಳು
 # raw =
 page = ಪುಟ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

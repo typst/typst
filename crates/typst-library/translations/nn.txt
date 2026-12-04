@@ -7,5 +7,7 @@ outline = Innhald
 raw = Utskrift
 page = side
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

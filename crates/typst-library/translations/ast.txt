@@ -7,5 +7,7 @@ outline = Conteníu
 # raw =
 page = Páxina
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

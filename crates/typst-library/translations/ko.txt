@@ -7,5 +7,7 @@ outline = 차 례
 # raw =
 page = 페이지
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

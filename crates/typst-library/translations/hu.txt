@@ -7,5 +7,7 @@ outline = Tartalomjegyzék
 # raw =
 page = oldal
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

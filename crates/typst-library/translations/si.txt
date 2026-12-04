@@ -7,5 +7,7 @@ outline = පටුන
 # raw =
 page = පිට
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

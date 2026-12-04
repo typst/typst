@@ -7,5 +7,7 @@ outline = अनुक्रमणिका
 # raw =
 page = पृष्ठ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

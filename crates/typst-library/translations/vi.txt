@@ -8,5 +8,7 @@ outline = Mục lục
 raw = Chương trình
 page = trang
 footnote = Chú thích
+# endnote =
+# endnotes =
 email = Email
 telephone = Điện thoại

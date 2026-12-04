@@ -7,5 +7,7 @@ outline = Innhold
 raw = Opplisting
 page = Side
 footnote = Fotnote
+# endnote =
+# endnotes =
 # email =
 # telephone =
