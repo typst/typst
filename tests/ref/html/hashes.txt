@@ -305,6 +305,7 @@ b9541091c460527350cb08b2057e87c9 math-multiline-no-trailing-linebreak
 96e3f78c27f5cb31ee200da4f56563a3 math-multiline-string
 0d1141a087085d1fcd1727ff5c6d312c math-multiline-string-alignment
 9568e5ad7c415b0a2c0964c59af75b9f math-multiline-trailing-linebreak
+d236ce1ab45c56a4a68964b309c8b731 math-numbering-html
 0f73880fca615b9c83b40f306a5e8587 math-op-call
 28bb3a3b0b8f0509e0da274d7d785a2c math-op-custom
 7eb5e7ad5f82a26af9f5bf3165313d7d math-op-font

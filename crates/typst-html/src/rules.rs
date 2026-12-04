@@ -1209,7 +1209,8 @@ const EQUATION_RULE: ShowFn<EquationElem> = |elem, engine, styles| {
         Locator::synthesize(elem.location().unwrap()),
         &arenas,
         styles,
-    )?;
+    )?
+    .item;
 
     let block = elem.block.get(styles);
     let body = convert_math_to_nodes(item, engine, styles, block)?;

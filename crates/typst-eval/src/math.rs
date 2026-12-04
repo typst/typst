@@ -2,9 +2,10 @@ use ecow::eco_format;
 use typst_library::diag::{At, SourceResult};
 use typst_library::foundations::{Content, NativeElement, Symbol, SymbolElem, Value};
 use typst_library::math::{
-    AlignPointElem, AttachElem, EquationElem, FracElem, LrElem, PrimesElem, RootElem,
+    AlignPointElem, AttachElem, EquationElem, EquationLine, FracElem, LrElem, PrimesElem,
+    RootElem,
 };
-use typst_library::text::TextElem;
+use typst_library::text::{SpaceElem, TextElem};
 use typst_syntax::ast::{self, AstNode};
 
 use crate::{Eval, Vm};
@@ -23,11 +24,28 @@ impl Eval for ast::Math<'_> {
     type Output = Content;
 
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
-        Ok(Content::sequence(
-            self.exprs()
-                .map(|expr| expr.eval_display(vm))
-                .collect::<SourceResult<Vec<_>>>()?,
-        ))
+        let mut seq: Vec<Content> = vec![];
+        for expr in self.exprs() {
+            let span = expr.span();
+            match expr.eval(vm)? {
+                // A label labels the line it ends: It attaches to a directly
+                // preceding line marker or becomes a marker of its own.
+                Value::Label(label) => {
+                    match seq.iter_mut().rev().find(|elem| !elem.is::<SpaceElem>()) {
+                        Some(elem)
+                            if elem.is::<EquationLine>() && elem.label().is_none() =>
+                        {
+                            *elem = std::mem::take(elem).labelled(label);
+                        }
+                        _ => seq.push(
+                            EquationLine::new().pack().spanned(span).labelled(label),
+                        ),
+                    }
+                }
+                value => seq.push(value.display().spanned(span)),
+            }
+        }
+        Ok(Content::sequence(seq))
     }
 }
 

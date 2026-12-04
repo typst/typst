@@ -14,7 +14,7 @@ use crate::introspection::{
     Counter, CounterKey, History, Introspect, Introspector, Location,
     PageNumberingIntrospection, PageSupplementIntrospection, QueryLabelIntrospection,
 };
-use crate::math::EquationElem;
+use crate::math::{EquationElem, EquationLine, EquationNumber, EquationNumberingMode};
 use crate::model::{
     BibliographyElem, CiteElem, DirectLinkElem, EnumItem, EnumItemBody, Figurable,
     FootnoteElem, ListElem, ListItem, Numbering, TermItem, TermsElem,
@@ -304,6 +304,12 @@ impl Packed<RefElem> {
                     span, "cannot reference an item of a term list";
                     hint: "only items of numbered lists (`enum`) have a number";
                 ),
+                EnclosingItem::UnnumberedLine => bail!(
+                    span, "cannot reference an equation line without a number";
+                    hint: "in the `by-line` numbering mode, lines are numbered \
+                           unless they opt out; in the `by-label` mode, only \
+                           labelled lines are numbered";
+                ),
                 EnclosingItem::None => elem.clone(),
             }
         };
@@ -325,15 +331,15 @@ impl Packed<RefElem> {
         let numbering = refable
             .numbering()
             .ok_or_else(|| {
-                eco_format!("cannot reference {} without numbering", elem.func().name())
+                eco_format!("cannot reference {} without numbering", target.func().name())
             })
             .hint(eco_format!(
                 "you can enable {} numbering with `#set {}(numbering: \"1.\")`",
-                elem.func().name(),
-                if elem.func() == EquationElem::ELEM {
+                target.func().name(),
+                if target.func() == EquationElem::ELEM {
                     "math.equation"
                 } else {
-                    elem.func().name()
+                    target.func().name()
                 }
             ))
             .at(span)?;
@@ -473,8 +479,8 @@ pub trait Refable {
     ) -> SourceResult<Content>;
 }
 
-/// The innermost list item that contains an element, as far as references
-/// are concerned.
+/// The innermost list item or equation line that contains an element, as far
+/// as references are concerned.
 #[derive(Debug, Clone, PartialEq, Hash)]
 enum EnclosingItem {
     /// An item of a numbered list, represented by its located body.
@@ -483,13 +489,15 @@ enum EnclosingItem {
     Bullet,
     /// An item of a term list.
     Term,
+    /// A line without a number in an equation whose lines are numbered.
+    UnnumberedLine,
     /// The element is not part of a list item.
     None,
 }
 
-/// Finds the list item that a reference to the element at the location
-/// refers to: The element itself if it is a list item and otherwise the
-/// innermost item that contains it.
+/// Finds the list item or equation number that a reference to the element at
+/// the location refers to: The element itself if it is a list item and
+/// otherwise the innermost item or line number that contains it.
 #[derive(Debug, Clone, PartialEq, Hash)]
 struct EnclosingItemIntrospection(Location, Span);
 
@@ -541,6 +549,25 @@ impl Introspect for EnclosingItemIntrospection {
                 .find(|candidate| contains(candidate, loc))
                 .cloned()
         };
+
+        // A line of an equation is numbered by the number that encloses it. If
+        // there is none, the line has a number only if the whole equation is
+        // numbered as one.
+        if elem.is::<EquationLine>() {
+            if let Some(number) = innermost(Selector::Elem(EquationNumber::ELEM, None)) {
+                return EnclosingItem::Numbered(number);
+            }
+            if let Some(equation) = innermost(Selector::Elem(EquationElem::ELEM, None)) {
+                let packed = equation.to_packed::<EquationElem>().unwrap();
+                let by_equation = packed.numbering_mode.get(StyleChain::default())
+                    == EquationNumberingMode::ByEquation;
+                return if by_equation || packed.numbering().is_none() {
+                    EnclosingItem::Numbered(equation)
+                } else {
+                    EnclosingItem::UnnumberedLine
+                };
+            }
+        }
 
         // Bullet and term lists don't have item bodies, but they only contain
         // items, so containment in a list is containment in one of its items.
