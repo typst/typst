@@ -5,6 +5,7 @@ use std::path::Path;
 use typst::text::{
     AxisValue, FontAxis, FontInfo, FontStretch, FontVariant, FontWeight, StandardAxes,
 };
+use typst_kit::fonts::remote::RemoteFont;
 use typst_kit::fonts::{self, FontPath, FontStore};
 
 use crate::args::{FontArgs, FontsCommand};
@@ -19,13 +20,18 @@ pub fn fonts(command: &FontsCommand) {
             let mut indices = indices.peekable();
             while let Some(index) = indices.next() {
                 let info = fonts.book().info(index).unwrap();
-                let path = fonts
-                    .source(index)
-                    .and_then(|source| (source as &dyn Any).downcast_ref::<FontPath>())
-                    .map(|font| font.path.as_path());
+                let source = fonts.source(index).map(|source| source as &dyn Any);
+                let location = match source {
+                    Some(s) if s.is::<RemoteFont>() => Location::Remote,
+                    Some(s) => match s.downcast_ref::<FontPath>() {
+                        Some(font) => Location::Path(&font.path),
+                        None => Location::Embedded,
+                    },
+                    None => Location::Embedded,
+                };
                 let last = indices.peek().is_none();
                 let variant =
-                    typst_utils::display(|f| write_variant(f, info, path, last));
+                    typst_utils::display(|f| write_variant(f, info, location, last));
                 print!("{variant}");
             }
             println!();
@@ -51,19 +57,30 @@ pub fn discover_fonts(args: &FontArgs) -> FontStore {
         fonts.extend(fonts::scan(path));
     }
 
+    crate::remote_fonts::extend(&mut fonts, &args.remote);
+
     fonts
+}
+
+/// Where a font comes from.
+#[derive(Copy, Clone)]
+enum Location<'a> {
+    Path(&'a Path),
+    Embedded,
+    Remote,
 }
 
 /// Displays information for one font file / variant.
 fn write_variant(
     f: &mut Formatter,
     info: &FontInfo,
-    path: Option<&Path>,
+    location: Location,
     last: bool,
 ) -> fmt::Result {
-    let path = typst_utils::display(|f| match path {
-        Some(path) => path.display().fmt(f),
-        None => f.pad("(Embedded)"),
+    let path = typst_utils::display(|f| match location {
+        Location::Path(path) => path.display().fmt(f),
+        Location::Embedded => f.pad("(Embedded)"),
+        Location::Remote => f.pad("(Download)"),
     });
 
     let FontVariant { style, weight, stretch } = info.variant;

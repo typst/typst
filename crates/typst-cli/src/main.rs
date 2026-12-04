@@ -12,6 +12,7 @@ mod info;
 mod init;
 mod packages;
 mod query;
+mod remote_fonts;
 mod terminal;
 #[cfg(feature = "self-update")]
 mod update;

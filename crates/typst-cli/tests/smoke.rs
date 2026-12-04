@@ -338,6 +338,90 @@ fn test_fonts_path() {
     assert_eq!(found, expected);
 }
 
+/// Writes a font mirror that offers the first dev font as `Mirrored Font`.
+fn font_mirror() -> TempFs {
+    let mirror = tempfs();
+    mirror.write(
+        "index.json",
+        r#"[{"id": "mirrored-font", "family": "Mirrored Font", "weights": [400],
+             "styles": ["normal"], "license": "OFL-1.1", "type": "google"}]"#,
+    );
+    mirror.write(
+        "ofl/mirroredfont/METADATA.pb",
+        "fonts {\n  style: \"normal\"\n  weight: 400\n  filename: \"Mirrored.ttf\"\n}\n",
+    );
+    mirror.write(
+        "ofl/mirroredfont/Mirrored.ttf",
+        typst_dev_assets::fonts().next().unwrap(),
+    );
+    mirror
+}
+
+#[test]
+fn test_compile_download_fonts() {
+    let project = tempfs();
+    let mirror = font_mirror();
+    let hello = project.write("hello.typ", "#set text(font: \"Mirrored Font\")\nHello");
+    let compile = || {
+        let mut command = exec();
+        command
+            .arg("compile")
+            .arg("--ignore-system-fonts")
+            .arg("--ignore-embedded-fonts")
+            .arg("--font-mirror")
+            .arg(mirror.path())
+            .arg(&hello);
+        command
+    };
+
+    let output = compile().must_succeed();
+    output.stderr.must_contain("unknown font family: mirrored font");
+    project.read("hello.pdf").must_not_contain("/FontDescriptor");
+
+    let output = compile().arg("--download-fonts").must_succeed();
+    output.stderr.must_not_contain("warning");
+    project.read("hello.pdf").must_contain("/FontDescriptor");
+}
+
+#[test]
+fn test_fonts_download_fonts() {
+    let mirror = font_mirror();
+    let fonts = tempfs();
+    let data = typst_dev_assets::fonts().nth(1).unwrap();
+    let installed = typst::text::Font::new(Bytes::new(data), 0)
+        .unwrap()
+        .info()
+        .family
+        .clone();
+    fonts.write("installed.ttf", data);
+    mirror.write(
+        "index.json",
+        format!(
+            r#"[{{"id": "mirrored-font", "family": "Mirrored Font", "weights": [400],
+                  "styles": ["normal"], "license": "OFL-1.1", "type": "google"}},
+                {{"id": "installed", "family": "{installed}", "weights": [400],
+                  "styles": ["normal"], "license": "OFL-1.1", "type": "google"}}]"#
+        ),
+    );
+
+    let output = exec()
+        .arg("fonts")
+        .arg("--variants")
+        .arg("--ignore-system-fonts")
+        .arg("--ignore-embedded-fonts")
+        .arg("--font-path")
+        .arg(fonts.path())
+        .arg("--download-fonts")
+        .arg("--font-mirror")
+        .arg(mirror.path())
+        .must_succeed();
+    let stdout = String::from_utf8_lossy(&output.stdout.0).into_owned();
+    let downloads = stdout.matches("(Download)").count();
+    assert_eq!(downloads, 1, "only the missing family is offered:\n{stdout}");
+    assert!(stdout.contains("Mirrored Font"), "{stdout}");
+    assert!(stdout.contains("installed.ttf"), "{stdout}");
+}
+
 #[test]
 fn test_info() {
     let output = exec().arg("info").must_succeed();

@@ -64,6 +64,7 @@ features = [
     "bundle",
     "embedded-fonts",
     "scan-fonts",
+    "remote-fonts",
     "system-packages",
     "universe-packages",
     "datetime",

@@ -1,7 +1,8 @@
 //! Font loading and management.
 //!
 //! This provides implementations to discover fonts [in directories](scan) and
-//! [from system](system) and can also serve standard [embedded] fonts.
+//! [from system](system) and can also serve standard [embedded] fonts. Fonts
+//! can also be [downloaded on demand](remote).
 
 use std::any::Any;
 use std::fs;
@@ -11,6 +12,9 @@ use std::sync::OnceLock;
 use typst_library::foundations::Bytes;
 use typst_library::text::{Font, FontBook, FontInfo};
 use typst_utils::LazyHash;
+
+#[cfg(feature = "remote-fonts")]
+pub mod remote;
 
 /// Holds loaded fonts.
 ///
@@ -38,8 +42,19 @@ impl FontStore {
     /// Adds a new entry to the store.
     pub fn push(&mut self, entry: (impl FontSource, FontInfo)) {
         self.book.push(entry.1);
+        self.push_slot(entry.0);
+    }
+
+    /// Adds a new entry that is only selected when its family is requested by
+    /// name and never during font fallback. See [`FontBook::push_explicit`].
+    pub fn push_explicit(&mut self, entry: (impl FontSource, FontInfo)) {
+        self.book.push_explicit(entry.1);
+        self.push_slot(entry.0);
+    }
+
+    fn push_slot(&mut self, source: impl FontSource) {
         self.slots
-            .push(FontSlot { source: Box::new(entry.0), font: OnceLock::new() });
+            .push(FontSlot { source: Box::new(source), font: OnceLock::new() });
     }
 
     /// Adds multiple new entries to the store.

@@ -184,7 +184,10 @@ impl Packages {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 struct Environment {
     typst_cert: Option<String>,
+    typst_download_fonts: Option<String>,
     typst_features: Option<String>,
+    typst_font_cache_path: Option<String>,
+    typst_font_mirror: Option<String>,
     typst_font_paths: Option<String>,
     typst_ignore_system_fonts: Option<String>,
     typst_ignore_embedded_fonts: Option<String>,
@@ -212,7 +215,10 @@ impl Environment {
     fn vars(&self) -> impl Iterator<Item = (&'static str, Value<'_>)> {
         let Environment {
             typst_cert,
+            typst_download_fonts,
             typst_features,
+            typst_font_cache_path,
+            typst_font_mirror,
             typst_font_paths,
             typst_ignore_system_fonts,
             typst_ignore_embedded_fonts,
@@ -254,7 +260,10 @@ impl Environment {
 
         [
             ("TYPST_CERT", typst_cert),
+            ("TYPST_DOWNLOAD_FONTS", typst_download_fonts),
             ("TYPST_FEATURES", typst_features),
+            ("TYPST_FONT_CACHE_PATH", typst_font_cache_path),
+            ("TYPST_FONT_MIRROR", typst_font_mirror),
             ("TYPST_FONT_PATHS", typst_font_paths),
             ("TYPST_IGNORE_SYSTEM_FONTS", typst_ignore_system_fonts),
             ("TYPST_IGNORE_EMBEDDED_FONTS", typst_ignore_embedded_fonts),
@@ -384,7 +393,10 @@ fn get_vars() -> StrResult<Environment> {
 
     Ok(Environment {
         typst_cert: get_var("TYPST_CERT")?,
+        typst_download_fonts: get_var("TYPST_DOWNLOAD_FONTS")?,
         typst_features: get_var("TYPST_FEATURES")?,
+        typst_font_cache_path: get_var("TYPST_FONT_CACHE_PATH")?,
+        typst_font_mirror: get_var("TYPST_FONT_MIRROR")?,
         typst_font_paths: get_var("TYPST_FONT_PATHS")?,
         typst_ignore_system_fonts: get_var("TYPST_IGNORE_SYSTEM_FONTS")?,
         typst_ignore_embedded_fonts: get_var("TYPST_IGNORE_EMBEDDED_FONTS")?,
