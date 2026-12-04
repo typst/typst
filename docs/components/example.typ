@@ -72,9 +72,17 @@
   }
 }
 
+// Examples labelled with `<expect-warnings>` demonstrate something that
+// intentionally warns, so their warnings are not propagated.
+#let expected-warnings(it) = if it.at("label", default: none) == <expect-warnings> {
+  (warnings: false)
+} else {
+  (:)
+}
+
 // Displays the rendering of a raw block containing Typst markup.
 #let preview(it, ..args) = context {
-  let pages = stdx.compile-example(it, ..args)
+  let pages = stdx.compile-example(it, ..args, ..expected-warnings(it))
   context if target() == "paged" {
     align(center, block(
       stroke: border,
@@ -125,7 +133,7 @@
     }
   }
 
-  let pages = stdx.compile-example(it, ..args)
+  let pages = stdx.compile-example(it, ..args, ..expected-warnings(it))
   if target() == "paged" {
     layout(region => {
       let source = text(size: sizes.mono, with-hidden-lines(it))

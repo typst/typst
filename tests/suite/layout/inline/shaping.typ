@@ -46,6 +46,8 @@ Aب😀🏞سمB
 01️⃣2
 
 // Tofus are rendered with the first font.
+// Warning: 1-6 no font could render "ዲ" (U+12F2) and "ሞ" (U+121E)
+// Hint: 1-6 add a font that covers these characters to the font list
 A🐈ዲሞB
 
 --- shaping-emoji-basic paged ---

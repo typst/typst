@@ -11,13 +11,16 @@ use ttf_parser::gsub::SubstitutionSubtable;
 use typst_library::World;
 use typst_library::engine::Engine;
 use typst_library::foundations::{Regex, Smart, StyleChain};
-use typst_library::layout::{Abs, Dir, Em, Frame, FrameItem, Point, Rel, Size};
+use typst_library::layout::{
+    Abs, Angle, Dir, Em, Frame, FrameItem, GroupItem, Point, Rel, Size, Transform,
+};
 use typst_library::model::{JustificationLimits, ParElem};
 use typst_library::text::{
-    FontFamily, FontInstance, FontVariant, FontVariations, Glyph, Lang, Region,
-    ShiftSettings, TextEdgeBounds, TextElem, TextItem, families, features,
-    is_default_ignorable, language, variant,
+    FontFamily, FontInstance, FontStyle, FontSynthesis, FontVariant, FontVariations,
+    FontWeight, Glyph, Lang, Region, ShiftSettings, StandardAxes, TextEdgeBounds,
+    TextElem, TextItem, families, features, is_default_ignorable, language, variant,
 };
+use typst_library::visualize::{FixedStroke, LineJoin, Paint};
 use typst_utils::{Numeric, SliceExt};
 use unicode_bidi::{BidiInfo, Level as BidiLevel};
 use unicode_script::{Script, UnicodeScript};
@@ -219,6 +222,14 @@ impl ShapedGlyph {
         is_cjk_center_aligned_punctuation(self.c, style)
     }
 
+    /// Whether this is a tofu, i.e. no font could render the character.
+    ///
+    /// Shaping only keeps the notdef glyph (id 0) when all fonts, including
+    /// fallback fonts, were exhausted.
+    pub fn is_tofu(&self) -> bool {
+        self.glyph_id == 0
+    }
+
     /// Whether the glyph is a western letter or number.
     pub fn is_letter_or_number(&self) -> bool {
         matches!(self.c.script(), Script::Latin | Script::Greek | Script::Cyrillic)
@@ -343,6 +354,7 @@ impl<'a> ShapedText<'a> {
         let fill = self.styles.get_ref(TextElem::fill);
         let stroke = self.styles.resolve(TextElem::stroke);
         let span_offset = self.styles.get(TextElem::span_offset);
+        let synthesis = self.styles.get(TextElem::synthesis);
 
         let mut i = 0;
         for ((font, y_offset, glyph_size), group) in self
@@ -435,23 +447,29 @@ impl<'a> ShapedText<'a> {
                 })
                 .collect();
 
+            let synthesized = Synthesized::new(&font, self.variant, synthesis);
+            let mut stroke = stroke.clone().map(|s| s.unwrap_or_default());
+            if synthesized.bold {
+                stroke = Some(embolden(stroke, fill, glyph_size));
+            }
+
             let item = TextItem {
                 font,
                 size: glyph_size,
                 lang: self.lang,
                 region: self.region,
                 fill: fill.clone(),
-                stroke: stroke.clone().map(|s| s.unwrap_or_default()),
+                stroke,
                 text: self.text[range.start - self.base..range.end - self.base].into(),
                 glyphs,
             };
 
             let width = item.width();
             if decos.is_empty() {
-                frame.push(pos, FrameItem::Text(item));
+                push_text(&mut frame, pos, item, synthesized.italic);
             } else {
                 // Apply line decorations.
-                frame.push(pos, FrameItem::Text(item.clone()));
+                push_text(&mut frame, pos, item.clone(), synthesized.italic);
                 for deco in &decos {
                     decorate(&mut frame, deco, &item, width, shift, pos);
                 }
@@ -716,6 +734,82 @@ impl Debug for ShapedText<'_> {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         self.text.fmt(f)
     }
+}
+
+/// Font properties that must be synthesized because the font lacks them.
+#[derive(Default)]
+struct Synthesized {
+    bold: bool,
+    italic: bool,
+}
+
+impl Synthesized {
+    /// Like browsers, synthesizes bold when a weight of at least semibold is
+    /// requested but the font can't be that heavy, and italic when a slanted
+    /// style is requested but the font is upright.
+    ///
+    /// Variable fonts are judged by their axes rather than their instance, so
+    /// that explicit variations, like `ital: 0`, are respected.
+    fn new(font: &FontInstance, wanted: FontVariant, allowed: FontSynthesis) -> Self {
+        if allowed == FontSynthesis::default() {
+            return Self::default();
+        }
+
+        let info = font.info();
+        let axes = StandardAxes::parse(&info.axes);
+        let heaviest = axes
+            .wght
+            .map_or(info.variant.weight, |axis| FontWeight::from_wght(axis.max));
+        let slantable = info.variant.style != FontStyle::Normal
+            || axes.ital.is_some()
+            || axes.slnt.is_some();
+        Self {
+            bold: allowed.weight
+                && wanted.weight >= FontWeight::SEMIBOLD
+                && heaviest < FontWeight::SEMIBOLD,
+            italic: allowed.style && wanted.style != FontStyle::Normal && !slantable,
+        }
+    }
+}
+
+/// The slant of synthesized italics, matching `FT_GlyphSlot_Oblique`.
+const SYNTHETIC_SLANT_DEG: f64 = 12.0;
+
+/// The stroke thickness of synthesized bold relative to the font size. This
+/// widens stems about as much as browsers do.
+const SYNTHETIC_BOLD_STROKE: f64 = 1.0 / 32.0;
+
+/// Widens the glyph outlines with a stroke in the fill paint, on top of the
+/// user's stroke if there is one.
+fn embolden(stroke: Option<FixedStroke>, fill: &Paint, size: Abs) -> FixedStroke {
+    let thickness = size * SYNTHETIC_BOLD_STROKE;
+    match stroke {
+        Some(mut stroke) => {
+            stroke.thickness += thickness;
+            stroke
+        }
+        None => FixedStroke {
+            paint: fill.clone(),
+            thickness,
+            join: LineJoin::Round,
+            ..FixedStroke::default()
+        },
+    }
+}
+
+/// Pushes a text item into the frame, slanted around its baseline if italics
+/// are synthesized.
+fn push_text(frame: &mut Frame, pos: Point, item: TextItem, slant: bool) {
+    if !slant {
+        frame.push(pos, FrameItem::Text(item));
+        return;
+    }
+
+    let mut inner = Frame::soft(Size::zero());
+    inner.push(Point::zero(), FrameItem::Text(item));
+    let mut group = GroupItem::new(inner);
+    group.transform = Transform::skew(-Angle::deg(SYNTHETIC_SLANT_DEG), Angle::zero());
+    frame.push(pos, FrameItem::Group(group));
 }
 
 /// Group a range of text by BiDi level and script, shape the runs and generate

@@ -46,6 +46,8 @@ https://typst.app/
 #set pdf(standard: "ua-1")
 // Error: 1-2 PDF/UA-1 error: the text `"ግ"` could not be displayed with font `"Libertinus Serif"`
 // Hint: 1-2 try using a different font
+// Warning: 1-2 no font could render "ግ" (U+130D)
+// Hint: 1-2 add a font that covers these characters to the font list
 ግ
 
 --- pdf-validation-tofu-in-svg pdf ---
