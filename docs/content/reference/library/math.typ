@@ -199,6 +199,21 @@ $ (3x + y) / 7 &= 9 && "given" \
   x &= 21 - y/3 & "divide by 3" $
 ```
 
+= Numbering <numbering>
+Block-level equations are numbered once you set a @math.equation.numbering[`numbering`]. By default, each equation has one number. With the @math.equation.numbering-mode[`numbering-mode`] parameter, the lines of an equation can instead have their own numbers. To reference a single line, label it by writing a label in code mode, like `#<name>`, at the end of the line. The @math.equation.line[`math.equation.line`] function removes a line's number or replaces it with a tag.
+
+```example
+#set math.equation(
+  numbering: "(1a)",
+  numbering-mode: "by-line",
+)
+
+$ x &= (a + b)^2 #<expanded> \
+    &= a^2 + 2 a b + b^2 $
+
+In @expanded, we expand the square.
+```
+
 = Math fonts <math-fonts>
 You can set the math font with a @reference:styling:show-rules[show-set rule] as demonstrated below. Note that only special OpenType math fonts are suitable for typesetting maths.
 

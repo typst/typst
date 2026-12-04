@@ -1,20 +1,25 @@
 use std::num::NonZeroUsize;
+use std::ops::ControlFlow;
 
 use codex::styling::MathVariant;
+use comemo::Tracked;
 use ecow::EcoString;
 use typst_syntax::{LooselySpanned, Span, Spanned};
 use typst_utils::NonZeroExt;
 
-use crate::diag::{SourceResult, Trace, Tracepoint};
+use crate::diag::{SourceDiagnostic, SourceResult, Trace, Tracepoint, bail, warning};
 use crate::engine::Engine;
 use crate::foundations::{
-    Content, NativeElement, Packed, ShowSet, Smart, StyleChain, Styles, Synthesize, elem,
+    Args, Cast, Construct, Content, NativeElement, Packed, Selector, ShowSet, Smart,
+    StyleChain, Styles, Synthesize, elem, scope,
 };
-use crate::introspection::{Count, Counter, CounterUpdate, Location};
+use crate::introspection::{
+    Count, Counter, CounterUpdate, History, Introspect, Introspector, Location,
+};
 use crate::layout::{
     AlignElem, Alignment, BlockElem, OuterHAlignment, SpecificAlignment, VAlignment,
 };
-use crate::math::MathSize;
+use crate::math::{MathSize, Mathy};
 use crate::model::{Numbering, Outlinable, ParLine, Refable, Supplement};
 use crate::text::{FontFamily, FontList, FontWeight, LocalName, Locale, TextElem};
 
@@ -46,6 +51,7 @@ use crate::text::{FontFamily, FontList, FontWeight, LocalName, Locale, TextElem}
 /// whitespace lifts it into a separate block that is centered horizontally. For
 /// more details about math syntax, see the @math[main math page].
 #[elem(
+    scope,
     since = "forever",
     Locatable,
     Tagged,
@@ -74,6 +80,58 @@ pub struct EquationElem {
     /// $ F_n = floor(1 / sqrt(5) phi.alt^n) $
     /// ```
     pub numbering: Option<Numbering>,
+
+    /// Which parts of block-level equations receive a number.
+    ///
+    /// - `{"by-equation"}`: Every equation has one number, no matter how many
+    ///   lines it has.
+    /// - `{"by-line"}`: Every line of an equation has its own number. Lines
+    ///   can opt out with @math.equation.line[`math.equation.line`].
+    /// - `{"by-label"}`: Only labelled equations and labelled lines have a
+    ///   number. If an equation has labelled lines, the lines have numbers and
+    ///   the equation as a whole has none.
+    ///
+    /// To label a line, write a label in code mode, like `{#<name>}`, at its
+    /// end. Such a label also ends the line, so a `\` after it is optional.
+    ///
+    /// In the `{"by-line"}` and `{"by-label"}` modes, a line's number sits on
+    /// the line's baseline and only the horizontal component of
+    /// @math.equation.number-align[`number-align`] applies to it. If the
+    /// numbering is a pattern with more than one counting symbol, such as
+    /// `{"(1a)"}`, the numbered lines of an equation with more than one of them
+    /// count with the second level of the pattern below a shared number for
+    /// the whole equation. A reference to such an equation shows that shared
+    /// number. A reference to another equation in these modes shows the
+    /// number of its first numbered line.
+    ///
+    /// ```example
+    /// #set math.equation(
+    ///   numbering: "(1)",
+    ///   numbering-mode: "by-line",
+    /// )
+    ///
+    /// $ a &= b + c #<first> \
+    ///     &= d $
+    ///
+    /// The first step, @first, is
+    /// the definition.
+    /// ```
+    ///
+    /// ```example
+    /// #set math.equation(
+    ///   numbering: "(1a)",
+    ///   numbering-mode: "by-label",
+    /// )
+    ///
+    /// $ E = m c^2 $ <energy>
+    /// $ x &= y #<step> \
+    ///     &= z #<result> $
+    /// $ p = q $
+    ///
+    /// See @energy, @step, and @result.
+    /// ```
+    #[default(EquationNumberingMode::ByEquation)]
+    pub numbering_mode: EquationNumberingMode,
 
     /// The alignment of the equation numbering.
     ///
@@ -226,6 +284,24 @@ pub struct EquationElem {
     pub locale: Locale,
 }
 
+#[scope]
+impl EquationElem {
+    #[elem]
+    type EquationLine;
+}
+
+/// Which parts of block-level equations receive a number.
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq, Hash, Cast)]
+pub enum EquationNumberingMode {
+    /// Every equation has one number.
+    #[default]
+    ByEquation,
+    /// Every line of an equation has its own number.
+    ByLine,
+    /// Only labelled equations and labelled lines have a number.
+    ByLabel,
+}
+
 impl Synthesize for Packed<EquationElem> {
     fn synthesize(
         &mut self,
@@ -299,7 +375,11 @@ pub struct MathTextStyle {
 
 impl Count for Packed<EquationElem> {
     fn update(&self) -> Option<Spanned<CounterUpdate>> {
-        (self.block.get(StyleChain::default()) && self.numbering().is_some())
+        // In the other modes, layout steps the counter for each number.
+        (self.block.get(StyleChain::default())
+            && self.numbering().is_some()
+            && self.numbering_mode.get(StyleChain::default())
+                == EquationNumberingMode::ByEquation)
             .then(|| Spanned::new(CounterUpdate::Step(NonZeroUsize::ONE), self.span()))
     }
 }
@@ -329,13 +409,32 @@ impl Refable for Packed<EquationElem> {
         numbering: &Numbering,
         span: Span,
     ) -> SourceResult<Content> {
-        Counter::of(EquationElem::ELEM).display_at(engine, loc, styles, numbering, span)
+        if self.numbering_mode.get(StyleChain::default())
+            == EquationNumberingMode::ByEquation
+        {
+            return Counter::of(EquationElem::ELEM)
+                .display_at(engine, loc, styles, numbering, span);
+        }
+
+        let Some(number) = engine.introspect(FirstNumberIntrospection(loc, span)) else {
+            bail!(span, "equation has no number");
+        };
+        let number = number.to_packed::<EquationNumber>().unwrap();
+        number.display_number(engine, number.location().unwrap(), styles, numbering, span)
     }
 }
 
 impl Outlinable for Packed<EquationElem> {
     fn outlined(&self) -> bool {
-        self.block.get(StyleChain::default()) && self.numbering().is_some()
+        let styles = StyleChain::default();
+        self.block.get(styles)
+            && self.numbering().is_some()
+            && match self.numbering_mode.get(styles) {
+                EquationNumberingMode::ByEquation | EquationNumberingMode::ByLine => true,
+                EquationNumberingMode::ByLabel => {
+                    self.label().is_some() || has_line_label(&self.body)
+                }
+            }
     }
 
     fn prefix(&self, numbers: Content) -> Content {
@@ -349,5 +448,167 @@ impl Outlinable for Packed<EquationElem> {
 
     fn body(&self) -> Content {
         Content::empty()
+    }
+}
+
+/// Configures a line of a block-level equation.
+///
+/// Place it at the end of a line to change how the line is numbered. Like a
+/// line label, it also ends the line, so a `\` after it is optional. A label
+/// written directly after it labels the line.
+///
+/// ```example
+/// #set math.equation(
+///   numbering: "(1)",
+///   numbering-mode: "by-line",
+/// )
+/// #let nonumber = math.equation.line(number: none)
+/// #let tag(body) = math.equation.line(number: body)
+///
+/// $ a &= b #nonumber
+///     &= c \
+///     &= d #tag[($*$)] #<star> $
+///
+/// The last step, @star, is special.
+/// ```
+///
+/// Line settings only take effect directly in the body of an equation and in
+/// the `{"by-line"}` and `{"by-label"}`
+/// @math.equation.numbering-mode[numbering modes]. A line label also works
+/// in the `{"by-equation"}` mode: References to it show the number of the
+/// equation.
+#[elem(name = "line", title = "Equation Line", since = "unreleased", Mathy)]
+pub struct EquationLine {
+    /// How the line is numbered.
+    ///
+    /// - `{auto}`: The line is numbered as the equation's
+    ///   @math.equation.numbering-mode[numbering mode] says.
+    ///   In the `{"by-label"}` mode, that means only if it has a label.
+    /// - `{none}`: The line has no number, even in the `{"by-line"}` mode.
+    /// - Content: The line shows this content instead of a number and does not
+    ///   step the equation counter. References to the line show the content
+    ///   as well.
+    pub number: Smart<Option<Content>>,
+}
+
+/// The settings of one line of a block-level equation, collected from the
+/// line markers at its end.
+#[derive(Debug, Default, Clone, PartialEq, Hash)]
+pub struct EquationLineInfo {
+    /// How the line is numbered.
+    pub number: Smart<Option<Content>>,
+    /// Whether the line has a label.
+    pub labelled: bool,
+}
+
+impl EquationLineInfo {
+    /// The settings of a single line marker.
+    pub fn of(line: &Packed<EquationLine>, styles: StyleChain) -> Self {
+        Self {
+            number: line.number.get_cloned(styles),
+            labelled: line.label().is_some(),
+        }
+    }
+
+    /// Adds the settings of a later marker on the same line.
+    pub fn merge(&mut self, other: Self) {
+        if other.number.is_custom() {
+            self.number = other.number;
+        }
+        self.labelled |= other.labelled;
+    }
+}
+
+/// Whether the body of an equation contains a labelled line.
+///
+/// This misses lines produced by show rules or contextual content, but those
+/// can only affect whether the equation appears in an outline.
+fn has_line_label(body: &Content) -> bool {
+    body.traverse(&mut |elem| {
+        if elem.is::<EquationLine>() && elem.label().is_some() {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+    .is_break()
+}
+
+/// A number that a block-level equation displays in the `by-line` and
+/// `by-label` numbering modes, next to one of its lines or next to the whole
+/// equation.
+///
+/// Layout creates these so that references find the number of a line. The
+/// counter updates for a number precede it, so the counter at its location is
+/// the number.
+#[elem(Construct, Unqueriable, Locatable, Refable)]
+pub struct EquationNumber {
+    /// The numbering of the equation.
+    #[internal]
+    #[required]
+    pub numbering: Numbering,
+
+    /// The resolved supplement of the equation.
+    #[internal]
+    #[required]
+    pub supplement: Content,
+
+    /// Content shown instead of the counter.
+    #[internal]
+    #[required]
+    pub tag: Option<Content>,
+}
+
+impl Construct for EquationNumber {
+    fn construct(_: &mut Engine, args: &mut Args) -> SourceResult<Content> {
+        bail!(args.span, "cannot be constructed manually");
+    }
+}
+
+impl Refable for Packed<EquationNumber> {
+    fn supplement(&self) -> Content {
+        self.supplement.clone()
+    }
+
+    fn numbering(&self) -> Option<&Numbering> {
+        Some(&self.numbering)
+    }
+
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content> {
+        match &self.tag {
+            Some(tag) => Ok(tag.clone()),
+            None => Counter::of(EquationElem::ELEM)
+                .display_at(engine, loc, styles, numbering, span),
+        }
+    }
+}
+
+/// Finds the first number within an equation.
+#[derive(Debug, Clone, PartialEq, Hash)]
+struct FirstNumberIntrospection(Location, Span);
+
+impl Introspect for FirstNumberIntrospection {
+    type Output = Option<Content>;
+
+    fn introspect(
+        &self,
+        _: &mut Engine,
+        introspector: Tracked<dyn Introspector + '_>,
+    ) -> Self::Output {
+        introspector.query_first(&Selector::Within {
+            selector: EquationNumber::ELEM.select().into(),
+            ancestor: Selector::Location(self.0).into(),
+        })
+    }
+
+    fn diagnose(&self, _: &History<Self::Output>) -> SourceDiagnostic {
+        warning!(self.1, "number of the equation did not stabilize")
     }
 }

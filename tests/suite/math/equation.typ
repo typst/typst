@@ -222,6 +222,9 @@ $ q &= sum_k ln A \
 // Tests that if the numbering's layout box doesn't vertically exceed the
 // box of the equation frame's boundary, the latter's frame size remains.
 // So, in the grid below, frames in each row should have the same height.
+// The columns leave room for the numbers so that they stay beside the
+// equations instead of moving onto lines of their own.
+#set page(width: 200pt)
 #set math.equation(numbering: "1")
 #grid(
   columns: 4 * (1fr,),
@@ -406,3 +409,43 @@ $ "outer" + #box[box $"inner" + x$] $
 骨直 $骨 直 + "骨直"$
 #set math.equation(text-font: auto)
 骨直 $骨 直 + "骨直"$
+
+--- math-equation-number-collision-shift paged ---
+// A centered equation that would come too close to its number moves away from
+// it as far as the region allows.
+#set page(width: 100pt)
+#set math.equation(numbering: "(1)")
+#box(fill: silver, $ a + b + c = d $)
+
+#set math.equation(number-align: start)
+#box(fill: silver, $ a + b + c = d $)
+
+--- math-equation-number-collision-detach paged ---
+// If moving the equation does not make room either, the number goes onto a
+// line of its own. It goes below the equation unless it is aligned to the top
+// or to the start and the vertical center.
+#set page(width: 100pt)
+#set math.equation(numbering: "(1)")
+#box(fill: silver, $ a + b + c + d = e $)
+
+#set math.equation(number-align: start)
+#box(fill: silver, $ a + b + c + d = e $)
+
+#set math.equation(number-align: end + top)
+#box(fill: silver, $ a + b + c + d = e $)
+
+--- math-equation-number-collision-overflow paged ---
+// An equation wider than the region puts its number below it instead of on
+// top of it.
+#set page(width: 80pt)
+#set math.equation(numbering: "(1)")
+$ a + b + c + d + e + f $
+
+--- math-equation-number-collision-rows paged ---
+// Only the rows beside the number count as colliding with it.
+#set page(width: 100pt)
+#set math.equation(numbering: "(1)", number-align: bottom)
+#box(fill: silver, $ a + b + c + d = e \ = f $)
+
+#set math.equation(number-align: top)
+#box(fill: silver, $ a + b + c + d = e \ = f $)

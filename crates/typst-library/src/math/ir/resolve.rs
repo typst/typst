@@ -7,6 +7,7 @@ use typst_syntax::{Span, split_newlines};
 use typst_utils::{LazyHash, SliceExt};
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::ResolvedEquation;
 use super::item::*;
 use super::multiline::{AlignedRow, expand_multiline_fence};
 use super::process::{GroupResult, process_group, process_table_cell};
@@ -45,6 +46,12 @@ pub(crate) struct MathResolver<'a, 'v, 'e> {
     arenas: &'a Arenas,
     /// The working buffer of resolved items.
     items: Vec<RawMathItem<'a>>,
+    /// How many groups are being resolved within the equation body. Line
+    /// markers only apply directly in the body.
+    nesting: usize,
+    /// The line markers in the equation body, with the number of items that
+    /// preceded them.
+    line_marks: Vec<(usize, EquationLineInfo)>,
 }
 
 impl<'a, 'v, 'e> MathResolver<'a, 'v, 'e> {
@@ -59,6 +66,8 @@ impl<'a, 'v, 'e> MathResolver<'a, 'v, 'e> {
             locator: locator.split(),
             arenas,
             items: vec![],
+            nesting: 0,
+            line_marks: vec![],
         }
     }
 
@@ -103,13 +112,71 @@ impl<'a, 'v, 'e> MathResolver<'a, 'v, 'e> {
         Ok(start)
     }
 
+    /// Resolve the body of an equation, splitting it into lines at line
+    /// markers if the equation is block-level.
+    pub(crate) fn resolve_equation_body(
+        &mut self,
+        body: &'a Content,
+        styles: StyleChain<'a>,
+        block: bool,
+    ) -> SourceResult<ResolvedEquation<'a>> {
+        let start = self.resolve_into_items(body, styles)?;
+        let marks = std::mem::take(&mut self.line_marks)
+            .into_iter()
+            .map(|(at, info)| (at - start, info))
+            .collect();
+        let items = self.items.drain(start..);
+        if !block {
+            let item = group_items(items.collect(), styles);
+            return Ok(ResolvedEquation { item, lines: vec![] });
+        }
+
+        let (items, mut lines) = split_lines(items, marks);
+        let item = group_items(items, styles);
+        let rows = match &item {
+            MathItem::Component(MathComponent {
+                kind: MathKind::Multiline(multiline),
+                ..
+            }) => multiline.rows.len().max(1),
+            _ => 1,
+        };
+
+        // A trailing linebreak does not start a row, so markers after it
+        // belong to the last row.
+        for extra in lines.split_off(rows.min(lines.len())) {
+            lines.last_mut().unwrap().merge(extra);
+        }
+        lines.resize_with(rows, EquationLineInfo::default);
+
+        Ok(ResolvedEquation { item, lines })
+    }
+
+    /// Record a line marker at the current position.
+    fn mark_line(&mut self, line: &Packed<EquationLine>, styles: StyleChain) {
+        if self.nesting > 0 {
+            self.engine.sink.warn(warning!(
+                line.span(),
+                "line marker has no effect here";
+                hint: "line labels and `math.equation.line` only apply to the \
+                       lines of the equation itself, not to lines within \
+                       nested math";
+            ));
+            return;
+        }
+        self.line_marks
+            .push((self.items.len(), EquationLineInfo::of(line, styles)));
+    }
+
     /// Resolve the given element and return the result as a [`MathItem`].
     pub(crate) fn resolve_into_item(
         &mut self,
         elem: &'a Content,
         styles: StyleChain<'a>,
     ) -> SourceResult<MathItem<'a>> {
-        let start = self.resolve_into_items(elem, styles)?;
+        self.nesting += 1;
+        let start = self.resolve_into_items(elem, styles);
+        self.nesting -= 1;
+        let start = start?;
         let len = self.items.len() - start;
 
         // Don't emit standalone linebreaks or alignment points.
@@ -150,6 +217,66 @@ impl<'a, 'v, 'e> MathResolver<'a, 'v, 'e> {
     }
 }
 
+/// Groups the resolved items of an equation body into a single item.
+fn group_items<'a>(
+    mut items: Vec<RawMathItem<'a>>,
+    styles: StyleChain<'a>,
+) -> MathItem<'a> {
+    // Don't emit standalone linebreaks or alignment points.
+    if items.len() == 1 && matches!(items[0], RawMathItem::Item(_)) {
+        return items.pop().unwrap().into_item().unwrap();
+    }
+
+    match process_group(items, styles, false, true, false) {
+        GroupResult::Multiline(rows) => MultilineItem::create(rows, styles),
+        GroupResult::Flat(items) => MathItem::wrap(items, styles),
+    }
+}
+
+/// Inserts the linebreaks that line markers imply and collects the settings
+/// of each line.
+///
+/// A marker ends its line: If anything other than spaces, tags, further
+/// markers, or a linebreak follows it, a new line begins there.
+fn split_lines<'a>(
+    items: impl IntoIterator<Item = RawMathItem<'a>>,
+    marks: Vec<(usize, EquationLineInfo)>,
+) -> (Vec<RawMathItem<'a>>, Vec<EquationLineInfo>) {
+    let mut out = Vec::new();
+    let mut lines = vec![EquationLineInfo::default()];
+    let mut marks = marks.into_iter().peekable();
+    let mut ended = false;
+
+    for (i, item) in items.into_iter().enumerate() {
+        while let Some((_, info)) = marks.next_if(|&(at, _)| at == i) {
+            lines.last_mut().unwrap().merge(info);
+            ended = true;
+        }
+
+        match item {
+            RawMathItem::Linebreak => {
+                lines.push(EquationLineInfo::default());
+                ended = false;
+            }
+            RawMathItem::Item(MathItem::Space) if ended => continue,
+            RawMathItem::Item(MathItem::Tag(_)) => {}
+            _ if ended => {
+                out.push(RawMathItem::Linebreak);
+                lines.push(EquationLineInfo::default());
+                ended = false;
+            }
+            _ => {}
+        }
+        out.push(item);
+    }
+
+    for (_, info) in marks {
+        lines.last_mut().unwrap().merge(info);
+    }
+
+    (out, lines)
+}
+
 /// Resolves a leaf element resulting from realization.
 fn resolve_realized<'a>(
     elem: &'a Content,
@@ -182,6 +309,8 @@ fn resolve_realized<'a>(
         resolve_class(elem, ctx, styles)?;
     } else if elem.is::<LinebreakElem>() {
         ctx.push(RawMathItem::Linebreak);
+    } else if let Some(elem) = elem.to_packed::<EquationLine>() {
+        ctx.mark_line(elem, styles);
     } else if let Some(elem) = elem.to_packed::<FracElem>() {
         resolve_frac(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<AccentElem>() {

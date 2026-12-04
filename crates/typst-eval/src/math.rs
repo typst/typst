@@ -2,9 +2,10 @@ use ecow::eco_format;
 use typst_library::diag::{At, SourceResult, warning};
 use typst_library::foundations::{Content, NativeElement, Symbol, SymbolElem, Value};
 use typst_library::math::{
-    AlignPointElem, AttachElem, EquationElem, FracElem, LrElem, PrimesElem, RootElem,
+    AlignPointElem, AttachElem, EquationElem, EquationLine, FracElem, LrElem, PrimesElem,
+    RootElem,
 };
-use typst_library::text::TextElem;
+use typst_library::text::{SpaceElem, TextElem};
 use typst_syntax::SyntaxKind;
 use typst_syntax::ast::{self, AstNode};
 
@@ -35,10 +36,30 @@ impl Eval for ast::Math<'_> {
 
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
         let exprs: Vec<_> = self.exprs().collect();
-        let mut seq = Vec::with_capacity(exprs.len());
+        let mut seq: Vec<Content> = Vec::with_capacity(exprs.len());
         for (i, expr) in exprs.iter().enumerate() {
             let next = exprs[i + 1..].iter().find(|e| !matches!(e, ast::Expr::Space(_)));
-            seq.push(expr.eval_display_before(vm, next.copied())?);
+            let span = expr.span();
+            match expr.eval(vm)? {
+                // A label labels the line it ends: It attaches to a directly
+                // preceding line marker or becomes a marker of its own.
+                Value::Label(label) => {
+                    match seq.iter_mut().rev().find(|elem| !elem.is::<SpaceElem>()) {
+                        Some(elem)
+                            if elem.is::<EquationLine>() && elem.label().is_none() =>
+                        {
+                            *elem = std::mem::take(elem).labelled(label);
+                        }
+                        _ => seq.push(
+                            EquationLine::new().pack().spanned(span).labelled(label),
+                        ),
+                    }
+                }
+                value => {
+                    warn_if_func(vm, *expr, &value, next.copied());
+                    seq.push(value.display().spanned(span));
+                }
+            }
         }
         Ok(Content::sequence(seq))
     }
@@ -278,12 +299,17 @@ impl ExprExt for ast::Expr<'_> {
         next: Option<ast::Expr>,
     ) -> SourceResult<Content> {
         let value = self.eval(vm)?;
-        if let Value::Func(_) = value
-            && let ast::Expr::MathIdent(_) | ast::Expr::MathFieldAccess(_) = self
-        {
-            warn_func_display(vm, *self, next);
-        }
+        warn_if_func(vm, *self, &value, next);
         Ok(value.display().spanned(self.span()))
+    }
+}
+
+/// Warns if a function name in math is displayed instead of called.
+fn warn_if_func(vm: &mut Vm, expr: ast::Expr, value: &Value, next: Option<ast::Expr>) {
+    if let Value::Func(_) = value
+        && let ast::Expr::MathIdent(_) | ast::Expr::MathFieldAccess(_) = expr
+    {
+        warn_func_display(vm, expr, next);
     }
 }
 

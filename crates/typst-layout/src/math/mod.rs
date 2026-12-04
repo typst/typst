@@ -4,6 +4,7 @@ mod fenced;
 mod fraction;
 mod fragment;
 mod line;
+mod numbering;
 mod radical;
 mod run;
 mod scripts;
@@ -15,15 +16,15 @@ use comemo::Tracked;
 use typst_library::World;
 use typst_library::diag::{At, SourceResult, warning};
 use typst_library::engine::Engine;
-use typst_library::foundations::{NativeElement, Packed, Resolve, Style, StyleChain};
-use typst_library::introspection::{Counter, Locator};
+use typst_library::foundations::{Packed, Resolve, Style, StyleChain};
+use typst_library::introspection::Locator;
 use typst_library::layout::{
     Abs, AlignElem, Axes, BlockElem, Em, FixedAlignment, Fragment, Frame, InlineItem,
     OuterHAlignment, Point, Region, Regions, Size, SpecificAlignment, VAlignment,
 };
 use typst_library::math::ir::{
     BoxItem, ExternalItem, MathComponent, MathItem, MathKind, MathProperties, MathmlItem,
-    resolve_equation,
+    ResolvedEquation, resolve_equation,
 };
 use typst_library::math::{EquationElem, base_families, style_text};
 use typst_library::model::ParElem;
@@ -40,6 +41,7 @@ use self::fenced::layout_fenced;
 use self::fraction::{layout_fraction, layout_skewed_fraction};
 use self::fragment::{FrameFragment, GlyphFragment, MathFragment};
 use self::line::layout_line;
+use self::numbering::{EquationNumbers, add_row_numbers, prepare_numbers};
 use self::radical::layout_radical;
 use self::run::{MathFragmentsExt, MathRun, MathRunFrameBuilder, layout_multiline};
 use self::scripts::{layout_primes, layout_scripts};
@@ -66,7 +68,7 @@ pub fn layout_equation_inline(
     let styles = styles.chain(&scale_style);
 
     let arenas = Arenas::default();
-    let item = resolve_equation(elem, engine, locator, &arenas, styles)?;
+    let item = resolve_equation(elem, engine, locator, &arenas, styles)?.item;
 
     let mut ctx = MathContext::new(engine, region, font.clone());
     let mut items = if !item.is_multiline() {
@@ -122,10 +124,11 @@ pub fn layout_equation_block(
     let styles = styles.chain(&scale_style);
 
     let arenas = Arenas::default();
-    let item = resolve_equation(elem, engine, locator.relayout(), &arenas, styles)?;
+    let ResolvedEquation { item, lines } =
+        resolve_equation(elem, engine, locator.relayout(), &arenas, styles)?;
 
     let mut ctx = MathContext::new(engine, regions.base(), font.clone());
-    let full_equation_builder = if let MathItem::Component(MathComponent {
+    let mut full_equation_builder = if let MathItem::Component(MathComponent {
         kind: MathKind::Multiline(multi),
         styles,
         ..
@@ -136,75 +139,28 @@ pub fn layout_equation_block(
         ctx.layout_into_fragments(&item, styles)?.into_frame().into()
     };
     ctx.finish();
-    let width = full_equation_builder.size.x;
+
+    let mut locator = locator.split();
+    let numbers = match elem.numbering.get_ref(styles) {
+        Some(numbering) => prepare_numbers(
+            elem,
+            engine,
+            &mut locator,
+            styles,
+            numbering,
+            &lines,
+            &mut full_equation_builder.frames,
+        )?,
+        None => None,
+    };
 
     let equation_builders = if styles.get(BlockElem::breakable) {
-        let mut rows = full_equation_builder.frames.into_iter().peekable();
-        let mut equation_builders = vec![];
-        let mut last_first_pos = Point::zero();
-        let mut regions = regions;
-
-        // Keep track of the position of the first row in this region,
-        // so that the offset can be reverted later.
-        while let Some(&(_, first_pos)) = rows.peek() {
-            last_first_pos = first_pos;
-
-            let mut frames = vec![];
-            let mut height = Abs::zero();
-            while let Some((sub, pos)) = rows.peek() {
-                let mut pos = *pos;
-                pos.y -= first_pos.y;
-
-                // Finish this region if the line doesn't fit. Only do it if
-                // we placed at least one line _or_ we still have non-last
-                // regions. Crucially, we don't want to infinitely create
-                // new regions which are too small.
-                if !regions.size.y.fits(sub.height() + pos.y)
-                    && (regions.may_progress()
-                        || (regions.may_break() && !frames.is_empty()))
-                {
-                    break;
-                }
-
-                let (sub, _) = rows.next().unwrap();
-                height = height.max(pos.y + sub.height());
-                frames.push((sub, pos));
-            }
-
-            equation_builders
-                .push(MathRunFrameBuilder { frames, size: Size::new(width, height) });
-            regions.next();
-        }
-
-        // Append remaining rows to the equation builder of the last region.
-        if let Some(equation_builder) = equation_builders.last_mut() {
-            equation_builder.frames.extend(rows.map(|(frame, mut pos)| {
-                pos.y -= last_first_pos.y;
-                (frame, pos)
-            }));
-
-            let height = equation_builder
-                .frames
-                .iter()
-                .map(|(frame, pos)| frame.height() + pos.y)
-                .max()
-                .unwrap_or(equation_builder.size.y);
-
-            equation_builder.size.y = height;
-        }
-
-        // Ensure that there is at least one frame, even for empty equations.
-        if equation_builders.is_empty() {
-            equation_builders
-                .push(MathRunFrameBuilder { frames: vec![], size: Size::zero() });
-        }
-
-        equation_builders
+        split_equation(full_equation_builder, regions)
     } else {
         vec![full_equation_builder]
     };
 
-    let Some(numbering) = elem.numbering.get_ref(styles) else {
+    let Some(numbers) = numbers else {
         let frames = equation_builders
             .into_iter()
             .map(MathRunFrameBuilder::build_aligned)
@@ -213,59 +169,204 @@ pub fn layout_equation_block(
     };
 
     let pod = Region::new(regions.base(), Axes::splat(false));
-    let counter = Counter::of(EquationElem::ELEM)
-        .display_at(engine, elem.location().unwrap(), styles, numbering, span)?
-        .spanned(span);
-    let mut locator = locator.split();
+    let placement = NumberPlacement {
+        equation_align: styles.get(AlignElem::alignment).resolve(styles).x,
+        region_width: regions.size.x,
+        gutter: NUMBER_GUTTER.resolve(styles),
+        leading: styles.resolve(ParElem::leading),
+    };
     let text_styles = style_text(styles).unwrap_or_default();
-    let number = crate::layout_frame(
-        engine,
-        &counter,
-        locator.next(&()),
-        styles.chain(&text_styles),
-        pod,
-    )?;
-
-    static NUMBER_GUTTER: Em = Em::new(0.5);
-    let full_number_width = number.width() + NUMBER_GUTTER.resolve(styles);
-
+    let number_styles = styles.chain(&text_styles);
     let number_align = match elem.number_align.get(styles) {
         SpecificAlignment::H(h) => SpecificAlignment::Both(h, VAlignment::Horizon),
         SpecificAlignment::V(v) => SpecificAlignment::Both(OuterHAlignment::End, v),
         SpecificAlignment::Both(h, v) => SpecificAlignment::Both(h, v),
+    }
+    .resolve(styles);
+
+    // Add equation numbers to each equation region. Don't number empty
+    // regions, but do number empty equations.
+    let region_count = equation_builders.len();
+    let unnumbered =
+        |builder: &MathRunFrameBuilder| builder.frames.is_empty() && region_count > 1;
+    let frames = match numbers {
+        EquationNumbers::Whole(number) => {
+            let number =
+                crate::layout_frame(engine, &number, locator.next(&()), number_styles, pod)?;
+            equation_builders
+                .into_iter()
+                .map(|builder| {
+                    if unnumbered(&builder) {
+                        return builder.build_aligned();
+                    }
+                    add_equation_number(builder, number.clone(), number_align, placement)
+                })
+                .collect()
+        }
+        EquationNumbers::Rows(numbers) => {
+            let numbers = numbers
+                .into_iter()
+                .enumerate()
+                .map(|(i, number)| {
+                    number
+                        .map(|number| {
+                            let locator = locator.next(&i);
+                            crate::layout_frame(engine, &number, locator, number_styles, pod)
+                        })
+                        .transpose()
+                })
+                .collect::<SourceResult<Vec<_>>>()?;
+            let number_width =
+                numbers.iter().flatten().map(Frame::width).max().unwrap_or_default();
+            let mut numbers = numbers.into_iter();
+            equation_builders
+                .into_iter()
+                .map(|builder| {
+                    let numbers = numbers.by_ref().take(builder.frames.len()).collect();
+                    if unnumbered(&builder) {
+                        return builder.build_aligned();
+                    }
+                    add_row_numbers(
+                        builder,
+                        numbers,
+                        number_width,
+                        number_align.x,
+                        placement,
+                    )
+                })
+                .collect()
+        }
     };
 
-    // Add equation numbers to each equation region.
-    let region_count = equation_builders.len();
-    let frames = equation_builders
-        .into_iter()
-        .map(|builder| {
-            if builder.frames.is_empty() && region_count > 1 {
-                // Don't number empty regions, but do number empty equations.
-                return builder.build_aligned();
-            }
-            add_equation_number(
-                builder,
-                number.clone(),
-                number_align.resolve(styles),
-                styles.get(AlignElem::alignment).resolve(styles).x,
-                regions.size.x,
-                full_number_width,
-            )
-        })
-        .collect();
-
     Ok(Fragment::frames(frames))
+}
+
+/// Distributes the rows of an equation over regions.
+fn split_equation(
+    full_equation_builder: MathRunFrameBuilder,
+    mut regions: Regions,
+) -> Vec<MathRunFrameBuilder> {
+    let width = full_equation_builder.size.x;
+    let mut rows = full_equation_builder.frames.into_iter().peekable();
+    let mut equation_builders = vec![];
+    let mut last_first_pos = Point::zero();
+
+    // Keep track of the position of the first row in this region,
+    // so that the offset can be reverted later.
+    while let Some(&(_, first_pos)) = rows.peek() {
+        last_first_pos = first_pos;
+
+        let mut frames = vec![];
+        let mut height = Abs::zero();
+        while let Some((sub, pos)) = rows.peek() {
+            let mut pos = *pos;
+            pos.y -= first_pos.y;
+
+            // Finish this region if the line doesn't fit. Only do it if
+            // we placed at least one line _or_ we still have non-last
+            // regions. Crucially, we don't want to infinitely create
+            // new regions which are too small.
+            if !regions.size.y.fits(sub.height() + pos.y)
+                && (regions.may_progress() || (regions.may_break() && !frames.is_empty()))
+            {
+                break;
+            }
+
+            let (sub, _) = rows.next().unwrap();
+            height = height.max(pos.y + sub.height());
+            frames.push((sub, pos));
+        }
+
+        equation_builders
+            .push(MathRunFrameBuilder { frames, size: Size::new(width, height) });
+        regions.next();
+    }
+
+    // Append remaining rows to the equation builder of the last region.
+    if let Some(equation_builder) = equation_builders.last_mut() {
+        equation_builder.frames.extend(rows.map(|(frame, mut pos)| {
+            pos.y -= last_first_pos.y;
+            (frame, pos)
+        }));
+
+        let height = equation_builder
+            .frames
+            .iter()
+            .map(|(frame, pos)| frame.height() + pos.y)
+            .max()
+            .unwrap_or(equation_builder.size.y);
+
+        equation_builder.size.y = height;
+    }
+
+    // Ensure that there is at least one frame, even for empty equations.
+    if equation_builders.is_empty() {
+        equation_builders
+            .push(MathRunFrameBuilder { frames: vec![], size: Size::zero() });
+    }
+
+    equation_builders
+}
+
+/// The minimum horizontal distance between an equation and its number.
+const NUMBER_GUTTER: Em = Em::new(0.5);
+
+/// Where a block-level equation and its numbers go.
+#[derive(Copy, Clone)]
+struct NumberPlacement {
+    /// The horizontal alignment of the equation.
+    equation_align: FixedAlignment,
+    /// The width of the region that the equation is in.
+    region_width: Abs,
+    /// The minimum horizontal distance between the equation and a number.
+    gutter: Abs,
+    /// The distance between the equation and a number on a line of its own.
+    leading: Abs,
+}
+
+impl NumberPlacement {
+    /// The width of the frame for an equation with numbers that are at most
+    /// `number_width` wide.
+    fn frame_width(&self, equation_width: Abs, number_width: Abs) -> Abs {
+        if self.region_width.is_finite() {
+            self.region_width
+        } else {
+            equation_width + 2.0 * (number_width + self.gutter)
+        }
+    }
+
+    /// The horizontal position of an equation of the given width in a frame
+    /// of the given width, given the width and side of its numbers.
+    fn equation_x(
+        &self,
+        width: Abs,
+        equation_width: Abs,
+        number_width: Abs,
+        number_side: FixedAlignment,
+    ) -> Abs {
+        self.equation_align.position(width - equation_width)
+            + self.side_offset(number_width, number_side)
+    }
+
+    /// How far an equation moves away from numbers on the side it is
+    /// aligned to.
+    fn side_offset(&self, number_width: Abs, number_side: FixedAlignment) -> Abs {
+        let full_number_width = number_width + self.gutter;
+        match (self.equation_align, number_side) {
+            (FixedAlignment::Start, FixedAlignment::Start) => full_number_width,
+            (FixedAlignment::End, FixedAlignment::End) => -full_number_width,
+            _ => Abs::zero(),
+        }
+    }
 }
 
 fn add_equation_number(
     equation_builder: MathRunFrameBuilder,
     number: Frame,
     number_align: Axes<FixedAlignment>,
-    equation_align: FixedAlignment,
-    region_size_x: Abs,
-    full_number_width: Abs,
+    placement: NumberPlacement,
 ) -> Frame {
+    let NumberPlacement { equation_align, gutter, leading, .. } = placement;
     let first =
         equation_builder.frames.first().map_or(
             (equation_builder.size, Point::zero(), Abs::zero()),
@@ -277,15 +378,51 @@ fn add_equation_number(
             |(frame, pos)| (frame.size(), *pos, frame.baseline()),
         );
     let line_count = equation_builder.frames.len();
-    let mut equation = equation_builder.build_aligned();
+    let is_multiline = line_count >= 2;
 
-    let width = if region_size_x.is_finite() {
-        region_size_x
-    } else {
-        equation.width() + 2.0 * full_number_width
+    let width = placement.frame_width(equation_builder.size.x, number.width());
+    let side_offset = placement.side_offset(number.width(), number_align.x);
+    let equation_x = placement.equation_x(
+        width,
+        equation_builder.size.x,
+        number.width(),
+        number_align.x,
+    );
+    let number_top = {
+        let beside =
+            |(_, pos, baseline): (_, Point, Abs)| pos.y + baseline - number.baseline();
+        match number_align.y {
+            FixedAlignment::Start => beside(first),
+            FixedAlignment::Center if !is_multiline => beside(first),
+            FixedAlignment::Center => (equation_builder.size.y - number.height()) / 2.0,
+            FixedAlignment::End => beside(last),
+        }
     };
 
-    let is_multiline = line_count >= 2;
+    let shift = match clearance(
+        &equation_builder.frames,
+        equation_x,
+        width,
+        &number,
+        number_align.x,
+        number_top,
+        gutter,
+    ) {
+        Clearance::Free => Abs::zero(),
+        Clearance::Shift(shift) => shift,
+        Clearance::Blocked => {
+            return detach_number(
+                equation_builder,
+                number,
+                number_align,
+                equation_x,
+                width,
+                leading,
+            );
+        }
+    };
+
+    let mut equation = equation_builder.build_aligned();
     let resizing_offset = resize_equation(
         &mut equation,
         &number,
@@ -295,11 +432,7 @@ fn add_equation_number(
         is_multiline,
         [first, last],
     );
-    equation.translate(Point::with_x(match (equation_align, number_align.x) {
-        (FixedAlignment::Start, FixedAlignment::Start) => full_number_width,
-        (FixedAlignment::End, FixedAlignment::End) => -full_number_width,
-        _ => Abs::zero(),
-    }));
+    equation.translate(Point::with_x(side_offset + away_from(number_align.x, shift)));
 
     let x = match number_align.x {
         FixedAlignment::Start => Abs::zero(),
@@ -368,6 +501,96 @@ fn resize_equation(
     );
     equation.translate(Point::with_y(excess_above));
     resizing_offset + Point::with_y(excess_above)
+}
+
+/// Whether an equation number has room next to the rows it sits beside.
+enum Clearance {
+    /// The number keeps the gutter to the equation.
+    Free,
+    /// The equation must move this far away from the number.
+    Shift(Abs),
+    /// Even moving the equation to the far edge of the region leaves no room,
+    /// so the number needs a line of its own.
+    Blocked,
+}
+
+/// Determines whether the number collides with the rows it vertically
+/// overlaps when the equation starts at `equation_x` within `width`.
+fn clearance(
+    rows: &[(Frame, Point)],
+    equation_x: Abs,
+    width: Abs,
+    number: &Frame,
+    side: FixedAlignment,
+    number_top: Abs,
+    gutter: Abs,
+) -> Clearance {
+    let number_x = side.position(width - number.width());
+    let extent = |(frame, pos): &(Frame, Point)| {
+        (equation_x + pos.x, equation_x + pos.x + frame.width())
+    };
+    let beside = rows
+        .iter()
+        .filter(|(frame, pos)| {
+            pos.y < number_top + number.height() && number_top < pos.y + frame.height()
+        })
+        .map(extent);
+    let needed = match side {
+        FixedAlignment::End => beside.map(|(_, right)| right + gutter - number_x).max(),
+        _ => beside
+            .map(|(left, _)| number_x + number.width() + gutter - left)
+            .max(),
+    };
+    let Some(needed) = needed.filter(|&needed| !Abs::zero().fits(needed)) else {
+        return Clearance::Free;
+    };
+
+    let room = match side {
+        FixedAlignment::End => rows.iter().map(|row| extent(row).0).min(),
+        _ => rows.iter().map(|row| width - extent(row).1).min(),
+    };
+    if room.is_some_and(|room| room.fits(needed)) {
+        Clearance::Shift(needed)
+    } else {
+        Clearance::Blocked
+    }
+}
+
+/// Signs a distance so that it points away from a number on the given side.
+fn away_from(side: FixedAlignment, distance: Abs) -> Abs {
+    match side {
+        FixedAlignment::End => -distance,
+        _ => distance,
+    }
+}
+
+/// Places the number on a line of its own. It goes above the equation if it
+/// is aligned to the top, or to the start and the vertical center, and below
+/// the equation otherwise.
+fn detach_number(
+    equation_builder: MathRunFrameBuilder,
+    number: Frame,
+    number_align: Axes<FixedAlignment>,
+    equation_x: Abs,
+    width: Abs,
+    leading: Abs,
+) -> Frame {
+    let above = match number_align.y {
+        FixedAlignment::Start => true,
+        FixedAlignment::Center => number_align.x == FixedAlignment::Start,
+        FixedAlignment::End => false,
+    };
+    let height = equation_builder.size.y;
+    let gap = number.height() + leading;
+    let (equation_y, number_y) =
+        if above { (gap, Abs::zero()) } else { (Abs::zero(), height + leading) };
+
+    let mut equation = equation_builder.build_aligned();
+    equation.translate(Point::new(equation_x, equation_y));
+    equation.set_size(Size::new(width, height + gap));
+    let number_x = number_align.x.position(width - number.width());
+    equation.push_frame(Point::new(number_x, number_y), number);
+    equation
 }
 
 /// The context for math layout.
