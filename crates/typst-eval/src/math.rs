@@ -1,10 +1,11 @@
 use ecow::eco_format;
-use typst_library::diag::{At, SourceResult};
+use typst_library::diag::{At, SourceResult, warning};
 use typst_library::foundations::{Content, NativeElement, Symbol, SymbolElem, Value};
 use typst_library::math::{
     AlignPointElem, AttachElem, EquationElem, FracElem, LrElem, PrimesElem, RootElem,
 };
 use typst_library::text::TextElem;
+use typst_syntax::SyntaxKind;
 use typst_syntax::ast::{self, AstNode};
 
 use crate::{Eval, Vm};
@@ -15,6 +16,16 @@ impl Eval for ast::Equation<'_> {
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
         let body = self.body().eval(vm)?;
         let block = self.block();
+        if self.has_inconsistent_spacing() {
+            vm.engine.sink.warn(warning!(
+                self.span(),
+                "inconsistent spacing next to opening and closing dollar signs";
+                hint: "a block-level equation requires whitespace both after the \
+                       opening dollar sign and before the closing dollar sign";
+                hint: "an inline equation should not have whitespace on either side";
+                hint: "this is being treated as an inline equation";
+            ));
+        }
         Ok(EquationElem::new(body).with_block(block).pack())
     }
 }
@@ -23,11 +34,13 @@ impl Eval for ast::Math<'_> {
     type Output = Content;
 
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
-        Ok(Content::sequence(
-            self.exprs()
-                .map(|expr| expr.eval_display(vm))
-                .collect::<SourceResult<Vec<_>>>()?,
-        ))
+        let exprs: Vec<_> = self.exprs().collect();
+        let mut seq = Vec::with_capacity(exprs.len());
+        for (i, expr) in exprs.iter().enumerate() {
+            let next = exprs[i + 1..].iter().find(|e| !matches!(e, ast::Expr::Space(_)));
+            seq.push(expr.eval_display_before(vm, next.copied())?);
+        }
+        Ok(Content::sequence(seq))
     }
 }
 
@@ -151,6 +164,7 @@ impl Eval for ast::MathAttach<'_> {
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
         let base = self.base().eval_display(vm)?;
         let mut elem = AttachElem::new(base);
+        warn_missing_attachments(vm, self);
 
         if let Some(expr) = self.top() {
             elem.t.set(Some(expr.eval_display(vm)?));
@@ -167,6 +181,37 @@ impl Eval for ast::MathAttach<'_> {
         }
 
         Ok(elem.pack())
+    }
+}
+
+/// Warns about attachment operators without an operand. The parser leaves a
+/// line break or alignment point after an attachment operator alone instead of
+/// attaching it: `$a_ \ b$`.
+fn warn_missing_attachments(vm: &mut Vm, attach: ast::MathAttach) {
+    // Embedded code expressions start with a hash outside of the expression.
+    let mut children = attach
+        .to_untyped()
+        .children()
+        .filter(|n| !n.kind().is_trivia() && n.kind() != SyntaxKind::Hash);
+    while let Some(child) = children.next() {
+        let script = match child.kind() {
+            SyntaxKind::Underscore => "subscript",
+            SyntaxKind::Hat => "superscript",
+            _ => continue,
+        };
+        if children
+            .clone()
+            .next()
+            .is_none_or(|next| next.cast::<ast::Expr>().is_none())
+        {
+            vm.engine.sink.warn(warning!(
+                child.span(),
+                "missing {script}";
+                hint: "line breaks and alignment points are not attached";
+                hint: "to display the operator as text, escape it: `\\{}`",
+                    child.leaf_text();
+            ));
+        }
     }
 }
 
@@ -212,10 +257,57 @@ impl Eval for ast::MathRoot<'_> {
 
 trait ExprExt {
     fn eval_display(&self, vm: &mut Vm) -> SourceResult<Content>;
+
+    /// Like [`Self::eval_display`], but knows the next expression in the
+    /// surrounding sequence for better warnings.
+    fn eval_display_before(
+        &self,
+        vm: &mut Vm,
+        next: Option<ast::Expr>,
+    ) -> SourceResult<Content>;
 }
 
 impl ExprExt for ast::Expr<'_> {
     fn eval_display(&self, vm: &mut Vm) -> SourceResult<Content> {
-        Ok(self.eval(vm)?.display().spanned(self.span()))
+        self.eval_display_before(vm, None)
     }
+
+    fn eval_display_before(
+        &self,
+        vm: &mut Vm,
+        next: Option<ast::Expr>,
+    ) -> SourceResult<Content> {
+        let value = self.eval(vm)?;
+        if let Value::Func(_) = value
+            && let ast::Expr::MathIdent(_) | ast::Expr::MathFieldAccess(_) = self
+        {
+            warn_func_display(vm, *self, next);
+        }
+        Ok(value.display().spanned(self.span()))
+    }
+}
+
+/// Warns about a function name in math that displays the function instead of
+/// calling it, as in `$ mat (1, 2) $`.
+fn warn_func_display(vm: &mut Vm, func: ast::Expr, next: Option<ast::Expr>) {
+    let name = func.to_untyped().full_text();
+    let mut warning =
+        warning!(func.span(), "the `{name}` function is displayed instead of called");
+    if let Some(ast::Expr::MathDelimited(delims)) = next {
+        let args = delims.body().to_untyped().full_text();
+        warning.hint(eco_format!("to call the function, write `{name}({args})`"));
+        warning.spanned_hint(
+            if delims.open().to_untyped().full_text() == "(" {
+                "the parentheses must directly follow the function"
+            } else {
+                "functions can only be called with parentheses"
+            },
+            delims.span(),
+        );
+    } else {
+        warning.hint(eco_format!(
+            "to call the function, specify arguments in parentheses: `{name}()`"
+        ));
+    }
+    vm.engine.sink.warn(warning);
 }

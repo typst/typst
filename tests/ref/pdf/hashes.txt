@@ -308,6 +308,7 @@ a96ac18435b82296662886f70e490125 footnote-ref-forward
 135190db9d363c4797828300ac51a86e footnote-space-collapsing
 61b05d0c42f86358ccc48c144a4b1a57 footnote-styling
 4565784176d5511de53fac0072c10518 for-loop-basic
+5eac21f702ea83e02772f630d0204dec fork-attach-layout
 e4afaf4271005f6d2ff21a7362691985 form-basic-pdf-a-3a
 465e854361fe2151e2b37552d929fd43 form-basic-pdf-ua-1
 029d1953cf8f5a111ab625b605391153 form-button
@@ -1148,9 +1149,11 @@ f09dafe803c9e32df5f3538fed6c30d2 math-at-line-end
 5e5629d96726a061e47c294b89c366f6 math-at-line-start
 dae2c52db3a4fe4064e7130c60ae627c math-at-par-end
 3f01372cc8030843280933487e42ece2 math-at-par-start
+c06580d28c5f93ab703a6f3f884cdde1 math-attach-align-point
 fb891b7c9b579bef459818cdd0f129bd math-attach-default-placement
 58cf9c9ebe6e556c8f4b263e99e17aa7 math-attach-descender-collision
 5112fbabe1f0f9fe39032896c733963c math-attach-double-chain
+1040825cd57700f2ac93ef9072a5869f math-attach-embedded-code-no-warning
 720e2d12fd2a7fa20d9dd20052fa4715 math-attach-followed-by-func-call
 2f02f10157a7edef5c52b6a515dd27bb math-attach-force-scripts-and-limits
 12796f297c85a824cbcbd2c17795af25 math-attach-high
@@ -1161,6 +1164,7 @@ ca71f5e51f94030c6609da013acfae5a math-attach-kerning-mixed
 290bcece4aaf74914a5712d9922bccd4 math-attach-large-operator
 a52cde63635ad002b47428224ed42445 math-attach-limit
 ec21097ddb506526f0ab73d7583d01f8 math-attach-limit-long
+e0d7271e5b777a7e1e99fdd96fb366fc math-attach-linebreak
 4692cd81ec5a087021cc09c63cee48c5 math-attach-mixed
 bcc40835f74298042049fbdf18515b1c math-attach-nested
 51d901aaaba86b151ec73383a2a80f6b math-attach-nested-base
@@ -1176,6 +1180,7 @@ c7596a9a2f45fa45896347f9fb1e08eb math-binom
 197b7e1fd23988b484794e238303cceb math-binom-multiple
 3ebc6781a3d78f649b209a8116b9edb0 math-box-with-baseline
 e0c35475d52b13662847e28c3bb7a644 math-box-without-baseline
+9f4e8574f5685c946e5e572c199e84d3 math-call-named-arg-escaped
 433084594208d4aa5cf50b7cfecbf87b math-call-non-func
 cb51c9e529f8d0a19f8abc67bac9d911 math-call-non-func-2d
 2116027625859cd1cf7151899fcab22c math-call-non-func-empty-args
@@ -1252,6 +1257,10 @@ dad490550657479b71d907b77e130aaa math-frac-implicit-func
 e81e2dd433f6bd48fb46f9381495f2ce math-frac-skewed
 709ab78954b9eb2d3698fefada04cf39 math-frac-styles-inline
 3510fafba38d61c119289b65d405a621 math-frac-tan-sin-cos
+de25d3a4c3a189ce0e2589a7bb4453df math-func-literal-brackets-warning
+6b5a0ce37d85c4a294c8ca2c6a74bc0d math-func-literal-field-warning
+205e55fad2d6caac8b7d99244cfe273f math-func-literal-parens-warning
+52dc709a31148a82aa8fa58bcafd7b00 math-func-literal-warning
 a203e74982f5cb09678cecf81ca9a82b math-glyph-show-rule
 70e53a2c1781cc3649d745b4f72c654d math-linebreaking-after-binop-and-rel
 da1ef61d7a115f6dffd7dac9e5e40395 math-linebreaking-after-relation-without-space
@@ -1281,6 +1290,7 @@ a239e5924ce15cc34b4ae4e8413e91d8 math-lr-nested
 8c70fb8be7bba746be531e2beecfcdea math-lr-single-line-align
 c3384348b22fbf38b18bd2e9d44f36bf math-lr-size
 78020a31c7ec23ca7c9a1d3b42abaf4c math-lr-sym-call
+11b32916076cd774cfb36add2e5d972d math-lr-sym-call-multiple-args
 eb8490d0a02a8ef8d3a89efeb9eb7259 math-lr-sym-call-size
 e25be4a101d8314391a178ae354bb6c3 math-lr-symbol-unmatched
 435c610f280f43f7378ac93f4637f297 math-lr-unbalanced

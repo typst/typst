@@ -14,7 +14,7 @@ use typst_library::introspection::Introspector;
 use typst_library::math::LrElem;
 use typst_library::{Library, World};
 use typst_syntax::ast::{self, AstNode};
-use typst_syntax::{Span, Spanned, SyntaxNode};
+use typst_syntax::{DiagSpan, Span, Spanned, SyntaxNode};
 use typst_utils::{LazyHash, Protected};
 
 use crate::{
@@ -145,23 +145,88 @@ fn eval_math_call(vm: &mut Vm, math_call: ast::MathCall) -> SourceResult<Value> 
         }
     };
 
-    let args = math_call.args();
+    let math_args = math_call.args();
     match math_call_result {
         FieldCallee::Func(func) => {
-            let args = args.eval(vm)?.spanned(span);
-            call_func(vm, func, args, span)
+            let args = math_args.eval(vm)?.spanned(span);
+            call_func(vm, func.clone(), args, span)
+                .map_err(|errors| hint_math_arg_errors(errors, &func, math_args))
         }
         FieldCallee::Method(func, target) => {
-            let mut args = args.eval(vm)?.spanned(span);
+            let mut args = math_args.eval(vm)?.spanned(span);
             // Method calls pass the target as the first argument.
             args.insert(0, target_span, target);
-            call_func(vm, func, args, span)
+            call_func(vm, func.clone(), args, span)
+                .map_err(|errors| hint_math_arg_errors(errors, &func, math_args))
         }
         FieldCallee::NonFunc(callee_value, _) => {
-            let parens = unparse_math_args(vm, args, callee)?;
+            let parens = unparse_math_args(vm, math_args, callee)?;
             Ok(Value::Content(callee_value.display().spanned(callee.span()) + parens))
         }
     }
+}
+
+/// Adds hints to argument errors of a math function call that were likely
+/// caused by a comma or colon meant to be displayed: `$abs(a, b)$` passes two
+/// arguments and `$f(x: X -> Y)$` passes a named argument `x`.
+fn hint_math_arg_errors(
+    mut errors: EcoVec<SourceDiagnostic>,
+    func: &Func,
+    args: ast::MathArgs,
+) -> EcoVec<SourceDiagnostic> {
+    for error in errors.make_mut() {
+        if error.message == "unexpected argument" {
+            if is_after_comma(args, error.span) {
+                error.hint("in math, commas separate the arguments of a function call");
+                error.hint("to render the comma as text, escape it: `\\,`");
+            }
+        } else if error.message.starts_with("missing argument")
+            || error.message.starts_with("unexpected argument: ")
+        {
+            for named in args.arg_items().filter_map(|item| match item.arg {
+                ast::Arg::Named(named) => Some(named),
+                _ => None,
+            }) {
+                let name = named.name().as_str();
+                let text = named.to_untyped().full_text();
+                // Values in code syntax (`size: #2em` or `delim: "["`) are
+                // meant as named arguments.
+                let value = text.split_once(':').map_or("", |(_, value)| value.trim());
+                let unexpected =
+                    error.message == eco_format!("unexpected argument: {name}");
+                if !value.starts_with(['#', '"'])
+                    && (unexpected || func.param(name).is_none())
+                {
+                    let fixed = text.replacen(":", "\\:", 1);
+                    error.hint(eco_format!(
+                        "in math, `{name}:` at the start of an argument is a named argument"
+                    ));
+                    error.hint(eco_format!(
+                        "to render the colon as text, escape it: `{fixed}`"
+                    ));
+                }
+            }
+        }
+    }
+    errors
+}
+
+/// Whether the positional argument at the given span directly follows a comma.
+fn is_after_comma(args: ast::MathArgs, span: DiagSpan) -> bool {
+    let mut after_comma = false;
+    for item in args.content_items() {
+        match item {
+            ast::MathArgItem::Space(_) => {}
+            ast::MathArgItem::Comma(..) => after_comma = true,
+            ast::MathArgItem::Arg(ast::Arg::Pos(expr))
+                if DiagSpan::from(expr.span()) == span =>
+            {
+                return after_comma;
+            }
+            _ => after_comma = false,
+        }
+    }
+    false
 }
 
 /// Call a function.

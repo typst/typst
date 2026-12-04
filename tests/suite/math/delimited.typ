@@ -11,7 +11,7 @@ $f(x/2) < zeta(c^2 + abs(a + b/2))$
 
 --- math-lr-unmatched paged html ---
 // Test unmatched.
-$[1,2[ = [1,2) != zeta\(x/2\) $
+$[1,2[ = [1,2) != zeta\(x/2\)$
 
 --- math-lr-call paged html ---
 // Test manual matching.
@@ -207,6 +207,22 @@ $ bracket.l(x, size: #400%) $
 --- math-lr-sym-call-extra-arg eval ---
 // Error: 16-28 unexpected argument: nope
 $ bracket.l(x, nope: "nope") $
+
+--- math-lr-sym-call-multiple-args paged ---
+// Multiple arguments are joined with commas, like with `lr`.
+#set page(width: auto)
+$ chevron(x, y) &= lr(chevron.l x, y chevron.r) \
+  bracket.l.stroked(a, b) &= lr(bracket.l.stroked a, b bracket.r.stroked) \
+  abs(chevron.l a, b chevron.r) &= abs(lr(chevron.l a, b chevron.r)) $
+$ floor(x, y) ceil(x, y) round(x, y) norm(x, 1/2, size: #150%) $
+
+--- math-lr-sym-call-no-args eval ---
+// Error: 3-14 missing argument: body
+$ chevron.l() $
+
+--- math-lr-func-call-no-args eval ---
+// Error: 3-8 missing argument: body
+$ abs() $
 
 --- math-lr-sym-func-repr eval ---
 // The outline thing is just a roundabout way to force a cast from symbol to

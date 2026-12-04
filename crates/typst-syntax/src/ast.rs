@@ -936,6 +936,23 @@ impl<'a> Equation<'a> {
         };
         is_space(self.0.children().nth(1)) && is_space(self.0.children().nth_back(1))
     }
+
+    /// Whether exactly one of the dollar signs has whitespace next to it, as in
+    /// `$x $`. Such an equation is inline, but was likely meant as a block.
+    ///
+    /// A trailing line break needs the space to not escape the closing dollar
+    /// sign, so `$x \ $` does not count.
+    pub fn has_inconsistent_spacing(self) -> bool {
+        let is_space = |node: Option<&SyntaxNode>| {
+            matches!(
+                node.map(SyntaxNode::kind),
+                Some(SyntaxKind::SpaceNoNewline | SyntaxKind::SpaceWithNewline)
+            )
+        };
+        let Some(last) = self.body().exprs().last() else { return false };
+        is_space(self.0.children().nth(1)) != is_space(self.0.children().nth_back(1))
+            && !matches!(last, Expr::Linebreak(_))
+    }
 }
 
 node! {

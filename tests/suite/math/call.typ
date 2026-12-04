@@ -186,12 +186,24 @@ $args(#..range(1, 5).chunks(2))$
 // space and no one would actually write this.
 $
   // Error: 9-10 unexpected slash
+  // Hint: 9-10 a fraction needs a numerator to its left
+  // Hint: 9-10 to display the operator as text, escape it: `\/`
   // Error: 19-20 unexpected hat
+  // Hint: 19-20 a superscript needs a base to its left
+  // Hint: 19-20 to display the operator as text, escape it: `\^`
   // Error: 29-30 unexpected underscore
+  // Hint: 29-30 a subscript needs a base to its left
+  // Hint: 29-30 to display the operator as text, escape it: `\_`
   vec(../.) vec(..^.) vec(.._.)
   // Error: 9-10 unexpected slash
+  // Hint: 9-10 a fraction needs a numerator to its left
+  // Hint: 9-10 to display the operator as text, escape it: `\/`
   // Error: 19-20 unexpected hat
+  // Hint: 19-20 a superscript needs a base to its left
+  // Hint: 19-20 to display the operator as text, escape it: `\^`
   // Error: 29-30 unexpected underscore
+  // Hint: 29-30 a subscript needs a base to its left
+  // Hint: 29-30 to display the operator as text, escape it: `\_`
   vec(../)  vec(..^)  vec(.._)
 $
 
@@ -360,3 +372,64 @@ $ int(
   // Error: 3-8 missing argument: value
   int()
 ) $
+
+--- math-call-unexpected-arg-comma-hint eval ---
+// Error: 25-36 unexpected argument
+// Hint: 25-36 in math, commas separate the arguments of a function call
+// Hint: 25-36 to render the comma as text, escape it: `\,`
+$ overline(chevron.l a, b chevron.r) $
+
+--- math-call-unexpected-first-arg-no-hint eval ---
+#let nothing() = none
+// Error: 11-12 unexpected argument
+$ nothing(a) $
+
+--- math-call-named-arg-missing-hint eval ---
+#let ff(x) = x
+// Error: 3-16 missing argument: x
+// Hint: 3-16 in math, `f:` at the start of an argument is a named argument
+// Hint: 3-16 to render the colon as text, escape it: `f\: X -> Y`
+$ ff(f: X -> Y) $
+
+--- math-call-named-arg-unexpected-hint eval ---
+// Error: 10-14 unexpected argument: f
+// Hint: 10-14 in math, `f:` at the start of an argument is a named argument
+// Hint: 10-14 to render the colon as text, escape it: `f\: b`
+$ vec(a, f: b) $
+
+--- math-call-named-arg-code-no-hint eval ---
+// Error: 11-20 unexpected argument: gap
+$ sqrt(x, gap: #1em) $
+
+--- math-call-named-arg-escaped paged ---
+#set page(width: auto)
+#let ff(x) = x
+$ ff(f\: X -> Y) = vec(a, f\: b) = overline(chevron.l a\, b chevron.r) $
+
+--- math-func-literal-warning paged ---
+// A function name without directly following parentheses displays the
+// function instead of calling it.
+// Warning: 3-6 the `mat` function is displayed instead of called
+// Hint: 3-6 to call the function, specify arguments in parentheses: `mat()`
+$ mat $
+
+--- math-func-literal-parens-warning paged ---
+// Warning: 3-6 the `mat` function is displayed instead of called
+// Hint: 3-6 to call the function, write `mat(1, 2)`
+// Hint: 7-13 the parentheses must directly follow the function
+$ mat (1, 2) $
+
+--- math-func-literal-brackets-warning paged ---
+// Warning: 3-6 the `mat` function is displayed instead of called
+// Hint: 3-6 to call the function, write `mat(x, y)`
+// Hint: 6-12 functions can only be called with parentheses
+$ mat[x, y] $
+
+--- math-func-literal-field-warning paged ---
+// Warning: 5-18 the `std.math.sqrt` function is displayed instead of called
+// Hint: 5-18 to call the function, specify arguments in parentheses: `std.math.sqrt()`
+$ 1/std.math.sqrt $
+
+--- math-func-literal-arg-no-warning eval ---
+// Functions as values in arguments are not displayed.
+#test($std.repr(mat)$, $"mat"$)

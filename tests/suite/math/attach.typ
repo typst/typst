@@ -202,9 +202,38 @@ $
 $lr(size: #240%, [x])_0^1, [x]_0^1, \]_0^1, x_0^1, A_0^1$ \
 $n^2, (n + 1)^2, sum_0^1, integral_0^1$
 
+--- math-attach-linebreak paged html ---
+// A line break after an attachment operator is not attached.
+// Warning: 8-9 missing subscript
+// Hint: 8-9 line breaks and alignment points are not attached
+// Hint: 8-9 to display the operator as text, escape it: `\_`
+// Warning: 17-18 missing superscript
+// Hint: 17-18 line breaks and alignment points are not attached
+// Hint: 17-18 to display the operator as text, escape it: `\^`
+$ a = b_ \ c = d^ \ e $
+
+--- math-attach-align-point paged html ---
+// An alignment point after an attachment operator is not attached.
+// Warning: 9-10 missing subscript
+// Hint: 9-10 line breaks and alignment points are not attached
+// Hint: 9-10 to display the operator as text, escape it: `\_`
+$ a &= b_& c \
+  x &= y  & z $
+
+--- math-attach-linebreak-structure eval ---
+// Warning: 9-10 missing subscript
+// Hint: 9-10 line breaks and alignment points are not attached
+// Hint: 9-10 to display the operator as text, escape it: `\_`
+#test($b_ \ c$, $attach(b) \ c$)
+
+--- math-attach-embedded-code-no-warning paged html ---
+$ a_#1 b^#"x" c_(#2) $
+
 --- math-attach-missing-sides eval ---
 // Test attachments that are missing a side.
 // Error: 23-24 unexpected underscore
+// Hint: 23-24 a subscript needs a base to its left
+// Hint: 23-24 to display the operator as text, escape it: `\_`
 $ a _ b (d _) (d'_ ) (_ c) $
 
 --- math-attach-double-chain paged html ---

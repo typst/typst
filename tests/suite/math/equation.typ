@@ -325,3 +325,33 @@ Looks at the @quadratic formula.
 #set text(stroke: green + 0.5pt)
 
 A $B^2$ $ grave(C)' $
+
+--- math-equation-inconsistent-spacing eval ---
+// Warning: 13-17 inconsistent spacing next to opening and closing dollar signs
+// Hint: 13-17 a block-level equation requires whitespace both after the opening dollar sign and before the closing dollar sign
+// Hint: 13-17 an inline equation should not have whitespace on either side
+// Hint: 13-17 this is being treated as an inline equation
+#assert(not $x $.block)
+// Warning: 13-17 inconsistent spacing next to opening and closing dollar signs
+// Hint: 13-17 a block-level equation requires whitespace both after the opening dollar sign and before the closing dollar sign
+// Hint: 13-17 an inline equation should not have whitespace on either side
+// Hint: 13-17 this is being treated as an inline equation
+#assert(not $ x$.block)
+// Warning: 1:13-2:2 inconsistent spacing next to opening and closing dollar signs
+// Hint: 1:13-2:2 a block-level equation requires whitespace both after the opening dollar sign and before the closing dollar sign
+// Hint: 1:13-2:2 an inline equation should not have whitespace on either side
+// Hint: 1:13-2:2 this is being treated as an inline equation
+#assert(not $x
+$.block)
+
+--- math-equation-consistent-spacing eval ---
+// No warning for consistent spacing, empty equations, or a trailing line
+// break, which needs its space.
+#assert(not $x$.block)
+#assert($ x $.block)
+#assert($
+  x
+$.block)
+#assert(not $$.block)
+#assert(not $ $.block)
+#assert(not $x \ $.block)

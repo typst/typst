@@ -252,11 +252,34 @@ fn math_exprs(p: &mut Parser, stop_set: SyntaxSet) -> usize {
         if p.at_set(set::MATH_EXPR) {
             math_expr(p);
         } else {
-            p.unexpected();
+            math_unexpected(p);
         }
         count += 1;
     }
     count
+}
+
+/// Consumes a token that cannot start a math expression and hints at how to
+/// display it instead.
+fn math_unexpected(p: &mut Parser) {
+    let kind = p.current();
+    let text = p.current_text();
+    p.unexpected();
+    let hint = match kind {
+        // Dollar signs can only occur here due to `parse_math`, such as from
+        // `#eval("$", mode: "math")`.
+        SyntaxKind::Dollar => {
+            p.hint("dollar signs should be removed when evaluating math");
+            p.hint("or display them by escaping with a backslash: `\\$`");
+            return;
+        }
+        SyntaxKind::Underscore => "a subscript needs a base to its left",
+        SyntaxKind::Hat => "a superscript needs a base to its left",
+        SyntaxKind::Slash => "a fraction needs a numerator to its left",
+        _ => return,
+    };
+    p.hint(hint);
+    p.hint(&eco_format!("to display the operator as text, escape it: `\\{text}`"));
 }
 
 /// Parses a single math expression: This includes math elements like
@@ -376,9 +399,7 @@ fn math_expr_prec(p: &mut Parser, min_prec: u8, stop_set: SyntaxSet) {
                 ast::Assoc::Left => prec + 1,
                 ast::Assoc::Right => prec,
             };
-            let m_rhs = p.marker();
-            math_expr_prec(p, prec, chain_set);
-            math_unparen(p, m_rhs);
+            math_operand(p, wrapper, prec, chain_set);
         }
 
         // Avoid interrupting a chain when initially parsing a prime.
@@ -388,15 +409,29 @@ fn math_expr_prec(p: &mut Parser, min_prec: u8, stop_set: SyntaxSet) {
             while p.at_set(chain_set) {
                 chain_set = chain_set.remove(p.current());
                 p.eat();
-                let m_chain_rhs = p.marker();
-                math_expr_prec(p, prec, chain_set);
-                math_unparen(p, m_chain_rhs);
+                math_operand(p, wrapper, prec, chain_set);
             }
         }
 
         // Finish the operator by wrapping from its left operand.
         p.wrap(m, wrapper);
     }
+}
+
+/// Parses the right operand of an infix math operator.
+///
+/// Attachments leave a line break or alignment point after them alone instead
+/// of attaching it, so that `$a_ \ b$` breaks the line. The attachment then
+/// has no operand, which evaluation warns about.
+fn math_operand(p: &mut Parser, wrapper: SyntaxKind, prec: u8, stop_set: SyntaxSet) {
+    if wrapper == SyntaxKind::MathAttach
+        && p.at_set(syntax_set!(Linebreak, MathAlignPoint))
+    {
+        return;
+    }
+    let m = p.marker();
+    math_expr_prec(p, prec, stop_set);
+    math_unparen(p, m);
 }
 
 // These are declared here so they're easier to compare with `math_op`.
