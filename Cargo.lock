@@ -3227,6 +3227,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "typst-bench"
+version = "0.15.1"
+dependencies = [
+ "clap",
+ "comemo",
+ "ecow",
+ "image",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "typst",
+ "typst-kit",
+ "typst-layout",
+ "typst-pdf",
+]
+
+[[package]]
 name = "typst-bundle"
 version = "0.15.1"
 dependencies = [

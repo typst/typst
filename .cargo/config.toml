@@ -12,3 +12,9 @@ testit = "run --quiet --package=test-wrapper --"
 # compilation speed. Just `dev` makes the Typst compilation very slow, while
 # `release` makes the Rust compilation very slow.
 docit = "run --profile dev-fast --package=typst-docs --"
+
+# Runs the benchmark harness (wall time, heap, RSS, layout iterations).
+#
+# Always built in release mode, since debug timings are meaningless. See
+# `tests/bench/README.md`.
+benchit = "run --release --quiet --package=typst-bench --"
