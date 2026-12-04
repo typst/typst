@@ -1431,16 +1431,11 @@ fn is_cj_script(c: char, script: Script) -> bool {
     matches!(script, Hiragana | Katakana | Han) || c == '\u{30FC}'
 }
 
-/// Whether a mark's advance is one em, i.e. it has a blank half to give up.
-///
-/// Marks that Latin text shares with CJK text are the same codepoints, and a
-/// proportional font (or a font shaped with `palt`/`halt`) draws them narrower
-/// than one em. Such a mark is glyph only: it has no blank, so compressing it
-/// would eat into its ink. See <https://github.com/typst/typst/issues/9104>.
+/// Whether a mark's advance is one em (with slack for font metrics and tracking).
 fn is_full_width_mark(x_advance: Em, stretchability: (Em, Em)) -> bool {
-    x_advance + stretchability.0 == Em::one() || x_advance + stretchability.1 == Em::one()
+    let wide = |s: Em| x_advance + s >= Em::new(0.75);
+    wide(stretchability.0) || wide(stretchability.1)
 }
-
 /// See <https://www.w3.org/TR/clreq/#punctuation_width_adjustment>
 fn is_cjk_left_aligned_punctuation(
     c: char,
@@ -1460,7 +1455,6 @@ fn is_cjk_left_aligned_punctuation(
     if !is_full_width_mark(x_advance, stretchability) {
         return false;
     }
-
     if matches!(style, Gb | Jis) && matches!(c, '，' | '。' | '．' | '、' | '：' | '；')
     {
         return true;
