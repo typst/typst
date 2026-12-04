@@ -12,10 +12,10 @@ use typst_library::introspection::{Counter, Locator, LocatorLink};
 use typst_library::layout::{
     Abs, AlignElem, Alignment, Axes, BlockBody, BlockElem, BoxElem, Celled, ColumnsElem,
     Em, FixedAlignment, Fr, GridCell, GridChild, GridElem, GridItem, HAlignment, HElem,
-    HideElem, InlineElem, LayoutElem, Length, MoveElem, OuterVAlignment, OverlayElem,
-    PadElem, PageElem, PlaceElem, PlacementScope, Ratio, Region, Rel, RepeatElem,
-    RotateElem, ScaleElem, Sides, Size, Sizing, SkewElem, Spacing, StackChild, StackElem,
-    TrackSizings, VAlignment, VElem,
+    HideElem, InlineElem, LayoutElem, Length, MarginNoteElem, MoveElem, OuterVAlignment,
+    OverlayElem, PadElem, PageElem, PlaceElem, PlacementScope, Ratio, Region, Rel,
+    RepeatElem, RotateElem, ScaleElem, Sides, Size, Sizing, SkewElem, Spacing,
+    StackChild, StackElem, TrackSizings, VAlignment, VElem,
 };
 use typst_library::math::EquationElem;
 use typst_library::model::{
@@ -100,6 +100,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Paged, COLUMNS_RULE);
     rules.register(Paged, STACK_RULE);
     rules.register(Paged, OVERLAY_RULE);
+    rules.register(Paged, MARGIN_NOTE_RULE);
     rules.register(Paged, GRID_RULE);
     rules.register(Paged, GRID_CELL_RULE);
     rules.register(Paged, MOVE_RULE);
@@ -1105,6 +1106,13 @@ const STACK_RULE: ShowFn<StackElem> = |elem, _, _| {
 const OVERLAY_RULE: ShowFn<OverlayElem> = |elem, _, _| {
     Ok(BlockElem::single_layouter(elem.clone(), crate::overlay::layout_overlay).pack())
 };
+
+/// Page layout finds the note through its tags and lays it out in the margin.
+/// In the text, the note leaves a word joiner. It keeps the tags inside of the
+/// paragraph when the note ends it and attaches the note to the preceding
+/// word.
+const MARGIN_NOTE_RULE: ShowFn<MarginNoteElem> =
+    |_, _, _| Ok(TextElem::packed('\u{2060}'));
 
 const GRID_RULE: ShowFn<GridElem> = |elem, _, _| {
     Ok(BlockElem::multi_layouter(elem.clone(), crate::grid::layout_grid).pack())

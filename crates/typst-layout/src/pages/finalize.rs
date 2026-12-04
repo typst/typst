@@ -4,6 +4,7 @@ use typst_library::introspection::{ManualPageCounter, Tag};
 use typst_library::layout::{Frame, FrameItem, Point};
 
 use super::LayoutedPage;
+use super::notes::place_margin_notes;
 use crate::Page;
 
 /// Piece together the inner page frame and the marginals. We can only do this
@@ -28,6 +29,7 @@ pub fn finalize(
         numbering,
         supplement,
         placed,
+        notes,
     }: LayoutedPage,
 ) -> SourceResult<Page> {
     // If two sided, left becomes inside and right becomes outside.
@@ -66,6 +68,7 @@ pub fn finalize(
     for (pos, placed) in placed {
         frame.push_frame(pos, placed);
     }
+    place_margin_notes(engine, &mut frame, notes, margin, swap);
 
     // Add the "after" marginals.
     if let Some(footer) = footer {

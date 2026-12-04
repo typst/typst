@@ -20,6 +20,7 @@ use typst_library::visualize::Paint;
 use typst_library::{Library, World};
 use typst_utils::{LazyHash, Numeric, Protected};
 
+use super::notes::{MarginNote, layout_margin_notes};
 use crate::find::find_in_frame;
 use crate::flow::{ColumnOptions, FlowMode, layout_flow};
 use crate::modifiers::layout_and_modify;
@@ -45,6 +46,8 @@ pub struct LayoutedPage {
     /// Page-scoped placed content, positioned relative to the page's top-left
     /// corner.
     pub placed: Vec<(Point, Frame)>,
+    /// Margin notes whose anchors are on this page.
+    pub notes: Vec<MarginNote>,
 }
 
 /// Layout a single page suitable  for parity adjustment.
@@ -207,8 +210,8 @@ fn layout_page_run_impl(
         FlowMode::Root,
     )?;
 
-    // Page-scoped placements are laid out on the page where the flow put
-    // their anchor.
+    // Page-scoped placements and margin notes are laid out on the page where
+    // the flow put their anchor.
     let page_placed: Vec<_> = children
         .iter()
         .filter_map(|&(child, styles)| {
@@ -220,14 +223,22 @@ fn layout_page_run_impl(
         .iter()
         .map(|inner| {
             let full = inner.size() + margin.sum_by_axis();
-            layout_page_placed(
+            let placed = layout_page_placed(
                 &mut engine,
                 &mut locator,
                 &page_placed,
                 inner,
                 full,
                 margin.top,
-            )
+            )?;
+            let notes = layout_margin_notes(
+                &mut engine,
+                inner,
+                styles,
+                margin,
+                margin_two_sided,
+            )?;
+            Ok((placed, notes))
         })
         .collect::<SourceResult<Vec<_>>>()?;
 
@@ -252,7 +263,7 @@ fn layout_page_run_impl(
     let footer = footer.clone().map(|f| f.artifact(ArtifactKind::Footer));
     let background = background.clone().map(|b| b.artifact(ArtifactKind::Background));
 
-    for (inner, placed) in fragment.into_iter().zip(placed) {
+    for (inner, (placed, notes)) in fragment.into_iter().zip(placed) {
         let header_size = Size::new(inner.width(), margin.top - header_ascent);
         let footer_size = Size::new(inner.width(), margin.bottom - footer_descent);
         let full_size = inner.size() + margin.sum_by_axis() + bleed.sum_by_axis();
@@ -272,6 +283,7 @@ fn layout_page_run_impl(
             bleed_two_sided,
             binding,
             placed,
+            notes,
         });
     }
 
