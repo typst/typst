@@ -182,6 +182,8 @@ fn resolve_realized<'a>(
         resolve_class(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<GroupElem>() {
         resolve_group(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<ChooseElem>() {
+        resolve_choose(elem, ctx, styles)?;
     } else if elem.is::<LinebreakElem>() {
         ctx.push(RawMathItem::Linebreak);
     } else if let Some(elem) = elem.to_packed::<FracElem>() {
@@ -1280,6 +1282,26 @@ fn resolve_class<'a>(
     item.set_explicit_class(elem.class);
     item.set_limits(Limits::for_class(elem.class));
     ctx.push(item);
+    Ok(())
+}
+
+/// Resolves a choose element by picking the variant for the current size.
+fn resolve_choose<'a>(
+    elem: &'a Packed<ChooseElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let display = &elem.display;
+    let inline = elem.inline.get_ref(styles).as_ref().custom().unwrap_or(display);
+    let script = elem.script.get_ref(styles).as_ref().custom().unwrap_or(inline);
+    let sscript = elem.sscript.get_ref(styles).as_ref().custom().unwrap_or(script);
+    let body = match styles.get(EquationElem::size) {
+        MathSize::Display => display,
+        MathSize::Text => inline,
+        MathSize::Script => script,
+        MathSize::ScriptScript => sscript,
+    };
+    ctx.resolve_into_items(body, styles)?;
     Ok(())
 }
 

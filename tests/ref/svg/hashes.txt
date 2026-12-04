@@ -1199,6 +1199,9 @@ bda37c4c0465562da533d1aa6d5d0830 math-cases-delim-class
 b2850c78d16ca4ad167ea3cb4a8a3377 math-cases-gap
 ef3e59e3afcd3e41ba7cb2956f03b5ff math-cases-linebreaks
 7d5d7babdc95582a7752c404e3d47090 math-cases-linebreaks-trailing
+80e97804fe801546a0b2339730ae885d math-choose
+1997ad2509c8a27041a452dbec43489b math-choose-fallback
+ab9e4b4a4e9f1f773ed2ab20f74e4d38 math-choose-set
 874d5aa6a36908463785177bc27bc4d1 math-class-chars
 2f499530c7478f34e9a2298d2be4132b math-class-content
 2b85489983932cc3ab51adc04baccf53 math-class-exceptions

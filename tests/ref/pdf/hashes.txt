@@ -1205,6 +1205,9 @@ c65cf3b7b09b2eb0f1f732fee010552e math-cancel-inverted
 f2c1174d8d4565abfda6a5b5d3eba0cc math-cases-gap
 7dad68689222f8c92476386eb116ee15 math-cases-linebreaks
 04e0ed471b0048effc5759bdcd0d6574 math-cases-linebreaks-trailing
+39bc2a772b731f7a5806c910aa52fc02 math-choose
+b7b3c1472f3f62cfa4aa407bbae617e7 math-choose-fallback
+074f5a05fa44c5b4fa9ce936f83e7051 math-choose-set
 a22ff049c20c51ef238c59184e3a2962 math-class-chars
 5e7ad597a4cde5be1cf5bdfd6a52d77e math-class-content
 89652608ffe95f6db8d198f2059ffb14 math-class-exceptions
