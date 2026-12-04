@@ -20,11 +20,12 @@ use typst_library::foundations::{Packed, Resolve, Style, StyleChain};
 use typst_library::introspection::Locator;
 use typst_library::layout::{
     Abs, AlignElem, Axes, BlockElem, Em, FixedAlignment, Fragment, Frame, InlineItem,
-    OuterHAlignment, Point, Region, Regions, Size, SpecificAlignment, VAlignment,
+    OuterHAlignment, Point, Region, Regions, Size, Spacing, SpecificAlignment,
+    VAlignment,
 };
 use typst_library::math::ir::{
     BoxItem, ExternalItem, MathComponent, MathItem, MathKind, MathProperties, MathmlItem,
-    ResolvedEquation, resolve_equation,
+    MultilineBaseline, ResolvedEquation, resolve_equation,
 };
 use typst_library::math::{EquationElem, base_families, style_text};
 use typst_library::model::ParElem;
@@ -728,8 +729,13 @@ fn layout_realized(
     // Handle non-component items first.
     let comp = match item {
         MathItem::Component(comp) => comp,
-        MathItem::Spacing(amount, font_size, _) => {
-            ctx.push(MathFragment::Space(amount.at(*font_size)));
+        MathItem::Spacing(Spacing::Rel(rel), font_size, _) => {
+            let width = rel.map(|len| len.at(*font_size)).relative_to(ctx.region.size.x);
+            ctx.push(MathFragment::Space(width));
+            return Ok(());
+        }
+        MathItem::Spacing(Spacing::Fr(fr), _, _) => {
+            ctx.push(MathFragment::Fractional(*fr));
             return Ok(());
         }
         MathItem::Space => {
@@ -775,12 +781,18 @@ fn layout_realized(
         MathKind::Number(item) => layout_number(item, ctx, styles, props)?,
         MathKind::Fenced(item) => layout_fenced(item, ctx, styles, props)?,
         MathKind::Multiline(item) => {
-            // Don't set the baseline by default, unless the item is centered.
-            let mut frame = layout_multiline(item, ctx, styles)?.build_unaligned();
-            if item.centered {
-                let axis = ctx.font().math().axis_height.resolve(styles);
-                frame.set_baseline(frame.height() / 2.0 + axis);
-            }
+            let builder = layout_multiline(item, ctx, styles)?;
+            let frame = match item.baseline {
+                MultilineBaseline::Bottom => builder.build_unaligned(),
+                MultilineBaseline::Axis => {
+                    let mut frame = builder.build_unaligned();
+                    let axis = ctx.font().math().axis_height.resolve(styles);
+                    frame.set_baseline(frame.height() / 2.0 + axis);
+                    frame
+                }
+                MultilineBaseline::First => builder.build_on_row(false),
+                MultilineBaseline::Last => builder.build_on_row(true),
+            };
             ctx.push(FrameFragment::new(props, styles, frame));
         }
         MathKind::Group(_) => {

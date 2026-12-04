@@ -1,5 +1,6 @@
-use crate::foundations::{Content, elem};
+use crate::foundations::{Content, Smart, elem};
 use crate::math::Mathy;
+use crate::visualize::Stroke;
 
 /// A horizontal line under content.
 ///
@@ -11,6 +12,20 @@ pub struct UnderlineElem {
     /// The content above the line.
     #[required]
     pub body: Content,
+
+    /// How to stroke the line.
+    ///
+    /// When `{auto}`, the line takes its thickness from the font and its paint
+    /// from the text. A stroke that leaves out the thickness or the paint
+    /// takes the missing part from there, too. When `{none}`, no line is
+    /// drawn, but the space for it is kept.
+    ///
+    /// ```example
+    /// $ underline(x + y, stroke: #red) quad
+    ///   underline(x + y, stroke: #(dash: "dotted")) $
+    /// ```
+    #[fold]
+    pub stroke: Smart<Option<Stroke>>,
 }
 
 /// A horizontal line over content.
@@ -23,6 +38,20 @@ pub struct OverlineElem {
     /// The content below the line.
     #[required]
     pub body: Content,
+
+    /// How to stroke the line.
+    ///
+    /// When `{auto}`, the line takes its thickness from the font and its paint
+    /// from the text. A stroke that leaves out the thickness or the paint
+    /// takes the missing part from there, too. When `{none}`, no line is
+    /// drawn, but the space for it is kept.
+    ///
+    /// ```example
+    /// $ overline(z, stroke: #blue) quad
+    ///   overline(z, stroke: #1pt) $
+    /// ```
+    #[fold]
+    pub stroke: Smart<Option<Stroke>>,
 }
 
 /// A horizontal brace under content, with an optional annotation below.

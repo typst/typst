@@ -1,13 +1,13 @@
 use typst_library::diag::SourceResult;
-use typst_library::foundations::{Resolve, StyleChain};
+use typst_library::foundations::StyleChain;
 use typst_library::layout::{Abs, Axis, Frame, FrameItem, Point, Size};
 use typst_library::math::MathSize;
 use typst_library::math::ir::{FractionItem, MathProperties, SkewedFractionItem};
 use typst_library::text::TextElem;
-use typst_library::visualize::{FixedStroke, Geometry};
 
 use super::MathContext;
 use super::fragment::FrameFragment;
+use super::line::{rule_shape, rule_thickness};
 
 /// Lays out a [`FractionItem`].
 #[typst_macros::time(name = "math fraction layout", span = props.span)]
@@ -24,9 +24,10 @@ pub fn layout_fraction(
     let size = styles.resolve(TextElem::size);
     let math_size = props.size;
 
-    let frame = if item.line {
+    let frame = if let Some(stroke) = &item.line {
         let axis = constants.axis_height.at(size);
-        let thickness = constants.fraction_rule_thickness.at(size);
+        let thickness =
+            rule_thickness(stroke, constants.fraction_rule_thickness.at(size));
         let shift_up = match math_size {
             MathSize::Display => constants.fraction_numerator_display_style_shift_up,
             _ => constants.fraction_numerator_shift_up,
@@ -70,17 +71,9 @@ pub fn layout_fraction(
         frame.push_frame(num_pos, num);
         frame.push_frame(denom_pos, denom);
 
-        let text_fill = styles.get_ref(TextElem::fill).as_decoration();
-        let line = match styles.get_ref(TextElem::stroke) {
-            Some(stroke) => Geometry::Rect(Size::new(line_width, thickness))
-                .filled_and_stroked(
-                    text_fill.clone(),
-                    stroke.clone().resolve(styles).unwrap_or_default(),
-                ),
-            None => Geometry::Line(Point::with_x(line_width))
-                .stroked(FixedStroke::from_pair(text_fill, thickness)),
-        };
-        frame.push(line_pos, FrameItem::Shape(line, props.span));
+        if let Some(line) = rule_shape(stroke, line_width, thickness, styles) {
+            frame.push(line_pos, FrameItem::Shape(line, props.span));
+        }
         frame
     } else {
         let shift_up = match math_size {

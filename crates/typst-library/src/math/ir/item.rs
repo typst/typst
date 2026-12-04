@@ -14,12 +14,12 @@ use crate::diag::SourceResult;
 use crate::foundations::{Content, Packed, Smart, StyleChain};
 use crate::introspection::{Locator, Tag};
 use crate::layout::{
-    Abs, Axes, Axis, BoxElem, Em, FixedAlignment, Length, PlaceElem, Ratio, Rel,
+    Abs, Axes, Axis, BoxElem, Em, FixedAlignment, Length, PlaceElem, Ratio, Rel, Spacing,
 };
 use crate::math::{
     Augment, CancelAngle, EquationElem, LeftRightAlternator, Limits, MathSize,
 };
-use crate::visualize::FixedStroke;
+use crate::visualize::{FixedStroke, Stroke};
 
 /// An element in the resolver's item stream: either a math item, or a
 /// `Linebreak` or `Align` item that only exist during resolution.
@@ -67,7 +67,7 @@ pub enum MathItem<'a> {
     Component(MathComponent<'a>),
     /// Explicit spacing with the font size at the point of creation. The
     /// boolean indicates whether the spacing is weak.
-    Spacing(Length, Abs, bool),
+    Spacing(Spacing, Abs, bool),
     /// A regular space.
     Space,
     /// An introspection tag.
@@ -278,12 +278,17 @@ impl<'a> MathItem<'a> {
         }
     }
 
-    /// If this is a multiline item, sets the centered field to true.
-    pub(crate) fn with_multiline_centering(mut self) -> Self {
+    /// If this is a multiline item, centers it on the math axis.
+    pub(crate) fn with_multiline_centering(self) -> Self {
+        self.with_multiline_baseline(MultilineBaseline::Axis)
+    }
+
+    /// If this is a multiline item, sets where its baseline lies.
+    pub(crate) fn with_multiline_baseline(mut self, baseline: MultilineBaseline) -> Self {
         if let Self::Component(comp) = &mut self
             && let MathKind::Multiline(multiline) = &mut comp.kind
         {
-            multiline.centered = true;
+            multiline.baseline = baseline;
         }
         self
     }
@@ -521,10 +526,23 @@ pub struct MultilineItem<'a> {
     /// correspond to alignment points. All rows are padded to have the same
     /// number of columns.
     pub rows: Vec<AlignedRow<'a>>,
-    /// Whether the resulting frame should be aligned on the math axis.
-    ///
-    /// Only used in paged export.
-    pub centered: bool,
+    /// Where the baseline of the resulting frame lies.
+    pub baseline: MultilineBaseline,
+}
+
+/// Where the baseline of a multiline item lies.
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq)]
+pub enum MultilineBaseline {
+    /// At the bottom of the frame. This is the default, used when the
+    /// surrounding layout positions the frame itself.
+    #[default]
+    Bottom,
+    /// Such that the frame is centered on the math axis.
+    Axis,
+    /// At the baseline of the first row.
+    First,
+    /// At the baseline of the last row.
+    Last,
 }
 
 impl<'a> MultilineItem<'a> {
@@ -533,7 +551,8 @@ impl<'a> MultilineItem<'a> {
         rows: Vec<AlignedRow<'a>>,
         styles: StyleChain<'a>,
     ) -> MathItem<'a> {
-        let kind = MathKind::Multiline(Self { rows, centered: false });
+        let kind =
+            MathKind::Multiline(Self { rows, baseline: MultilineBaseline::Bottom });
         let props = MathProperties::default(styles, Span::detached());
         MathComponent { kind, props, styles }.into()
     }
@@ -610,8 +629,11 @@ pub struct FractionItem<'a> {
     pub numerator: MathItem<'a>,
     /// The item in the bottom part of the fraction.
     pub denominator: MathItem<'a>,
-    /// Whether to draw a fraction line between the numerator and denominator.
-    pub line: bool,
+    /// The line between the numerator and denominator.
+    ///
+    /// If `None`, there is no line and the parts are stacked with the tighter
+    /// spacing of a binomial.
+    pub line: Option<RuleStroke>,
     /// The amount of padding added before and after the fraction.
     pub padding: Em,
 }
@@ -621,7 +643,7 @@ impl<'a> FractionItem<'a> {
     pub(crate) fn create(
         numerator: MathItem<'a>,
         denominator: MathItem<'a>,
-        line: bool,
+        line: Option<RuleStroke>,
         padding: Em,
         styles: StyleChain<'a>,
         span: Span,
@@ -704,14 +726,10 @@ pub struct ScriptsItem<'a> {
     pub top: Option<MathItem<'a>>,
     /// The bottom attachment (limit below).
     pub bottom: Option<MathItem<'a>>,
-    /// The top-left attachment (pre-superscript).
-    pub top_left: Option<MathItem<'a>>,
-    /// The bottom-left attachment (pre-subscript).
-    pub bottom_left: Option<MathItem<'a>>,
-    /// The top-right attachment (post-superscript).
-    pub top_right: Option<MathItem<'a>>,
-    /// The bottom-right attachment (post-subscript).
-    pub bottom_right: Option<MathItem<'a>>,
+    /// The columns of scripts before the base, from left to right.
+    pub pre: Vec<ScriptColumn<'a>>,
+    /// The columns of scripts after the base, from left to right.
+    pub post: Vec<ScriptColumn<'a>>,
 }
 
 impl<'a> ScriptsItem<'a> {
@@ -722,23 +740,33 @@ impl<'a> ScriptsItem<'a> {
         base: MathItem<'a>,
         top: Option<MathItem<'a>>,
         bottom: Option<MathItem<'a>>,
-        top_left: Option<MathItem<'a>>,
-        bottom_left: Option<MathItem<'a>>,
-        top_right: Option<MathItem<'a>>,
-        bottom_right: Option<MathItem<'a>>,
+        pre: Vec<ScriptColumn<'a>>,
+        post: Vec<ScriptColumn<'a>>,
         styles: StyleChain<'a>,
     ) -> MathItem<'a> {
         let props = MathProperties::new(styles, base.raw_class(), Span::detached());
-        let kind = MathKind::Scripts(Box::new(Self {
-            base,
-            top,
-            bottom,
-            top_left,
-            bottom_left,
-            top_right,
-            bottom_right,
-        }));
+        let kind = MathKind::Scripts(Box::new(Self { base, top, bottom, pre, post }));
         MathComponent { kind, props, styles }.into()
+    }
+}
+
+/// A superscript stacked over a subscript, one column of a [`ScriptsItem`].
+#[derive(Debug)]
+pub struct ScriptColumn<'a> {
+    /// The superscript.
+    pub sup: Option<MathItem<'a>>,
+    /// The subscript.
+    pub sub: Option<MathItem<'a>>,
+}
+
+impl<'a> ScriptColumn<'a> {
+    /// The columns for at most one superscript and one subscript on one side
+    /// of the base: none if both are absent and one otherwise.
+    pub(crate) fn single(
+        sup: Option<MathItem<'a>>,
+        sub: Option<MathItem<'a>>,
+    ) -> Vec<Self> {
+        if sup.is_none() && sub.is_none() { vec![] } else { vec![Self { sup, sub }] }
     }
 }
 
@@ -757,6 +785,12 @@ pub struct AccentItem<'a> {
     ///
     /// Only used in paged export.
     pub exact_frame_width: bool,
+    /// Whether the accent is arbitrary content instead of an accent glyph.
+    /// Such accents rest above the base with a gap, as they lack the metrics
+    /// of accent glyphs.
+    ///
+    /// Only used in paged export.
+    pub content: bool,
 }
 
 impl<'a> AccentItem<'a> {
@@ -769,6 +803,7 @@ impl<'a> AccentItem<'a> {
         position: Position,
         dotless: bool,
         exact_frame_width: bool,
+        content: bool,
         styles: StyleChain<'a>,
     ) -> MathItem<'a> {
         let props = MathProperties::new(styles, base.raw_class(), Span::detached());
@@ -778,6 +813,7 @@ impl<'a> AccentItem<'a> {
             position,
             dotless,
             exact_frame_width,
+            content,
         }));
         MathComponent { kind, props, styles }.into()
     }
@@ -838,6 +874,8 @@ pub struct LineItem<'a> {
     pub base: MathItem<'a>,
     /// Whether the line is drawn above or below the base.
     pub position: Position,
+    /// How to stroke the line.
+    pub stroke: RuleStroke,
 }
 
 impl<'a> LineItem<'a> {
@@ -847,14 +885,21 @@ impl<'a> LineItem<'a> {
     pub(crate) fn create(
         base: MathItem<'a>,
         position: Position,
+        stroke: RuleStroke,
         styles: StyleChain<'a>,
         span: Span,
     ) -> MathItem<'a> {
         let props = MathProperties::new(styles, base.raw_class(), span);
-        let kind = MathKind::Line(Box::new(Self { base, position }));
+        let kind = MathKind::Line(Box::new(Self { base, position, stroke }));
         MathComponent { kind, props, styles }.into()
     }
 }
+
+/// How to stroke a rule drawn by math layout, like a fraction line.
+///
+/// `Auto` takes the thickness from the font and the paint from the text.
+/// `None` hides the rule but keeps its space.
+pub type RuleStroke = Smart<Option<Stroke<Abs>>>;
 
 /// The prime character used by [`PrimesItem`].
 pub const PRIME_CHAR: char = '′';

@@ -64,3 +64,8 @@ $ x = underbrace(
 // Test that the horizontal stroke is also decorated like text glyphs
 #text(size: 20pt, fill: yellow, stroke: red + .5pt)[$underline(Delta).overline(Delta)$]
 #text(size: 25pt, stroke: red)[$underline(Delta).overline(Delta)$]
+
+--- math-underline-overline-stroke paged ---
+// Test styling the lines of underlines and overlines.
+$ underline(x + y, stroke: #red) quad overline(x + y, stroke: #1.5pt)
+  quad underline(overline(z, stroke: #none), stroke: #(dash: "dotted")) $

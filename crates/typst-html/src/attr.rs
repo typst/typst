@@ -221,4 +221,6 @@ pub mod mathml {
     pub const accentunder: HtmlAttr = HtmlAttr::constant("accentunder");
     pub const columnspan: HtmlAttr = HtmlAttr::constant("columnspan");
     pub const rowspan: HtmlAttr = HtmlAttr::constant("rowspan");
+    /// Not part of MathML Core, but honored by some browsers.
+    pub const align: HtmlAttr = HtmlAttr::constant("align");
 }

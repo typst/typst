@@ -9,10 +9,12 @@ use icu_properties::props::CanonicalCombiningClass;
 use crate::engine::Engine;
 use crate::foundations::{
     Args, CastInfo, Content, Context, Func, IntoValue, NativeElement, NativeFuncData,
-    NativeFuncPtr, NativeParamInfo, Reflect, Scope, Str, SymbolElem, Type, cast, elem,
+    NativeFuncPtr, NativeParamInfo, Reflect, Scope, SequenceElem, Str, SymbolElem, Type,
+    cast, elem,
 };
 use crate::layout::{Em, Length, Rel};
 use crate::math::Mathy;
+use crate::text::{SpaceElem, TextElem};
 
 /// How much the accent can be shorter than the base.
 pub const ACCENT_SHORT_FALL: Em = Em::new(0.5);
@@ -123,8 +125,23 @@ pub struct AccentElem {
     ///   [`harpoon.lt`],
     ///   [`↼`],
     /// )
+    ///
+    /// Other content, such as a styled symbol or an expression with
+    /// attachments, is placed above the base as it is. Such content keeps its
+    /// size and does not stretch. Plain text with more than one character is
+    /// rejected to catch typos. To use it anyway, wrap it in a function like
+    /// @math.upright.
+    ///
+    /// #example(
+    ///   title: "Content as an accent",
+    ///   ```
+    ///   $ accent(x, #text(red, $arrow$)) quad
+    ///     accent(T, script(*)) quad
+    ///     accent(=, upright("def")) $
+    ///   ```
+    /// )
     #[required]
-    pub accent: Accent,
+    pub accent: AccentMark,
 
     /// The size of the accent, relative to the width of the base.
     ///
@@ -261,7 +278,7 @@ fn create_accent_func_data(accent: char, bump: &'static Bump) -> NativeFuncData 
                 let base = args.expect("base")?;
                 let size = args.named("size")?;
                 let dotless = args.named("dotless")?;
-                let mut elem = AccentElem::new(base, Accent(accent));
+                let mut elem = AccentElem::new(base, AccentMark::Char(Accent(accent)));
                 if let Some(size) = size {
                     elem = elem.with_size(size);
                 }
@@ -338,4 +355,52 @@ cast! {
     v: Content => v.to_packed::<SymbolElem>()
         .and_then(|elem| Accent::normalize(&elem.text))
         .ok_or("expected a single-codepoint symbol")?,
+}
+
+/// What an accent element attaches to its base.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub enum AccentMark {
+    /// An accent character, laid out with the font's accent metrics.
+    Char(Accent),
+    /// Arbitrary content, placed above the base.
+    Content(Content),
+}
+
+impl AccentMark {
+    /// Whether this is a bottom accent or not.
+    pub fn is_bottom(&self) -> bool {
+        match self {
+            Self::Char(accent) => accent.is_bottom(),
+            Self::Content(_) => false,
+        }
+    }
+}
+
+cast! {
+    AccentMark,
+    self => match self {
+        Self::Char(accent) => accent.into_value(),
+        Self::Content(content) => content.into_value(),
+    },
+    v: Str => Self::Char(Accent::normalize(&v).ok_or("expected exactly one character")?),
+    v: Content => if is_plain_text(&v) {
+        Self::Char(
+            v.to_packed::<SymbolElem>()
+                .and_then(|elem| Accent::normalize(&elem.text))
+                .ok_or("expected a single-codepoint symbol")?,
+        )
+    } else {
+        Self::Content(v)
+    },
+}
+
+/// Whether the content consists only of symbols, text, and spaces.
+fn is_plain_text(content: &Content) -> bool {
+    if let Some(sequence) = content.to_packed::<SequenceElem>() {
+        sequence.children.iter().all(is_plain_text)
+    } else {
+        content.is::<SymbolElem>()
+            || content.is::<TextElem>()
+            || content.is::<SpaceElem>()
+    }
 }

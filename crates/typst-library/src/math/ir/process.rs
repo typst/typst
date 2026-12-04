@@ -7,6 +7,7 @@ use unicode_math_class::MathClass;
 use super::item::{MathItem, RawMathItem};
 use super::multiline::{AlignedRow, split_at_align};
 use crate::foundations::StyleChain;
+use crate::layout::{Abs, Spacing};
 use crate::math::{MEDIUM, MathSize, THICK, THIN};
 
 /// The result of processing items for grouping.
@@ -176,7 +177,7 @@ where
                         true,
                     )) = resolved_last
                     {
-                        if prev_width.at(*prev_font_size) < width.at(font_size) {
+                        if exceeds(*prev_width, *prev_font_size, width, font_size) {
                             *prev_width = width;
                             *prev_font_size = font_size;
                         }
@@ -350,5 +351,19 @@ impl<'a> Deref for MathBuffer<'a> {
 impl DerefMut for MathBuffer<'_> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
+    }
+}
+
+/// Whether the weak spacing `b` is larger than the weak spacing `a`, so that
+/// it should replace `a` when they collapse. Fractional spacing is larger
+/// than any relative spacing.
+fn exceeds(a: Spacing, a_size: Abs, b: Spacing, b_size: Abs) -> bool {
+    match (a, b) {
+        (Spacing::Rel(a), Spacing::Rel(b)) => {
+            (a.rel, a.abs.at(a_size)) < (b.rel, b.abs.at(b_size))
+        }
+        (Spacing::Rel(_), Spacing::Fr(_)) => true,
+        (Spacing::Fr(_), Spacing::Rel(_)) => false,
+        (Spacing::Fr(a), Spacing::Fr(b)) => a < b,
     }
 }

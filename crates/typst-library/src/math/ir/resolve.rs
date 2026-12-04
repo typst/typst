@@ -17,7 +17,7 @@ use crate::foundations::{
     Content, Packed, Style, StyleChain, Styles, SymbolElem, TargetElem,
 };
 use crate::introspection::{Locator, SplitLocator, TagElem};
-use crate::layout::{Abs, Axes, BoxElem, FixedAlignment, HElem, Ratio, Rel, Spacing};
+use crate::layout::{Abs, Axes, BoxElem, FixedAlignment, HElem, Ratio, Rel, VAlignment};
 use crate::math::*;
 use crate::routines::{Arenas, RealizationKind};
 use crate::text::{
@@ -291,6 +291,8 @@ fn resolve_realized<'a>(
         resolve_text(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<AttachElem>() {
         resolve_attach(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<MultiscriptsElem>() {
+        resolve_multiscripts(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<LrElem>() {
         resolve_lr(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<OpElem>() {
@@ -307,6 +309,10 @@ fn resolve_realized<'a>(
         ctx.push(MathItem::Tag(elem.tag.clone()));
     } else if let Some(elem) = elem.to_packed::<ClassElem>() {
         resolve_class(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<GroupElem>() {
+        resolve_group(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<ChooseElem>() {
+        resolve_choose(elem, ctx, styles)?;
     } else if elem.is::<LinebreakElem>() {
         ctx.push(RawMathItem::Linebreak);
     } else if let Some(elem) = elem.to_packed::<EquationLine>() {
@@ -346,6 +352,8 @@ fn resolve_realized<'a>(
         resolve_overbrace(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<BinomElem>() {
         resolve_binom(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<AtopElem>() {
+        resolve_atop(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<OverbracketElem>() {
         resolve_overbracket(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<UnderparenElem>() {
@@ -389,15 +397,11 @@ fn resolve_h(
     ctx: &mut MathResolver,
     styles: StyleChain,
 ) -> SourceResult<()> {
-    if let Spacing::Rel(rel) = elem.amount
-        && rel.rel.is_zero()
-    {
-        ctx.push(MathItem::Spacing(
-            rel.abs,
-            styles.resolve(TextElem::size),
-            elem.weak.get(styles),
-        ));
-    }
+    ctx.push(MathItem::Spacing(
+        elem.amount,
+        styles.resolve(TextElem::size),
+        elem.weak.get(styles),
+    ));
     Ok(())
 }
 
@@ -498,8 +502,8 @@ fn resolve_accent<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
-    let accent = elem.accent;
-    let position = if accent.is_bottom() { Position::Below } else { Position::Above };
+    let position =
+        if elem.accent.is_bottom() { Position::Below } else { Position::Above };
 
     let base_styles = if position == Position::Above {
         ctx.chain_styles(styles, style_cramped())
@@ -508,19 +512,27 @@ fn resolve_accent<'a>(
     };
     let base = ctx.resolve_into_item(&elem.base, base_styles)?;
 
-    let accent = ctx.store(SymbolElem::packed(accent.0).spanned(elem.span()));
-    let mut accent = ctx.resolve_into_item(accent, styles)?;
+    let (mut accent, content) = match &elem.accent {
+        AccentMark::Char(accent) => {
+            let accent = ctx.store(SymbolElem::packed(accent.0).spanned(elem.span()));
+            let accent = ctx.resolve_into_item(accent, styles)?;
+            let width = elem.size.resolve(styles);
+            accent.set_stretch(
+                Stretch::new().with_x(StretchInfo::new(width, ACCENT_SHORT_FALL)),
+            );
+            (accent, false)
+        }
+        AccentMark::Content(content) => (ctx.resolve_into_item(content, styles)?, true),
+    };
     accent.set_class(MathClass::Diacritic);
-
-    let width = elem.size.resolve(styles);
-    accent.set_stretch(Stretch::new().with_x(StretchInfo::new(width, ACCENT_SHORT_FALL)));
 
     ctx.push(AccentItem::create(
         base,
         accent,
         position,
         elem.dotless.get(styles),
-        false,
+        content,
+        content,
         styles,
     ));
     Ok(())
@@ -698,12 +710,76 @@ fn resolve_inner_attach<'a>(
         base,
         top,
         bottom,
-        top_left,
-        bottom_left,
-        top_right,
-        bottom_right,
+        ScriptColumn::single(top_left, bottom_left),
+        ScriptColumn::single(top_right, bottom_right),
         styles,
     ))
+}
+
+/// Resolves a multiscripts element.
+fn resolve_multiscripts<'a>(
+    elem: &'a Packed<MultiscriptsElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let sup_styles = ctx.chain_styles(styles, style_for_superscript(styles));
+    let sub_styles = ctx.chain_styles(styles, style_for_subscript(styles));
+    let script_styles = (sup_styles, sub_styles);
+
+    let base = ctx.resolve_into_item(&elem.base, styles)?;
+    let pre = (elem.tl.get_cloned(styles), elem.bl.get_cloned(styles));
+    let post = (elem.tr.get_cloned(styles), elem.br.get_cloned(styles));
+    let pre = resolve_script_columns(pre, ctx, script_styles)?;
+    let mut post = resolve_script_columns(post, ctx, script_styles)?;
+    let mut t = resolve_script(elem.t.get_cloned(styles), ctx, sup_styles)?;
+    let mut b = resolve_script(elem.b.get_cloned(styles), ctx, sub_styles)?;
+
+    // Like with attach, the top and bottom attachments become the first
+    // post-scripts if the base doesn't take limits and their place is free.
+    if !base.limits().active(styles) && (t.is_some() || b.is_some()) {
+        if post.is_empty() {
+            post.push(ScriptColumn { sup: None, sub: None });
+        }
+        let first = &mut post[0];
+        if first.sup.is_none() {
+            first.sup = t.take();
+        }
+        if first.sub.is_none() {
+            first.sub = b.take();
+        }
+    }
+
+    ctx.push(ScriptsItem::create(base, t, b, pre, post, styles));
+    Ok(())
+}
+
+/// Resolves an optional script.
+fn resolve_script<'a>(
+    script: Option<Content>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<Option<MathItem<'a>>> {
+    script
+        .map(|script| ctx.resolve_into_item(ctx.store(script), styles))
+        .transpose()
+}
+
+/// Pairs up the superscripts and subscripts of one side of a multiscripts
+/// element into columns and resolves them.
+fn resolve_script_columns<'a>(
+    (sups, subs): (Scripts, Scripts),
+    ctx: &mut MathResolver<'a, '_, '_>,
+    (sup_styles, sub_styles): (StyleChain<'a>, StyleChain<'a>),
+) -> SourceResult<Vec<ScriptColumn<'a>>> {
+    let len = sups.0.len().max(subs.0.len());
+    let (mut sups, mut subs) = (sups.0.into_iter(), subs.0.into_iter());
+    (0..len)
+        .map(|_| {
+            let sup = resolve_script(sups.next().flatten(), ctx, sup_styles)?;
+            let sub = resolve_script(subs.next().flatten(), ctx, sub_styles)?;
+            Ok(ScriptColumn { sup, sub })
+        })
+        .collect()
 }
 
 /// Resolves grouped primes.
@@ -815,9 +891,14 @@ fn resolve_frac<'a>(
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
     match elem.style.get(styles) {
-        FracStyle::Skewed => {
-            resolve_skewed_frac(ctx, styles, &elem.num, &elem.denom, elem.span())
-        }
+        FracStyle::Skewed => resolve_skewed_frac(
+            ctx,
+            styles,
+            &elem.num,
+            &elem.denom,
+            elem.shrink.get(styles),
+            elem.span(),
+        ),
         FracStyle::Horizontal => resolve_horizontal_frac(
             ctx,
             styles,
@@ -832,7 +913,9 @@ fn resolve_frac<'a>(
             styles,
             &elem.num,
             std::slice::from_ref(&elem.denom),
-            false,
+            Some(elem.stroke.resolve(styles)),
+            (None, None),
+            elem.shrink.get(styles),
             elem.span(),
         ),
     }
@@ -844,23 +927,55 @@ fn resolve_binom<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
-    resolve_vertical_frac_like(ctx, styles, &elem.upper, &elem.lower, true, elem.span())
+    resolve_vertical_frac_like(
+        ctx,
+        styles,
+        &elem.upper,
+        &elem.lower,
+        None,
+        (Some('('), Some(')')),
+        elem.shrink.get(styles),
+        elem.span(),
+    )
 }
 
-/// Resolve a vertical fraction or binomial.
+/// Resolves an atop element.
+fn resolve_atop<'a>(
+    elem: &'a Packed<AtopElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let delim = elem.delim.get(styles);
+    resolve_vertical_frac_like(
+        ctx,
+        styles,
+        &elem.upper,
+        std::slice::from_ref(&elem.lower),
+        None,
+        (delim.open(), delim.close()),
+        elem.shrink.get(styles),
+        elem.span(),
+    )
+}
+
+/// Resolve a vertical fraction, binomial, or atop.
+///
+/// The lower parts are joined with commas. Without a line, the parts are
+/// stacked with binomial spacing. Delimiters stretch to the height of the
+/// stack.
+#[expect(clippy::too_many_arguments)]
 fn resolve_vertical_frac_like<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
     num: &'a Content,
     denom: &[Content],
-    binom: bool,
+    line: Option<RuleStroke>,
+    (open, close): (Option<char>, Option<char>),
+    shrink: bool,
     span: Span,
 ) -> SourceResult<()> {
-    let num_style = ctx.store_styles(style_for_numerator(styles));
-    let denom_style = ctx.store_styles(style_for_denominator(styles));
-    let bumped_styles = ctx.store_chain(styles);
-
-    let numerator = ctx.resolve_into_item(num, bumped_styles.chain(num_style))?;
+    let (num_styles, denom_styles) = frac_part_styles(ctx, styles, shrink);
+    let numerator = ctx.resolve_into_item(num, num_styles)?;
 
     let denominator = ctx.resolve_into_item(
         ctx.store(Content::sequence(
@@ -870,31 +985,51 @@ fn resolve_vertical_frac_like<'a>(
                 .flat_map(|a| [SymbolElem::packed(',').spanned(span), a.clone()])
                 .skip(1),
         )),
-        bumped_styles.chain(denom_style),
+        denom_styles,
     )?;
 
     let frac =
-        FractionItem::create(numerator, denominator, !binom, FRAC_PADDING, styles, span);
+        FractionItem::create(numerator, denominator, line, FRAC_PADDING, styles, span);
 
-    if binom {
-        let stretch =
-            Stretch::new().with_y(StretchInfo::new(Rel::one(), DELIM_SHORT_FALL));
-        let open = ctx.resolve_into_item(
-            ctx.store(SymbolElem::packed('(').spanned(span)),
-            styles,
-        )?;
-        open.set_stretch(stretch);
-        let close = ctx.resolve_into_item(
-            ctx.store(SymbolElem::packed(')').spanned(span)),
-            styles,
-        )?;
-        close.set_stretch(stretch);
-        ctx.push(FencedItem::create(Some(open), Some(close), frac, false, styles, span));
-    } else {
+    if open.is_none() && close.is_none() {
         ctx.push(frac);
+        return Ok(());
     }
 
+    let stretch = Stretch::new().with_y(StretchInfo::new(Rel::one(), DELIM_SHORT_FALL));
+    let mut delimiter = |c: Option<char>| -> SourceResult<Option<MathItem<'a>>> {
+        c.map(|c| {
+            let item = ctx.resolve_into_item(
+                ctx.store(SymbolElem::packed(c).spanned(span)),
+                styles,
+            )?;
+            item.set_stretch(stretch);
+            Ok(item)
+        })
+        .transpose()
+    };
+    let open = delimiter(open)?;
+    let close = delimiter(close)?;
+    ctx.push(FencedItem::create(open, close, frac, false, styles, span));
     Ok(())
+}
+
+/// Returns the styles for the upper and lower part of a fraction-like
+/// element.
+///
+/// Both parts are set one size smaller than the element itself if `shrink` is
+/// true. The lower part is cramped either way.
+fn frac_part_styles<'a>(
+    ctx: &MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+    shrink: bool,
+) -> (StyleChain<'a>, StyleChain<'a>) {
+    let (upper, lower): (Styles, Styles) = if shrink {
+        (style_for_numerator(styles).into(), style_for_denominator(styles).into())
+    } else {
+        (Styles::new(), style_cramped().into())
+    };
+    (ctx.chain_styles(styles, upper), ctx.chain_styles(styles, lower))
 }
 
 // Resolve a horizontal (inline) fraction.
@@ -953,14 +1088,12 @@ fn resolve_skewed_frac<'a>(
     styles: StyleChain<'a>,
     num: &'a Content,
     denom: &'a Content,
+    shrink: bool,
     span: Span,
 ) -> SourceResult<()> {
-    let num_style = ctx.store_styles(style_for_numerator(styles));
-    let denom_style = ctx.store_styles(style_for_denominator(styles));
-    let bumped_styles = ctx.store_chain(styles);
-
-    let numerator = ctx.resolve_into_item(num, bumped_styles.chain(num_style))?;
-    let denominator = ctx.resolve_into_item(denom, bumped_styles.chain(denom_style))?;
+    let (num_styles, denom_styles) = frac_part_styles(ctx, styles, shrink);
+    let numerator = ctx.resolve_into_item(num, num_styles)?;
+    let denominator = ctx.resolve_into_item(denom, denom_styles)?;
 
     let slash = ctx.resolve_into_item(
         ctx.store(SymbolElem::packed('\u{2044}').spanned(span)),
@@ -1160,12 +1293,24 @@ fn resolve_mat<'a>(
 ) -> SourceResult<()> {
     let span = elem.span();
 
-    let rows: Vec<Vec<&Content>> =
-        elem.rows.iter().map(|row| row.iter().collect()).collect();
+    let transpose = elem.transpose.get(styles);
+    let rows: Vec<Vec<&Content>> = if transpose {
+        let ncols = elem.rows.first().map_or(0, |row| row.len());
+        (0..ncols)
+            .map(|c| elem.rows.iter().map(|row| &row[c]).collect())
+            .collect()
+    } else {
+        elem.rows.iter().map(|row| row.iter().collect()).collect()
+    };
     let nrows = rows.len();
     let ncols = rows.first().map_or(0, |row| row.len());
 
-    let augment = elem.augment.resolve(styles);
+    let augment = elem.augment.resolve(styles).map(|mut augment| {
+        if transpose {
+            std::mem::swap(&mut augment.hline, &mut augment.vline);
+        }
+        augment
+    });
     if let Some(aug) = &augment {
         for &offset in &aug.hline.0 {
             if offset > nrows as isize || offset.unsigned_abs() > nrows {
@@ -1329,6 +1474,58 @@ fn resolve_class<'a>(
     Ok(())
 }
 
+/// Resolves a choose element by picking the variant for the current size.
+fn resolve_choose<'a>(
+    elem: &'a Packed<ChooseElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let display = &elem.display;
+    let inline = elem.inline.get_ref(styles).as_ref().custom().unwrap_or(display);
+    let script = elem.script.get_ref(styles).as_ref().custom().unwrap_or(inline);
+    let sscript = elem.sscript.get_ref(styles).as_ref().custom().unwrap_or(script);
+    let body = match styles.get(EquationElem::size) {
+        MathSize::Display => display,
+        MathSize::Text => inline,
+        MathSize::Script => script,
+        MathSize::ScriptScript => sscript,
+    };
+    ctx.resolve_into_items(body, styles)?;
+    Ok(())
+}
+
+/// Resolves a group element.
+///
+/// Each positional argument becomes a row, and linebreaks within them start
+/// further rows. The rows stay local to the group.
+fn resolve_group<'a>(
+    elem: &'a Packed<GroupElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let start = ctx.items.len();
+    for (i, line) in elem.body.iter().enumerate() {
+        if i > 0 {
+            ctx.push(RawMathItem::Linebreak);
+        }
+        ctx.resolve_into_items(line, styles)?;
+    }
+
+    let baseline = match elem.align.get(styles) {
+        VAlignment::Top => MultilineBaseline::First,
+        VAlignment::Horizon => MultilineBaseline::Axis,
+        VAlignment::Bottom => MultilineBaseline::Last,
+    };
+    let item = match process_group(ctx.items.drain(start..), styles, false, true, false) {
+        GroupResult::Multiline(rows) => {
+            MultilineItem::create(rows, styles).with_multiline_baseline(baseline)
+        }
+        GroupResult::Flat(items) => MathItem::wrap(items, styles),
+    };
+    ctx.push(item);
+    Ok(())
+}
+
 /// Resolves an operator element.
 fn resolve_op<'a>(
     elem: &'a Packed<OpElem>,
@@ -1390,7 +1587,8 @@ fn resolve_underline<'a>(
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
     let base = ctx.resolve_into_item(&elem.body, styles)?;
-    ctx.push(LineItem::create(base, Position::Below, styles, elem.span()));
+    let stroke = elem.stroke.resolve(styles);
+    ctx.push(LineItem::create(base, Position::Below, stroke, styles, elem.span()));
     Ok(())
 }
 
@@ -1404,7 +1602,8 @@ fn resolve_overline<'a>(
 ) -> SourceResult<()> {
     let cramped_styles = ctx.chain_styles(styles, style_cramped());
     let base = ctx.resolve_into_item(&elem.body, cramped_styles)?;
-    ctx.push(LineItem::create(base, Position::Above, styles, elem.span()));
+    let stroke = elem.stroke.resolve(styles);
+    ctx.push(LineItem::create(base, Position::Above, stroke, styles, elem.span()));
     Ok(())
 }
 
@@ -1564,7 +1763,7 @@ fn resolve_underoverspreader<'a>(
     accent.set_class(MathClass::Diacritic);
     accent.set_stretch(Stretch::new().with_x(StretchInfo::new(Rel::one(), Em::zero())));
 
-    let base = AccentItem::create(base, accent, position, false, true, styles);
+    let base = AccentItem::create(base, accent, position, false, true, false, styles);
 
     let Some(annotation) = annotation else {
         ctx.push(base);
@@ -1575,30 +1774,12 @@ fn resolve_underoverspreader<'a>(
         Position::Below => {
             let under_styles = ctx.chain_styles(styles, style_for_subscript(styles));
             let annotation = ctx.resolve_into_item(annotation, under_styles)?;
-            ScriptsItem::create(
-                base,
-                None,
-                Some(annotation),
-                None,
-                None,
-                None,
-                None,
-                styles,
-            )
+            ScriptsItem::create(base, None, Some(annotation), vec![], vec![], styles)
         }
         Position::Above => {
             let over_styles = ctx.chain_styles(styles, style_for_superscript(styles));
             let annotation = ctx.resolve_into_item(annotation, over_styles)?;
-            ScriptsItem::create(
-                base,
-                Some(annotation),
-                None,
-                None,
-                None,
-                None,
-                None,
-                styles,
-            )
+            ScriptsItem::create(base, Some(annotation), None, vec![], vec![], styles)
         }
     };
 

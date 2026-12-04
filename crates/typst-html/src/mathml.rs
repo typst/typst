@@ -5,15 +5,15 @@ use ecow::{EcoString, eco_format, eco_vec};
 use typst_assets::mathml::*;
 use typst_library::diag::{SourceResult, warning};
 use typst_library::engine::Engine;
-use typst_library::foundations::{Content, NativeElement, StyleChain, StyledElem};
+use typst_library::foundations::{Content, NativeElement, Smart, StyleChain, StyledElem};
 use typst_library::introspection::TagElem;
-use typst_library::layout::{Axis, Em, FixedAlignment};
+use typst_library::layout::{Axis, Em, FixedAlignment, Spacing};
 use typst_library::math::ir::{
     AccentItem, FencedItem, FractionItem, GlyphItem, MathItem, MathKind, MathProperties,
-    MathmlItem, MultilineItem, NumberItem, PRIME_CHAR, Position, PrimesItem, RadicalItem,
-    ScriptsItem, Stretch, TableItem, TextItem,
+    MathmlItem, MultilineBaseline, MultilineItem, NumberItem, PRIME_CHAR, Position,
+    PrimesItem, RadicalItem, ScriptColumn, ScriptsItem, Stretch, TableItem, TextItem,
 };
-use typst_library::math::{FRAC_PADDING, LeftRightAlternator, MathSize};
+use typst_library::math::{EquationElem, FRAC_PADDING, LeftRightAlternator, MathSize};
 use typst_library::text::TextElem;
 use typst_syntax::Span;
 use typst_utils::Numeric;
@@ -496,7 +496,7 @@ fn handle_realized(
     // Handle non-component items first.
     let comp = match item {
         MathItem::Component(comp) => comp,
-        MathItem::Spacing(amount, _, _) => {
+        MathItem::Spacing(Spacing::Rel(amount), _, _) => {
             ctx.push(
                 HtmlElem::new(tag::mspace)
                     .with_attr(attr::width, amount.to_css(()))
@@ -504,6 +504,8 @@ fn handle_realized(
             );
             return Ok(());
         }
+        // MathML has no fractional spacing.
+        MathItem::Spacing(Spacing::Fr(_), _, _) => return Ok(()),
         MathItem::Space => {
             // We hard-code the space width as `(4/18)em`.
             ctx.push(
@@ -587,7 +589,9 @@ fn handle_realized(
                 MathKind::Number(item) => Some(handle_number(item, ctx, props, styles)?),
                 MathKind::Fenced(item) => Some(handle_fenced(item, ctx, props)?),
                 MathKind::Group(_) => Some(ctx.handle_into_node(item)?),
-                MathKind::Multiline(item) => Some(handle_multiline(item, ctx, props)?),
+                MathKind::Multiline(item) => {
+                    Some(handle_multiline(item, ctx, props, styles)?)
+                }
                 MathKind::Mathml(item) => Some(handle_mathml(item, ctx, props)?),
 
                 // Polyfill required for MathML Core.
@@ -653,15 +657,23 @@ fn handle_multiline(
     item: &MultilineItem,
     ctx: &mut MathContext,
     _props: &MathProperties,
+    styles: StyleChain,
 ) -> SourceResult<Content> {
+    // Separate pairs of (right-aligned, left-aligned) columns.
+    let gap = styles.get(EquationElem::column_gap);
+    let gap = (!gap.is_zero()).then(|| eco_format!("padding-left: {}", gap.to_css(())));
+
     let cells = item
         .rows
         .iter()
         .map(|row| {
             let cell_nodes = row
                 .iter()
-                .map(|cell| {
+                .enumerate()
+                .map(|(c, cell)| {
+                    let style = gap.clone().filter(|_| c >= 2 && c.is_multiple_of(2));
                     Ok(HtmlElem::new(tag::mtd)
+                        .with_optional_attr(crate::attr::style, style)
                         .with_body(Some(Content::sequence(ctx.handle_into_nodes(cell)?)))
                         .pack())
                 })
@@ -681,8 +693,17 @@ fn handle_multiline(
         class.push_str(ALIGNED_CLASS);
     }
 
+    // MathML Core centers tables on the axis. The `align` attribute from
+    // MathML 3 is only honored by some browsers.
+    let align = match item.baseline {
+        MultilineBaseline::First => Some("baseline 1"),
+        MultilineBaseline::Last => Some("baseline -1"),
+        MultilineBaseline::Axis | MultilineBaseline::Bottom => None,
+    };
+
     Ok(HtmlElem::new(tag::mtable)
         .with_attr(crate::attr::class, class)
+        .with_optional_attr(attr::align, align)
         .with_body(Some(Content::sequence(cells)))
         .pack())
 }
@@ -701,7 +722,13 @@ fn handle_fraction(
         .with_css(ctx.css.depth_auto_add().style_compact().shift_compact(), |ctx| {
             ctx.handle_into_node(&item.denominator)
         })?;
-    let line = (!item.line).then_some("0");
+    let line = match &item.line {
+        None | Some(Smart::Custom(None)) => Some("0".into()),
+        Some(Smart::Custom(Some(stroke))) => {
+            stroke.thickness.custom().map(|t| t.to_css(()))
+        }
+        Some(Smart::Auto) => None,
+    };
     Ok(HtmlElem::new(tag::mfrac)
         .with_body(Some(num + denom))
         .with_optional_attr(attr::linethickness, line)
@@ -858,41 +885,36 @@ fn handle_scripts(
     let sup_css = ctx.css.depth_add(1).style_compact();
     let sub_css = sup_css.shift_compact();
 
-    macro_rules! handle {
-        ($content:ident, $css:ident) => {
-            item.$content
-                .as_ref()
-                .map(|x| ctx.with_css($css, |ctx| ctx.handle_into_node_lone(x)))
-                .transpose()?
-        };
-    }
+    let mut handle = |script: &Option<MathItem>, css| {
+        script
+            .as_ref()
+            .map(|x| ctx.with_css(css, |ctx| ctx.handle_into_node_lone(x)))
+            .transpose()
+    };
 
-    let t = handle!(top, sup_css);
-    let tr = handle!(top_right, sup_css);
-    let tl = handle!(top_left, sup_css);
-    let b = handle!(bottom, sub_css);
-    let br = handle!(bottom_right, sub_css);
-    let bl = handle!(bottom_left, sub_css);
+    let t = handle(&item.top, sup_css)?;
+    let b = handle(&item.bottom, sub_css)?;
 
-    if let Some((tag, other_children)) = match (tl, tr, bl, br) {
-        (None, None, None, None) => None,
-        (None, None, None, Some(br)) => Some((tag::msub, vec![br])),
-        (None, Some(tr), None, None) => Some((tag::msup, vec![tr])),
-        (None, Some(tr), None, Some(br)) => Some((tag::msubsup, vec![br, tr])),
-        (tl, tr, bl, br) => {
-            let unwrap =
-                |node: Option<Content>| node.unwrap_or(HtmlElem::new(tag::mrow).pack());
-            Some((
-                tag::mmultiscripts,
-                vec![
-                    unwrap(br),
-                    unwrap(tr),
-                    HtmlElem::new(tag::mprescripts).pack(),
-                    unwrap(bl),
-                    unwrap(tl),
-                ],
-            ))
-        }
+    let mut columns = |columns: &[ScriptColumn]| {
+        columns
+            .iter()
+            .map(|column| {
+                Ok((handle(&column.sup, sup_css)?, handle(&column.sub, sub_css)?))
+            })
+            .collect::<SourceResult<Vec<_>>>()
+    };
+    let pre = columns(&item.pre)?;
+    let mut post = columns(&item.post)?;
+
+    if let Some((tag, other_children)) = match (pre.is_empty(), post.len()) {
+        (true, 0) => None,
+        (true, 1) => match post.pop().unwrap() {
+            (None, None) => None,
+            (None, Some(br)) => Some((tag::msub, vec![br])),
+            (Some(tr), None) => Some((tag::msup, vec![tr])),
+            (Some(tr), Some(br)) => Some((tag::msubsup, vec![br, tr])),
+        },
+        _ => Some((tag::mmultiscripts, multiscripts_children(pre, post))),
     } {
         let mut children = vec![base];
         children.extend(other_children);
@@ -911,6 +933,32 @@ fn handle_scripts(
     }
 
     Ok(base)
+}
+
+/// The children of an `mmultiscripts` element after its base, given the
+/// superscript and subscript of each column before and after the base.
+fn multiscripts_children(
+    pre: Vec<(Option<Content>, Option<Content>)>,
+    mut post: Vec<(Option<Content>, Option<Content>)>,
+) -> Vec<Content> {
+    // Keep an empty pair of postscripts before the prescripts, as base and
+    // prescripts alone have always been exported with one.
+    if post.is_empty() {
+        post.push((None, None));
+    }
+
+    let pairs = |pairs: Vec<(Option<Content>, Option<Content>)>| {
+        pairs.into_iter().flat_map(|(sup, sub)| {
+            [sub, sup].map(|node| node.unwrap_or(HtmlElem::new(tag::mrow).pack()))
+        })
+    };
+
+    let mut children: Vec<Content> = pairs(post).collect();
+    if !pre.is_empty() {
+        children.push(HtmlElem::new(tag::mprescripts).pack());
+        children.extend(pairs(pre));
+    }
+    children
 }
 
 fn handle_table(

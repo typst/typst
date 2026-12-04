@@ -2,8 +2,10 @@ use codex::styling::MathVariant;
 use smallvec::smallvec;
 use typst_utils::LazyHash;
 
-use crate::foundations::{Cast, Content, Style, StyleChain, Styles, func};
-use crate::math::EquationElem;
+use crate::foundations::{
+    Cast, Content, Smart, Style, StyleChain, Styles, elem, func,
+};
+use crate::math::{EquationElem, Mathy};
 use crate::text::{FontFeatures, FontList, Tag, TextElem};
 
 /// Bold font style in math.
@@ -250,6 +252,39 @@ pub fn sscript(
 ) -> Content {
     body.set(EquationElem::size, MathSize::ScriptScript)
         .set(EquationElem::cramped, cramped)
+}
+
+/// Content that depends on the math size it ends up in.
+///
+/// The size of an expression depends on where it appears: A fraction in a
+/// block equation is set in display size, the same fraction in a subscript in
+/// script size. This function picks one of up to four variants depending on
+/// that size. A size without its own variant uses the one of the next larger
+/// size.
+///
+/// ```example
+/// #let op = math.choose(
+///   $limits(union.big)$,
+///   inline: $union$,
+/// )
+///
+/// $ op_(i in I) A_i $
+/// Inline: $op_(i in I) A_i$
+/// ```
+#[elem(since = "unreleased", keywords = ["mathchoice"], Mathy)]
+pub struct ChooseElem {
+    /// The content in display size, the normal size of block equations.
+    #[required]
+    pub display: Content,
+
+    /// The content in inline size, the normal size of inline equations.
+    pub inline: Smart<Content>,
+
+    /// The content in script size, the size of sub- and superscripts.
+    pub script: Smart<Content>,
+
+    /// The content in second-level script size.
+    pub sscript: Smart<Content>,
 }
 
 /// The size of elements in an equation.

@@ -130,3 +130,53 @@ $a/(b+c), frac(a, b+c, style: "skewed"), frac(a, b+c, style: "vertical")$
 // Test that the horizontal stroke is also decorated like text glyphs
 #text(size: 20pt, fill: yellow, stroke: red + .5pt)[$1/Delta$]
 #text(size: 25pt, stroke: red)[$1/Delta$]
+
+--- math-frac-shrink paged html ---
+// Test that unshrunk fractions keep the size of their parts.
+$ 1/(1 + 1/(1 + 1/x)) $
+#set math.frac(shrink: false)
+$ 1/(1 + 1/(1 + 1/x)) $
+
+--- math-frac-shrink-inline paged html ---
+// Test unshrunk fractions in inline math.
+$a/b$, $frac(a, b, shrink: #false)$, and
+$display(frac(a, b, shrink: #false))$.
+
+--- math-frac-shrink-skewed paged ---
+// Test that skewed fractions also respect `shrink`.
+#set math.frac(style: "skewed")
+$a/b$ and $frac(a, b, shrink: #false)$
+
+--- math-binom-shrink paged html ---
+// Test unshrunk binomials.
+$ binom(n, binom(k, 2)) quad binom(n, binom(k, 2), shrink: #false) $
+
+--- math-atop paged html ---
+// Test stacking without a line.
+$ atop(n, k) quad atop(a + b, c) quad x^atop(1, 2) $
+
+--- math-atop-delim paged html ---
+// Test delimiters around stacks.
+$ atop(n, k, delim: "[") quad atop(n, k, delim: #("{", none))
+  quad atop(n, k, delim: #("(", "]")) quad atop(n, k, delim: chevron.l) $
+#set math.atop(delim: "(")
+$ atop(n, k) = binom(n, k) $
+
+--- math-atop-shrink paged html ---
+// Test unshrunk stacks.
+$atop(a, b) quad atop(a, b, shrink: #false)$
+
+--- math-atop-delim-invalid eval ---
+// Error: 21-24 invalid delimiter: "a"
+$ atop(n, k, delim: "a") $
+
+--- math-frac-stroke paged html ---
+// Test styling the fraction line.
+$ frac(a, b, stroke: #red) quad frac(a, b, stroke: #2pt)
+  quad frac(a, b, stroke: #(paint: blue, dash: "dashed"))
+  quad frac(a, b, stroke: #none) quad a/b $
+
+--- math-frac-stroke-set paged ---
+// Test setting the fraction line's stroke.
+#set math.frac(stroke: green)
+$ 1/(1 + 1/x) $

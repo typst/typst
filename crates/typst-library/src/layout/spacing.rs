@@ -30,6 +30,20 @@ use crate::layout::{Abs, Em, Fr, Length, Ratio, Rel};
 /// In @math[mathematical formulas], you can additionally use these constants to
 /// add spacing between elements: `thin` (1/6 em), `med` (2/9 em), `thick`
 /// (5/18 em), `quad` (1 em), `wide` (2 em).
+/// Their negative counterparts `negthin`, `negmed`, and `negthick` pull
+/// elements closer together.
+///
+/// Relative spacing in math is relative to the width of the surrounding
+/// container, as in normal text. Fractional spacing takes effect at the top
+/// level of an inline equation, where it fills the line like in a paragraph.
+/// In block equations and within other math structures, it has no width.
+///
+/// ```example
+/// Price $a #h(1fr) b$ total.
+///
+/// #box(width: 100pt, stroke: 0.5pt,
+///   $a #h(50%) b$)
+/// ```
 #[elem(title = "Spacing (H)", since = "forever")]
 pub struct HElem {
     /// How much spacing to insert.

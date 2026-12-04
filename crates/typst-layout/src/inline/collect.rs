@@ -268,6 +268,9 @@ pub fn collect<'a>(
                         apply_shift(&engine.world, &mut frame, styles);
                         collector.push_item(Item::Frame(frame));
                     }
+                    InlineItem::Fractional(fr) => {
+                        collector.push_item(Item::Fractional(fr, None));
+                    }
                 }
             }
 

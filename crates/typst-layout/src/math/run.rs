@@ -46,6 +46,12 @@ pub fn layout_multiline(
         rows.push(cells);
     }
 
+    // Separate pairs of (right-aligned, left-aligned) columns.
+    let gap = styles.resolve(EquationElem::column_gap);
+    for width in col_widths.iter_mut().skip(2).step_by(2) {
+        *width += gap;
+    }
+
     let leading = if styles.get(EquationElem::size) >= MathSize::Text {
         styles.resolve(ParElem::leading)
     } else {
@@ -200,6 +206,22 @@ impl MathFragmentsExt for MathRun {
 
         let mut iter = self.into_iter().peekable();
         while let Some(fragment) = iter.next() {
+            if let MathFragment::Fractional(fr) = fragment {
+                if !empty {
+                    let mut frame_prev =
+                        std::mem::replace(&mut frame, Frame::soft(Size::zero()));
+                    finalize_frame(&mut frame_prev, x, ascent, descent);
+                    items.push(InlineItem::Frame(frame_prev));
+                    empty = true;
+                    x = Abs::zero();
+                    ascent = Abs::zero();
+                    descent = Abs::zero();
+                }
+                items.push(InlineItem::Fractional(fr));
+                space_is_visible = false;
+                continue;
+            }
+
             if space_is_visible && is_space(&fragment) {
                 items.push(InlineItem::Space(fragment.width(), true));
                 continue;
@@ -280,6 +302,25 @@ impl MathRunFrameBuilder {
     /// first item.
     pub fn build_aligned(self) -> Frame {
         self.build(true)
+    }
+
+    /// Consumes the builder and returns a [`Frame`] with the baseline of the
+    /// first or, if `last` is true, the last row.
+    pub fn build_on_row(self, last: bool) -> Frame {
+        let row = if last {
+            self.frames.iter().rposition(|(sub, _)| sub.has_baseline())
+        } else {
+            self.frames.iter().position(|(sub, _)| sub.has_baseline())
+        };
+        let baseline = row.map(|i| {
+            let (sub, pos) = &self.frames[i];
+            pos.y + sub.baseline()
+        });
+        let mut frame = self.build_unaligned();
+        if let Some(baseline) = baseline {
+            frame.set_baseline(baseline);
+        }
+        frame
     }
 
     /// Consumes the builder and returns a [`Frame`] without a default

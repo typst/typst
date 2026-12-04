@@ -80,3 +80,27 @@ $
 10.1degree \
 10.1 degree
 $
+
+--- math-spacing-negative paged html ---
+// Test predefined negative spacings.
+$a thin negthin b, a med negmed b, a thick negthick b$ \
+$a negthin b, a negmed b, a negthick b$ \
+$integral integral f, integral negthin integral f$
+
+--- math-spacing-relative paged html ---
+// Relative spacing is relative to the container width.
+#box(width: 100pt, stroke: 0.5pt, $a #h(50%) b$) \
+#box(width: 100pt, stroke: 0.5pt, $a #h(50% + 1em) b$) \
+#box(width: 100pt, stroke: 0.5pt, $a #h(100%) b$)
+
+--- math-spacing-fractional paged ---
+// Fractional spacing fills the line in inline math.
+Text $a #h(1fr) b$ text. \
+Text $a #h(1fr) b #h(2fr) c$ text. \
+Text $frac(a #h(1fr) b, c)$ text.
+$ a #h(1fr) b $
+
+--- math-spacing-fractional-weak paged ---
+// Weak spacings collapse to the largest one.
+Text $a #h(1cm, weak: true) #h(1fr, weak: true) b$ text. \
+Text $a #h(2fr, weak: true) #h(1cm, weak: true) b$ text.

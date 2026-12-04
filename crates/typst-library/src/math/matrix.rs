@@ -152,6 +152,22 @@ pub struct MatElem {
     #[fold]
     pub augment: Option<Augment>,
 
+    /// Whether to transpose the matrix.
+    ///
+    /// When `{true}`, the rows as written become the columns of the matrix.
+    /// This lets you write a matrix column by column. Augmentation lines are
+    /// transposed along with the cells, so their offsets refer to the matrix
+    /// as written.
+    ///
+    /// ```example
+    /// $ mat(1, 2, 3; 4, 5, 6; transpose: #true) $
+    ///
+    /// #set math.mat(transpose: true)
+    /// $ mat(a, b; c, d; augment: #(vline: 1)) $
+    /// ```
+    #[default(false)]
+    pub transpose: bool,
+
     /// The gap between rows and columns.
     ///
     /// This is a shorthand to set `row-gap` and `column-gap` to the same value.
@@ -348,7 +364,8 @@ cast! {
 }
 
 impl DelimiterPair {
-    const PAREN: Self = Self {
+    pub(crate) const NONE: Self = Self { open: Delimiter(None), close: Delimiter(None) };
+    pub(crate) const PAREN: Self = Self {
         open: Delimiter(Some('(')),
         close: Delimiter(Some(')')),
     };

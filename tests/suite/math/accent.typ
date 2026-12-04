@@ -168,3 +168,20 @@ $ hat(i, dotless: #false) quad hat(i) quad arrow(A i, dotless: #false)
   quad arrow(A i) quad dash(A_i (x)) \
   hat(x i) quad hat(i_1) quad hat(hat(j)) quad
   hat(accent(i, dot, dotless: #false)) $
+
+--- math-accent-content paged html ---
+// Test arbitrary content as an accent.
+$ accent(x, #text(red, $arrow$)) quad
+  accent(T, script(*)) quad
+  accent(=, upright("def")) quad
+  accent(f, circle.stroked.small^2) $
+
+--- math-accent-content-attach paged html ---
+// Attachments go to the accented base.
+$ accent(x, script(*))^2_i quad accent(A B C, #box(fill: aqua, width: 2pt, height: 2pt)) $
+
+--- math-accent-content-field eval ---
+// The accent field keeps the content.
+#let it = math.accent($x$, math.upright("ab"))
+#test(it.accent, math.upright("ab"))
+#test(math.accent($x$, "^").accent, "\u{0302}")

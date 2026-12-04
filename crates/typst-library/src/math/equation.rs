@@ -17,7 +17,8 @@ use crate::introspection::{
     Count, Counter, CounterUpdate, History, Introspect, Introspector, Location,
 };
 use crate::layout::{
-    AlignElem, Alignment, BlockElem, OuterHAlignment, SpecificAlignment, VAlignment,
+    AlignElem, Alignment, BlockElem, Length, OuterHAlignment, SpecificAlignment,
+    VAlignment,
 };
 use crate::math::{MathSize, Mathy};
 use crate::model::{Numbering, Outlinable, ParLine, Refable, Supplement};
@@ -238,6 +239,20 @@ pub struct EquationElem {
     #[internal]
     #[ghost]
     pub text_style: Option<MathTextStyle>,
+
+    /// The gap between pairs of aligned columns.
+    ///
+    /// Alignment points split each line into columns that are alternately
+    /// right- and left-aligned. Each such pair forms a block, and this gap
+    /// separates adjacent blocks. It also applies to @math.group[groups]
+    /// within the equation.
+    ///
+    /// ```example
+    /// #set math.equation(column-gap: 2em)
+    /// $ a &= b + c & d &= e \
+    ///   x + y &= z & w &= 1 $
+    /// ```
+    pub column_gap: Length,
 
     /// The contents of the equation.
     #[required]

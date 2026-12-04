@@ -1,9 +1,13 @@
 use typst_utils::default_math_class;
 use unicode_math_class::MathClass;
 
-use crate::foundations::{Content, StyleChain, elem};
+use crate::diag::HintedStrResult;
+use crate::foundations::{
+    Array, Content, NoneValue, SequenceElem, StyleChain, Value, cast, elem,
+};
 use crate::layout::{Length, Rel};
-use crate::math::{EquationElem, MathSize, Mathy};
+use crate::math::{AlignPointElem, EquationElem, MathSize, Mathy};
+use crate::text::SpaceElem;
 
 /// A base with optional attachments.
 ///
@@ -46,6 +50,108 @@ pub struct AttachElem {
 
     /// The bottom-right attachment (after the base).
     pub br: Option<Content>,
+}
+
+/// A base with several columns of sub- and superscripts on either side.
+///
+/// Unlike @math.attach, which takes at most one script per corner, this
+/// staggers several scripts horizontally. This is the notation of tensor
+/// indices, where the order of upper and lower indices matters, and of nuclide
+/// symbols with both mass and atomic number before the base.
+///
+/// Each corner takes the scripts of its columns from left to right, both after
+/// and before the base. Separate them with alignment points (`&`) in math or
+/// pass an array in code. A column without a script on one side leaves a gap
+/// there. The scripts of a column before the base are aligned on their right
+/// edge, those after the base on their left edge.
+///
+/// Like with @math.attach, the top and bottom attachments go above and below a
+/// base that takes limits. In HTML export, the scripts become a MathML
+/// `mmultiscripts` element.
+///
+/// = Example <example>
+/// ```example
+/// $ multiscripts(T, tr: mu & & rho, br: & nu) $
+/// $ multiscripts(R, tr: & sigma, br: mu & & nu) $
+/// $ multiscripts(X, tl: A, bl: Z, tr: c, br: n) $
+/// ```
+#[elem(
+    since = "unreleased",
+    keywords = ["tensor", "index", "mmultiscripts", "prescripts", "staggered"],
+    Mathy
+)]
+pub struct MultiscriptsElem {
+    /// The base to which the scripts are attached.
+    #[required]
+    pub base: Content,
+
+    /// The top attachment, smartly positioned above the base or as the first
+    /// superscript after it.
+    ///
+    /// ```example
+    /// $ multiscripts(sum, t: n, b: i, tl: a & b) $
+    /// ```
+    pub t: Option<Content>,
+
+    /// The bottom attachment, smartly positioned below the base or as the
+    /// first subscript after it.
+    pub b: Option<Content>,
+
+    /// The superscripts after the base.
+    ///
+    /// ```example
+    /// #let indices = ($mu$, none, $rho$)
+    /// $ multiscripts(T, tr: #indices, br: & nu) $
+    /// ```
+    pub tr: Scripts,
+
+    /// The subscripts after the base.
+    pub br: Scripts,
+
+    /// The superscripts before the base.
+    pub tl: Scripts,
+
+    /// The subscripts before the base.
+    pub bl: Scripts,
+}
+
+/// The scripts of one corner of a @math.multiscripts element, one per column.
+/// A missing script leaves a gap in its column.
+#[derive(Debug, Default, Clone, PartialEq, Hash)]
+pub struct Scripts(pub Vec<Option<Content>>);
+
+cast! {
+    Scripts,
+    self => self.0.into_value(),
+    _: NoneValue => Self::default(),
+    v: Array => Self(
+        v.into_iter()
+            .map(|v| match v {
+                Value::None => Ok(None),
+                v => v.cast::<Content>().map(Some),
+            })
+            .collect::<HintedStrResult<_>>()?,
+    ),
+    v: Content => Self(split_columns(&v)),
+}
+
+/// Splits content into columns at alignment points, trimming spaces. Empty
+/// columns become `None`.
+fn split_columns(content: &Content) -> Vec<Option<Content>> {
+    let children = match content.to_packed::<SequenceElem>() {
+        Some(sequence) => sequence.children.as_slice(),
+        None => std::slice::from_ref(content),
+    };
+
+    children
+        .split(|child| child.is::<AlignPointElem>())
+        .map(|column| {
+            let is_space = |child: &Content| child.is::<SpaceElem>();
+            let start = column.iter().position(|c| !is_space(c))?;
+            let end = column.iter().rposition(|c| !is_space(c))?;
+            Some(Content::sequence(column[start..=end].iter().cloned()))
+        })
+        .collect()
 }
 
 /// Grouped primes.
