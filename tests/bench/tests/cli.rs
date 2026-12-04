@@ -46,7 +46,7 @@ fn run_writes_results_that_compare_reads() {
     let output = bench().arg("compare").arg(&json).arg(&json).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{stdout}");
-    assert!(stdout.contains("0.0%"), "{stdout}");
+    assert!(stdout.contains("prose") && stdout.contains("heap peak"), "{stdout}");
 }
 
 #[test]

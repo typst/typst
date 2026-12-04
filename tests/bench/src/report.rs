@@ -444,7 +444,7 @@ fn compare_table(old: &Results, new: &Results) -> Table {
 
 fn compare_legend(old: &Results, new: &Results) -> String {
     format!(
-        "old: {}\nnew: {}\n`~` marks a change within the run-to-run range of both results.\n",
+        "- old: {}\n- new: {}\n- `~` marks a change within the run-to-run range of both results.\n",
         describe(old).trim_end(),
         describe(new).trim_end(),
     )
