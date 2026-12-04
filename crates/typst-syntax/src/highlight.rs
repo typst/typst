@@ -495,5 +495,22 @@ mod tests {
                 (10..11, Operator),
             ],
         );
+
+        test(
+            "#let f(x is int) = x is not none | str",
+            &[
+                (0..1, Keyword),
+                (1..4, Keyword),
+                (5..6, Function),
+                (6..7, Punctuation),
+                (9..11, Keyword),
+                (15..16, Punctuation),
+                (17..18, Operator),
+                (21..23, Keyword),
+                (24..27, Keyword),
+                (28..32, Keyword),
+                (33..34, Operator),
+            ],
+        );
     }
 }
