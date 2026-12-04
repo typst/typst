@@ -12,7 +12,7 @@ use krilla::page::{PageLabel, PageSettings};
 use krilla::pdf::PdfError;
 use krilla::surface::Surface;
 use krilla::tagging::ArtifactType;
-use krilla::{Document, SerializeSettings};
+use krilla::{Document, OutputIntent, SerializeSettings};
 use krilla_svg::render_svg_glyph;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use smallvec::SmallVec;
@@ -65,8 +65,8 @@ pub fn convert(
         no_device_cs: true,
         ascii_compatible: options.format.pretty.v,
         xmp_metadata: true,
-        cmyk_profile: colors.cmyk_profile,
-        output_intent: None,
+        cmyk_profile: colors.output_intent.as_ref().map(|oi| oi.profile.clone()),
+        output_intent: colors.output_intent,
         configuration: options.format.standard.v.config,
         enable_tagging: options.tagged(),
         render_svg_glyph_fn: render_svg_glyph,
@@ -373,8 +373,8 @@ impl<'a> GlobalContext<'a> {
 
 /// The color management settings of an export, parsed from the options.
 struct ColorSettings {
-    /// The profile that CMYK colors are written with.
-    cmyk_profile: Option<ICCProfile<4>>,
+    /// The printing condition, whose profile CMYK colors are written with.
+    output_intent: Option<OutputIntent>,
     /// Converts other colors to CMYK, if requested.
     conversion: Option<CmykConversion>,
 }
@@ -390,7 +390,14 @@ impl ColorSettings {
                     hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition"
                 );
             }
-            return Ok(Self { cmyk_profile: None, conversion: None });
+            if format.output_condition.v.is_some() {
+                bail!(
+                    format.output_condition.span,
+                    "cannot name a printing condition without an output profile";
+                    hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition"
+                );
+            }
+            return Ok(Self { output_intent: None, conversion: None });
         };
 
         let span = format.output_profile.span;
@@ -398,6 +405,20 @@ impl ColorSettings {
         let cmyk_profile = ICCProfile::new(profile.data())
             .ok_or("failed to read ICC profile header")
             .at(span)?;
+        let description = profile.description().map(Into::into);
+        // A registered condition is looked up in the ICC registry. Any other
+        // profile describes a custom condition.
+        let (condition_identifier, registry_name) = match &format.output_condition.v {
+            Some(name) => (name.as_str().into(), Some("http://www.color.org".into())),
+            None => ("Custom".into(), None),
+        };
+        let output_intent = OutputIntent {
+            profile: cmyk_profile,
+            condition_identifier,
+            condition: description.clone(),
+            registry_name,
+            info: description,
+        };
         let conversion = format
             .convert_colors
             .v
@@ -405,7 +426,7 @@ impl ColorSettings {
             .transpose()
             .at(span)?;
 
-        Ok(Self { cmyk_profile: Some(cmyk_profile), conversion })
+        Ok(Self { output_intent: Some(output_intent), conversion })
     }
 }
 

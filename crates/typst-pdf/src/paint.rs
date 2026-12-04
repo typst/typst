@@ -232,10 +232,6 @@ fn convert_gradient(
 
     let angle = gradient.angle().unwrap_or_else(Angle::zero);
     let base_transform = correct_transform(state, gradient.unwrap_relative(on_text));
-    // krilla writes conic gradients as PostScript functions with exactly
-    // three outputs, which breaks for CMYK stops. Such gradients thus stay in
-    // their original colors.
-    let conversion = conversion.filter(|_| !matches!(gradient, Gradient::Conic(_)));
     let stops = convert_gradient_stops(conversion, gradient);
     match &gradient {
         Gradient::Linear(_) => {

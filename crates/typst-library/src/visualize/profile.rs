@@ -2,9 +2,9 @@ use std::fmt::{self, Debug, Formatter};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use ecow::eco_format;
+use ecow::{EcoString, eco_format};
 use moxcms::{
-    CmsError, ColorProfile, DataColorSpace, Layout, TransformF32Executor,
+    CmsError, ColorProfile, DataColorSpace, Layout, ProfileText, TransformF32Executor,
     TransformOptions,
 };
 
@@ -67,6 +67,17 @@ impl OutputProfile {
     /// The raw bytes of the profile.
     pub fn data(&self) -> &Bytes {
         &self.data
+    }
+
+    /// The human-readable description of the profile, like "Coated FOGRA39".
+    pub fn description(&self) -> Option<EcoString> {
+        let text = match self.profile.description.as_ref()? {
+            ProfileText::PlainString(text) => text.as_str(),
+            ProfileText::Localizable(texts) => texts.first()?.value.as_str(),
+            ProfileText::Description(desc) => desc.ascii_string.as_str(),
+        };
+        let text = text.trim_end_matches('\0').trim();
+        (!text.is_empty()).then(|| text.into())
     }
 
     /// Creates a transform from or to this profile, falling back to the
