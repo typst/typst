@@ -189,7 +189,7 @@ pub fn add_widget_annotations(
                 .get_field_mut(annot.field_location)
                 .expect_internal("could not find field for location")
                 .at(Span::detached())?
-                .insert_annotation(page, annot, action)?;
+                .insert_annotation(page, annot, action, gc.cmyk.as_ref())?;
             if let Some(annot_id) = annot_id {
                 gc.tags.annotations.init(annot_id, identifier);
             }

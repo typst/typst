@@ -26,7 +26,9 @@ use typst_library::introspection::{Introspector, Location, PagedPosition, Tag};
 use typst_library::layout::{Abs, Frame, FrameItem, GroupItem, Sides, Size, Transform};
 use typst_library::model::{Document as _, HeadingElem, LateLinkResolver};
 use typst_library::text::FontInstance;
-use typst_library::visualize::{Geometry, OutputProfile, Paint, SpotColorantName};
+use typst_library::visualize::{
+    CmykConversion, Geometry, OutputProfile, Paint, SpotColorantName,
+};
 use typst_syntax::Span;
 
 use crate::attach::attach_files;
@@ -56,13 +58,14 @@ pub fn convert(
         options.resolve(typst_document.options().get::<PdfFormat>(), warnings)?;
 
     let tags = tags::init(typst_document, &options)?;
+    let colors = ColorSettings::resolve(&options)?;
 
     let settings = SerializeSettings {
         compress_content_streams: !options.format.pretty.v,
         no_device_cs: true,
         ascii_compatible: options.format.pretty.v,
         xmp_metadata: true,
-        cmyk_profile: cmyk_profile(&options)?,
+        cmyk_profile: colors.cmyk_profile,
         configuration: options.format.standard.v.config,
         enable_tagging: options.tagged(),
         render_svg_glyph_fn: render_svg_glyph,
@@ -88,6 +91,7 @@ pub fn convert(
         tags,
         warnings,
         acro_form,
+        colors.conversion,
     );
 
     convert_pages(&mut gc, &mut document)?;
@@ -331,6 +335,8 @@ pub(crate) struct GlobalContext<'a> {
     pub(crate) warnings: &'a mut EcoVec<SourceDiagnostic>,
     /// Form fields.
     pub(crate) acro_form: AcroForm,
+    /// Converts non-CMYK colors to CMYK when `pdf(convert-colors)` is set.
+    pub(crate) cmyk: Option<CmykConversion>,
 }
 
 impl<'a> GlobalContext<'a> {
@@ -344,6 +350,7 @@ impl<'a> GlobalContext<'a> {
         tags: Tags,
         warnings: &'a mut EcoVec<SourceDiagnostic>,
         acro_form: AcroForm,
+        cmyk: Option<CmykConversion>,
     ) -> GlobalContext<'a> {
         Self {
             fonts_forward: FxHashMap::default(),
@@ -358,19 +365,47 @@ impl<'a> GlobalContext<'a> {
             tags,
             warnings,
             acro_form,
+            cmyk,
         }
     }
 }
 
-/// Parses the output profile, which CMYK colors are written with.
-fn cmyk_profile(options: &PdfOptions<Complete>) -> SourceResult<Option<ICCProfile<4>>> {
-    let Some(data) = &options.format.output_profile.v else { return Ok(None) };
-    let span = options.format.output_profile.span;
-    let profile = OutputProfile::new(data.clone()).at(span)?;
-    ICCProfile::new(profile.data())
-        .ok_or("failed to read ICC profile header")
-        .at(span)
-        .map(Some)
+/// The color management settings of an export, parsed from the options.
+struct ColorSettings {
+    /// The profile that CMYK colors are written with.
+    cmyk_profile: Option<ICCProfile<4>>,
+    /// Converts other colors to CMYK, if requested.
+    conversion: Option<CmykConversion>,
+}
+
+impl ColorSettings {
+    fn resolve(options: &PdfOptions<Complete>) -> SourceResult<Self> {
+        let format = &options.format;
+        let Some(data) = &format.output_profile.v else {
+            if format.convert_colors.v {
+                bail!(
+                    format.convert_colors.span,
+                    "cannot convert colors without an output profile";
+                    hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition"
+                );
+            }
+            return Ok(Self { cmyk_profile: None, conversion: None });
+        };
+
+        let span = format.output_profile.span;
+        let profile = OutputProfile::new(data.clone()).at(span)?;
+        let cmyk_profile = ICCProfile::new(profile.data())
+            .ok_or("failed to read ICC profile header")
+            .at(span)?;
+        let conversion = format
+            .convert_colors
+            .v
+            .then(|| CmykConversion::new(&profile, format.rendering_intent.v))
+            .transpose()
+            .at(span)?;
+
+        Ok(Self { cmyk_profile: Some(cmyk_profile), conversion })
+    }
 }
 
 #[typst_macros::time(name = "handle page")]

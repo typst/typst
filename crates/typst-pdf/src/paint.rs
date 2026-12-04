@@ -14,8 +14,9 @@ use typst_library::diag::SourceResult;
 use typst_library::foundations::Smart;
 use typst_library::layout::{Abs, Angle, Point, Quadrant, Ratio, Sides, Size, Transform};
 use typst_library::visualize::{
-    Color, ColorSpace, DashPattern, FillRule, FixedStroke, Geometry, Gradient, Paint,
-    ProcessColor, ProcessColorSpace, RelativeTo, Shape, SpotColor, Tiling, WeightedColor,
+    CmykConversion, Color, ColorSpace, DashPattern, FillRule, FixedStroke, Geometry,
+    Gradient, Paint, ProcessColor, ProcessColorSpace, RelativeTo, Shape, SpotColor,
+    Tiling, WeightedColor,
 };
 use typst_utils::Numeric;
 
@@ -103,25 +104,41 @@ fn convert_paint(
 
     match paint {
         Paint::Solid(c) => {
-            let (c, a) = convert_solid(c);
+            let (c, a) = convert_solid(gc.cmyk.as_ref(), c);
             Ok((c.into(), a))
         }
-        Paint::Gradient(g) => Ok(convert_gradient(state, g, on_text, size, offset)),
+        Paint::Gradient(g) => {
+            Ok(convert_gradient(gc.cmyk.as_ref(), state, g, on_text, size, offset))
+        }
         Paint::Tiling(p) => convert_pattern(gc, state, surface, p, on_text),
     }
 }
 
-pub(crate) fn convert_solid(color: &Color) -> (color::Color, u8) {
+/// Converts a solid color, turning it into CMYK first if a conversion is
+/// given.
+pub(crate) fn convert_solid(
+    conversion: Option<&CmykConversion>,
+    color: &Color,
+) -> (color::Color, u8) {
     match color {
         Color::Process(color) => {
-            let (color, alpha) = convert_process_solid(*color);
+            let (color, alpha) = convert_process_solid(conversion, *color);
             (color.into(), alpha)
         }
-        Color::Spot(color) => (convert_spot(color).into(), 255),
+        Color::Spot(color) => (convert_spot(conversion, color).into(), 255),
     }
 }
 
-fn convert_process_solid(color: ProcessColor) -> (color::RegularColor, u8) {
+fn convert_process_solid(
+    conversion: Option<&CmykConversion>,
+    color: ProcessColor,
+) -> (color::RegularColor, u8) {
+    if let Some(conversion) = conversion {
+        let (cmyk, alpha) = conversion.convert(color);
+        let alpha = (alpha * 255.0).round() as u8;
+        return (convert_cmyk(ProcessColor::Cmyk(cmyk)).into(), alpha);
+    }
+
     match color.space() {
         ProcessColorSpace::D65Gray => {
             let (c, a) = convert_luma(color);
@@ -152,12 +169,15 @@ fn convert_luma(color: ProcessColor) -> (luma::Color, u8) {
     (luma::Color::new(components[0]), components[3])
 }
 
-fn convert_spot(color: &SpotColor) -> separation::Color {
+fn convert_spot(
+    conversion: Option<&CmykConversion>,
+    color: &SpotColor,
+) -> separation::Color {
     separation::Color::new(
         (color.tint.get() * 255.0).round() as u8,
         SeparationSpace::new(
             color.colorant.name.to_krilla(),
-            convert_process_solid(color.colorant.fallback).0,
+            convert_process_solid(conversion, color.colorant.fallback).0,
         ),
     )
 }
@@ -198,6 +218,7 @@ fn convert_pattern(
 }
 
 fn convert_gradient(
+    conversion: Option<&CmykConversion>,
     state: &State,
     gradient: &Gradient,
     on_text: bool,
@@ -211,7 +232,11 @@ fn convert_gradient(
 
     let angle = gradient.angle().unwrap_or_else(Angle::zero);
     let base_transform = correct_transform(state, gradient.unwrap_relative(on_text));
-    let stops = convert_gradient_stops(gradient);
+    // krilla writes conic gradients as PostScript functions with exactly
+    // three outputs, which breaks for CMYK stops. Such gradients thus stay in
+    // their original colors.
+    let conversion = conversion.filter(|_| !matches!(gradient, Gradient::Conic(_)));
+    let stops = convert_gradient_stops(conversion, gradient);
     match &gradient {
         Gradient::Linear(_) => {
             let angle = Gradient::correct_aspect_ratio(angle, size.aspect_ratio());
@@ -296,11 +321,14 @@ fn convert_gradient(
     }
 }
 
-fn convert_gradient_stops(gradient: &Gradient) -> Vec<Stop> {
+fn convert_gradient_stops(
+    conversion: Option<&CmykConversion>,
+    gradient: &Gradient,
+) -> Vec<Stop> {
     let mut stops = vec![];
 
     let mut add_single = |color: &Color, offset: Ratio| {
-        let (color, opacity) = convert_solid(color);
+        let (color, opacity) = convert_solid(conversion, color);
 
         let opacity = NormalizedF32::new((opacity as f32) / 255.0).unwrap();
         let offset = NormalizedF32::new(offset.get_f32()).unwrap();

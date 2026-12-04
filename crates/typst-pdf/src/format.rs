@@ -21,6 +21,7 @@ use typst_library::layout::PageRanges;
 use typst_library::model::{
     ArtifactElem, TableCell, TableCellKind, TableElem, TableHeaderScope,
 };
+use typst_library::visualize::RenderingIntent;
 use typst_macros::{Cast, cast, elem, func, scope};
 use typst_syntax::Spanned;
 use typst_utils::NonZeroExt;
@@ -348,7 +349,8 @@ pub struct PdfFormat {
     /// readers how to display them and is required for using CMYK colors in
     /// PDF/A documents. Ask your print shop which profile they expect.
     ///
-    /// The profile must describe a CMYK device. Other colors are not affected.
+    /// The profile must describe a CMYK device. Other colors are not affected
+    /// unless you also enable @pdf.convert-colors[`convert-colors`].
     ///
     /// ```typ
     /// #set pdf(output-profile: read("ISOcoated_v2.icc", encoding: none))
@@ -356,6 +358,50 @@ pub struct PdfFormat {
     /// ```
     #[default]
     pub output_profile: Option<Bytes>,
+
+    /// Whether to convert all colors that are not CMYK colors to the CMYK
+    /// space of the @pdf.output-profile[output profile].
+    ///
+    /// Use this when your print shop asks for a document whose colors are all
+    /// in CMYK. RGB colors and colors in other spaces are converted through the
+    /// profile with the configured @pdf.rendering-intent[rendering intent].
+    /// Gray colors, like the default text color, are printed with black ink
+    /// only. Colors that are already in CMYK and images stay unchanged. Spot
+    /// colors keep their colorant, but their fallback is converted. Conic
+    /// gradients also keep their colors because they cannot yet be written
+    /// with CMYK colors.
+    ///
+    /// Scripts are not affected: The conversion happens during export, so
+    /// @color.cmyk[`color.cmyk()`] keeps returning the same components.
+    ///
+    /// ```typ
+    /// #set pdf(
+    ///   output-profile: read("ISOcoated_v2.icc", encoding: none),
+    ///   convert-colors: true,
+    /// )
+    /// #rect(fill: rgb("#c0392b"))
+    /// ```
+    #[default(false)]
+    pub convert_colors: bool,
+
+    /// How colors that the output device cannot reproduce are mapped into its
+    /// range when @pdf.convert-colors[converting colors] or soft proofing.
+    ///
+    /// The default keeps colors that the device can reproduce exactly as they
+    /// are. This suits documents with brand or chart colors. For photographic
+    /// content, `{"perceptual"}` keeps the relations between colors instead.
+    /// If the output profile has no tables for the chosen intent, the
+    /// perceptual tables are used.
+    ///
+    /// ```typ
+    /// #set pdf(
+    ///   output-profile: read("ISOcoated_v2.icc", encoding: none),
+    ///   convert-colors: true,
+    ///   rendering-intent: "perceptual",
+    /// )
+    /// ```
+    #[default]
+    pub rendering_intent: RenderingIntent,
 
     /// Whether to pretty-print the produced PDF document.
     ///
@@ -862,6 +908,10 @@ pub struct PdfFormatOptions<F: Fields = Complete> {
     pub tagged: F::Value<PdfFormat, { PdfFormat::tagged.index() }>,
     /// The ICC profile of the CMYK output device.
     pub output_profile: F::Value<PdfFormat, { PdfFormat::output_profile.index() }>,
+    /// Whether to convert non-CMYK colors to CMYK through the output profile.
+    pub convert_colors: F::Value<PdfFormat, { PdfFormat::convert_colors.index() }>,
+    /// How out-of-gamut colors are mapped when converting colors.
+    pub rendering_intent: F::Value<PdfFormat, { PdfFormat::rendering_intent.index() }>,
     /// Wether to format the PDF in a human readable way.
     pub pretty: F::Value<PdfFormat, { PdfFormat::pretty.index() }>,
 }
@@ -873,6 +923,8 @@ impl Populate for PdfFormatOptions {
         self.standard.populate(styles);
         self.tagged.populate(styles);
         self.output_profile.populate(styles);
+        self.convert_colors.populate(styles);
+        self.rendering_intent.populate(styles);
         self.pretty.populate(styles);
     }
 }
@@ -887,6 +939,11 @@ impl PdfFormatOptions<Partial> {
             output_profile: Partial::resolve_cloned(
                 &self.output_profile,
                 &default.output_profile,
+            ),
+            convert_colors: Partial::resolve(self.convert_colors, default.convert_colors),
+            rendering_intent: Partial::resolve(
+                self.rendering_intent,
+                default.rendering_intent,
             ),
             pretty: Partial::resolve(self.pretty, default.pretty),
         }
