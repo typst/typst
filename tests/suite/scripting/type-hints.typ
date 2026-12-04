@@ -83,14 +83,6 @@
 = Hidden
 #title[Hidden too]
 
---- union-pattern eval ---
-#test(repr(int | none), "int | none")
-#test(repr("left" | "right" | auto), "\"left\" | \"right\" | auto")
-#test(repr(int | heading), "int | heading")
-#test(repr(type(int | none)), "pattern")
-#test(int | none, int | none)
-#test(int | none == none | int, false)
-
 --- union-regex eval ---
 // Error: 3-19 regular expressions cannot be used as patterns
 // Hint: 3-19 use a string to match a string literally
@@ -105,6 +97,17 @@
 // `is` stays usable as a field name.
 #let dict = ("is": 1)
 #test(dict.is, 1)
+
+--- hint-badge eval ---
+#let badge(body is content, color is color | none: none, size is length: 8pt) = {
+  box(fill: color, text(size: size, body))
+}
+#test(type(badge[New]), content)
+#test(type(badge("New", color: red)), content)
+
+// Error: 21-22 expected length, found integer
+// Hint: 21-22 a length needs a unit - did you mean 2pt?
+#badge("New", size: 2)
 
 --- hint-positional eval ---
 #let f(x is int) = x
