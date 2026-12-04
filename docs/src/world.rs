@@ -18,7 +18,7 @@ use typst::syntax::{
     FileId, RangeMapper, RootedPath, Source, Spanned, SyntaxMode, VirtualPath,
     VirtualRoot,
 };
-use typst::text::{Font, FontBook};
+use typst::text::{Font, FontBook, is_default_ignorable};
 use typst::visualize::ImageElem;
 use typst::{Features, Library, LibraryExt, World};
 use typst_html::{HtmlAttrs, HtmlElem, attr, tag};
@@ -230,6 +230,7 @@ fn stdx_module(is_dev_version: bool) -> Module {
     scope.define_func::<str_from_path>();
     scope.define_func::<read_dev_asset>();
     scope.define_func::<read_font>();
+    scope.define_func::<can_render>();
     scope.define_func::<eval_mapped>();
     scope.define_func::<crate::live::live_item_data>();
     scope.define_func::<crate::example::compile_example>();
@@ -287,6 +288,15 @@ fn read_font(post_script_name: EcoString) -> StrResult<Bytes> {
         })
         .map(|font| font.data().clone())
         .ok_or("unknown font")?)
+}
+
+/// Whether the fonts available to the docs cover every visible character of
+/// the text, so that it renders without tofus.
+#[func]
+fn can_render(text: Str) -> bool {
+    text.chars()
+        .filter(|&c| !c.is_whitespace() && !is_default_ignorable(c))
+        .all(|c| FONTS.1.iter().any(|font| font.info().coverage.contains(c as u32)))
 }
 
 /// Evaluates a string of Typst markup with mapped spans.

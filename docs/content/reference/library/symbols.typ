@@ -127,6 +127,12 @@
   })
 }
 
+// The Unicode notation of a codepoint, e.g. `U+00A0`.
+#let codepoint-name(c) = {
+  let hex = upper(str(str.to-unicode(c), base: 16))
+  "U+" + "0" * calc.max(0, 4 - hex.len()) + hex
+}
+
 // One list entry in a symbol list or cell in a symbol grid.
 #let symbol-entry(
   name,
@@ -159,10 +165,18 @@
   let body = symbol-overrides.at(value, default: value)
 
   context if target() == "paged" {
-    let style = if value in symbol-overrides {
+    // No docs font has a glyph for some symbols, so they are shown by their
+    // codepoints instead of as tofus.
+    let shown = if value in symbol-overrides or stdx.can-render(value) {
+      body
+    } else {
+      value.codepoints().map(codepoint-name).join(" ")
+    }
+    let style = if shown != value {
       (fill: colors.dark-gray.shade-10, weight: 500, style: "italic")
     }
-    box(width: 5em, h(1fr) + text(font: symbol-fonts, ..style, body) + h(1em))
+    // Embedding in markup gives the text a span for diagnostics.
+    box(width: 5em, h(1fr) + text(font: symbol-fonts, ..style, [#shown]) + h(1em))
     let wrapper = if deprecation != none { strike } else { it => it }
     if shorthand {
       text(fill: colors.text.syntax.teal, wrapper(raw(name)))
