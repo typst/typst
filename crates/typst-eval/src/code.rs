@@ -404,6 +404,7 @@ impl Eval for ast::Contextual<'_> {
         let closure = Closure {
             node: ClosureNode::Context(self.body().to_untyped().clone()),
             defaults: vec![],
+            hints: vec![],
             captured,
             num_pos_params: 0,
             params_span: Span::detached(),

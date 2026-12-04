@@ -1819,6 +1819,12 @@ impl<'a> Named<'a> {
     pub fn pattern(self) -> Pattern<'a> {
         self.0.cast_last()
     }
+
+    /// The expression after `is` in a named parameter's type hint: `length`
+    /// in `size is length: 8pt`.
+    pub fn hint(self) -> Option<Expr<'a>> {
+        self.0.try_cast_first::<TypeHint>().map(TypeHint::expr)
+    }
 }
 
 node! {
@@ -1869,6 +1875,12 @@ impl<'a> Spread<'a> {
     /// `DestructuringItem`.
     pub fn sink_expr(self) -> Option<Expr<'a>> {
         self.0.try_cast_first()
+    }
+
+    /// The expression after `is` in an argument sink's type hint: `int` in
+    /// `..nums is int`.
+    pub fn hint(self) -> Option<Expr<'a>> {
+        self.0.try_cast_first::<TypeHint>().map(TypeHint::expr)
     }
 }
 
@@ -2300,6 +2312,18 @@ impl<'a> AstNode<'a> for Param<'a> {
     }
 }
 
+impl<'a> Param<'a> {
+    /// The expression after `is` in the parameter's type hint.
+    pub fn hint(self) -> Option<Expr<'a>> {
+        match self {
+            Self::Pos(Pattern::Typed(typed)) => Some(typed.hint()),
+            Self::Pos(_) => Option::None,
+            Self::Named(named) => named.hint(),
+            Self::Spread(spread) => spread.hint(),
+        }
+    }
+}
+
 /// The kind of a pattern.
 #[derive(Debug, Copy, Clone, Hash)]
 pub enum Pattern<'a> {
@@ -2313,6 +2337,8 @@ pub enum Pattern<'a> {
     Destructuring(Destructuring<'a>),
     /// A pattern with alternatives: `1 | 2 | 3`.
     Or(OrPattern<'a>),
+    /// A pattern with a type hint: `x is int`.
+    Typed(TypedPattern<'a>),
 }
 
 impl<'a> AstNode<'a> for Pattern<'a> {
@@ -2322,6 +2348,7 @@ impl<'a> AstNode<'a> for Pattern<'a> {
             SyntaxKind::Parenthesized => Some(Self::Parenthesized(Parenthesized(node))),
             SyntaxKind::Destructuring => Some(Self::Destructuring(Destructuring(node))),
             SyntaxKind::OrPattern => Some(Self::Or(OrPattern(node))),
+            SyntaxKind::TypedPattern => Some(Self::Typed(TypedPattern(node))),
             _ => node.cast().map(Self::Normal),
         }
     }
@@ -2333,6 +2360,7 @@ impl<'a> AstNode<'a> for Pattern<'a> {
             Self::Parenthesized(v) => v.to_untyped(),
             Self::Destructuring(v) => v.to_untyped(),
             Self::Or(v) => v.to_untyped(),
+            Self::Typed(v) => v.to_untyped(),
         }
     }
 
@@ -2350,6 +2378,7 @@ impl<'a> Pattern<'a> {
             Self::Destructuring(v) => v.bindings(),
             // All alternatives bind the same names, so the first one suffices.
             Self::Or(v) => v.alternatives().next().map_or(vec![], Pattern::bindings),
+            Self::Typed(v) => v.pattern().bindings(),
             _ => vec![],
         }
     }
@@ -2364,6 +2393,36 @@ impl<'a> OrPattern<'a> {
     /// The alternatives, of which the first matching one applies.
     pub fn alternatives(self) -> impl DoubleEndedIterator<Item = Pattern<'a>> {
         self.0.children().filter_map(SyntaxNode::cast)
+    }
+}
+
+node! {
+    /// A pattern with a type hint: `x is int`.
+    struct TypedPattern
+}
+
+impl<'a> TypedPattern<'a> {
+    /// The pattern without the hint: `x`.
+    pub fn pattern(self) -> Pattern<'a> {
+        self.0.cast_first()
+    }
+
+    /// The expression after `is`: `int`.
+    pub fn hint(self) -> Expr<'a> {
+        self.0.cast_last::<TypeHint>().expr()
+    }
+}
+
+node! {
+    /// A type hint: `is int`.
+    struct TypeHint
+}
+
+impl<'a> TypeHint<'a> {
+    /// The expression after `is`, whose value describes the allowed values:
+    /// `int`.
+    pub fn expr(self) -> Expr<'a> {
+        self.0.cast_last()
     }
 }
 

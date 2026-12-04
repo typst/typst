@@ -17,8 +17,8 @@ use crate::diag::{
 use crate::engine::Engine;
 use crate::foundations::{
     Args, BindingAccess, BindingGuard, Bytes, CastInfo, Content, Context, Element,
-    FromValue, IntoArgs, PluginFunc, Repr, Scope, Selector, Since, Type, Value, cast,
-    scope, ty,
+    FromValue, IntoArgs, Pattern, PluginFunc, Repr, Scope, Selector, Since, Type, Value,
+    cast, scope, ty,
 };
 
 /// A mapping from argument values to a return value.
@@ -617,8 +617,8 @@ impl ParamInfo {
         match self {
             Self::Native(info) => Some(info.name),
             Self::Closure(info) => match &info.v {
-                ClosureParamInfo::Pos { name } => name.as_deref(),
-                ClosureParamInfo::Sink { name } => name.as_deref(),
+                ClosureParamInfo::Pos { name, .. } => name.as_deref(),
+                ClosureParamInfo::Sink { name, .. } => name.as_deref(),
                 ClosureParamInfo::Named { name, .. } => Some(name),
             },
             Self::Plugin => None,
@@ -795,8 +795,12 @@ pub enum ClosureNode {
 pub struct Closure {
     /// The closure's syntax node.
     pub node: ClosureNode,
-    /// Default values of named parameters.
+    /// Default values of named parameters, already cast through their type
+    /// hints.
     pub defaults: Vec<Value>,
+    /// The type hints of the parameters, in parameter order. Parameters past
+    /// the end have no hint, so this is empty if none has one.
+    pub hints: Vec<Option<Pattern>>,
     /// Captured values from outer scopes.
     pub captured: Scope,
     /// The number of positional parameters in the closure.
@@ -829,22 +833,32 @@ impl Closure {
         };
 
         let mut defaults = self.defaults.iter();
+        let mut hints = self.hints.iter();
         params.into_iter().flatten().map(move |param| {
+            let hint = hints.next().cloned().flatten();
             let info = match param {
-                ast::Param::Pos(pattern) => ClosureParamInfo::Pos {
-                    name: match pattern {
-                        ast::Pattern::Normal(ast::Expr::Ident(ident)) => {
-                            Some(ident.get().clone())
-                        }
-                        _ => None,
-                    },
-                },
+                ast::Param::Pos(mut pattern) => {
+                    if let ast::Pattern::Typed(typed) = pattern {
+                        pattern = typed.pattern();
+                    }
+                    ClosureParamInfo::Pos {
+                        name: match pattern {
+                            ast::Pattern::Normal(ast::Expr::Ident(ident)) => {
+                                Some(ident.get().clone())
+                            }
+                            _ => None,
+                        },
+                        hint,
+                    }
+                }
                 ast::Param::Spread(spread) => ClosureParamInfo::Sink {
                     name: spread.sink_ident().map(|ident| ident.get().clone()),
+                    hint,
                 },
                 ast::Param::Named(named) => ClosureParamInfo::Named {
                     name: named.name().get().clone(),
                     default: defaults.next().unwrap().clone(),
+                    hint,
                 },
             };
             Spanned::new(info, param.span())
@@ -857,15 +871,15 @@ cast! {
     self => Value::Func(self.into()),
 }
 
-/// Details about a closure parameter.
+/// Details about a closure parameter, including its type hint if it has one.
 #[derive(Debug, Clone)]
 pub enum ClosureParamInfo {
     /// A positional parameter. It might have a name, but it could also be a
     /// pattern.
-    Pos { name: Option<EcoString> },
+    Pos { name: Option<EcoString>, hint: Option<Pattern> },
     /// A sink parameter. Might have a name, but could also just be a discarding
     /// sink.
-    Sink { name: Option<EcoString> },
+    Sink { name: Option<EcoString>, hint: Option<Pattern> },
     /// A named parameter with its name and default value.
-    Named { name: EcoString, default: Value },
+    Named { name: EcoString, default: Value, hint: Option<Pattern> },
 }

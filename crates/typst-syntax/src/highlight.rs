@@ -311,6 +311,8 @@ pub fn highlight(node: &LinkedNode) -> Option<Tag> {
         SyntaxKind::FuncReturn => None,
         SyntaxKind::Destructuring => None,
         SyntaxKind::OrPattern => None,
+        SyntaxKind::TypedPattern => None,
+        SyntaxKind::TypeHint => None,
         SyntaxKind::DestructAssignment => None,
 
         SyntaxKind::Shebang => Some(Tag::Comment),

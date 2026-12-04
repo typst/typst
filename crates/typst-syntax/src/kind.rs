@@ -331,6 +331,10 @@ pub enum SyntaxKind {
     Destructuring,
     /// A pattern with alternatives: `1 | 2 | 3`.
     OrPattern,
+    /// A pattern with a type hint: `x is int`.
+    TypedPattern,
+    /// A type hint: `is int`.
+    TypeHint,
     /// A destructuring assignment expression: `(x, y) = (1, 2)`.
     DestructAssignment,
 }
@@ -584,6 +588,8 @@ impl SyntaxKind {
             Self::FuncReturn => "`return` expression",
             Self::Destructuring => "destructuring pattern",
             Self::OrPattern => "or-pattern",
+            Self::TypedPattern => "typed pattern",
+            Self::TypeHint => "type hint",
             Self::DestructAssignment => "destructuring assignment expression",
         }
     }
@@ -794,6 +800,8 @@ impl SyntaxKind {
             Self::FuncReturn => Known(Code),
             Self::Destructuring => Known(Code),
             Self::OrPattern => Known(Code),
+            Self::TypedPattern => Known(Code),
+            Self::TypeHint => Known(Code),
             Self::DestructAssignment => Known(Code),
         }
     }

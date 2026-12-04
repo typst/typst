@@ -105,3 +105,179 @@
 // `is` stays usable as a field name.
 #let dict = ("is": 1)
 #test(dict.is, 1)
+
+--- hint-positional eval ---
+#let f(x is int) = x
+#test(f(5), 5)
+
+// Error: 4-7 expected integer, found string
+#f("a")
+
+--- hint-missing-argument eval ---
+#let f(x is int) = x
+// Error: 2-5 missing argument: x
+#f()
+
+--- hint-named eval ---
+#let f(size is length: 8pt) = size
+#test(f(), 8pt)
+#test(f(size: 2pt), 2pt)
+
+// Error: 10-11 expected length, found integer
+// Hint: 10-11 a length needs a unit - did you mean 2pt?
+#f(size: 2)
+
+--- hint-default-checked-at-definition eval ---
+// The default is checked even if the function is never called.
+// Error: 24-25 expected length, found integer
+// Hint: 24-25 a length needs a unit - did you mean 8pt?
+#let f(size is length: 8) = size
+
+--- hint-default-cast eval ---
+#let f(x is float: 1) = x
+#test(type(f()), float)
+
+--- hint-primitive-casts eval ---
+// Hints convert like native parameters.
+#let to-float(x is float) = x
+#test(type(to-float(5)), float)
+#test(to-float(5), 5.0)
+
+#let to-content(body is content) = body
+#test(to-content("abc"), [abc])
+#test(type(to-content(none)), content)
+
+#let to-relative(x is relative) = x
+#test(type(to-relative(1pt)), relative)
+#test(type(to-relative(50%)), relative)
+
+#let to-str(x is str) = x
+#test(to-str(sym.arrow), "→")
+
+--- hint-no-conversion eval ---
+// Non-primitive types are checked strictly.
+#let f(x is stroke) = x
+// Error: 4-7 expected stroke, found length
+#f(1pt)
+
+--- hint-is-vs-cast eval ---
+// `is` tests exactly, while hints convert.
+#let f(x is float) = x
+#test(5 is float, false)
+#test(f(5) is float, true)
+
+--- hint-union eval ---
+#let f(fill is color | none: none) = fill
+#test(f(), none)
+#test(f(fill: red), red)
+
+// Error: 10-12 expected color or none, found integer
+#f(fill: 12)
+
+--- hint-literal-union eval ---
+#let align-of(x is "left" | "right") = x
+#test(align-of("left"), "left")
+
+// Error: 11-15 expected "left" or "right"
+#align-of("up")
+
+--- hint-element eval ---
+#let level(it is heading) = it.level
+#test(level(heading(level: 2)[A]), 2)
+
+// Error: 8-17 expected heading, found content
+#level(strong[A])
+
+--- hint-selector eval ---
+#let top(it is heading.where(level: 1)) = it.body
+#test(top(heading(level: 1)[A]), [A])
+
+// Error: 6-26 expected heading.where(level: 1), found content
+#top(heading(level: 2)[A])
+
+--- hint-sink eval ---
+#let sum(..nums is int) = nums.pos().sum()
+#test(sum(1, 2, 3), 6)
+
+#let floats(..nums is float) = nums
+#test(type(floats(1).at(0)), float)
+#test(type(floats(a: 2).at("a")), float)
+
+--- hint-sink-positional-error eval ---
+#let sum(..nums is int) = nums.pos().sum()
+// Error: 12-15 expected integer, found string
+#sum(1, 2, "a")
+
+--- hint-sink-named-error eval ---
+#let sum(..nums is int) = nums.pos().sum()
+// Error: 12-15 expected integer, found string
+#sum(1, a: "b")
+
+--- hint-sink-after-positional eval ---
+#let f(first is str, ..rest is int, last is length: 1pt) = (first, rest.pos(), last)
+#test(f("a", 1, 2, last: 2pt), ("a", (1, 2), 2pt))
+
+--- hint-arrow-closure eval ---
+#let add = (x is int, y is int) => x + y
+#test(add(1, 2), 3)
+
+--- hint-placeholder eval ---
+#let f(_ is int) = "ok"
+#test(f(1), "ok")
+
+// Error: 4-7 expected integer, found string
+#f("a")
+
+--- hint-let eval ---
+#let n is int = 5
+#test(n, 5)
+
+#let x is float = 1
+#test(type(x), float)
+
+#let _ is int = 3
+
+#let align is "left" | "right" = "left"
+#test(align, "left")
+
+--- hint-let-error eval ---
+// Error: 17-20 expected integer, found string
+#let n is int = "a"
+
+--- hint-let-without-value eval ---
+// Error: 6-14 expected integer, found none
+#let n is int
+
+--- hint-destructuring eval ---
+// Error: 15-23 a type hint must follow an identifier or `_`
+#let f((a, b) is array) = a
+
+// Error: 13-21 a type hint must follow an identifier or `_`
+#let (a, b) is array = (1, 2)
+
+--- hint-invalid-pattern eval ---
+// Error: 13-23 regular expressions cannot be used as patterns
+// Hint: 13-23 use a string to match a string literally
+#let f(x is regex("a")) = x
+
+--- hint-evaluated-at-definition eval ---
+#let T = int
+#let f(x is T) = x
+#let T = str
+#test(f(1), 1)
+
+--- hint-captured eval ---
+// A closure captures the variables its hints use.
+#let T = str
+#let make() = (x is T) => x
+#let f = make()
+#test(f("a"), "a")
+
+// Error: 4-5 expected string, found integer
+#f(1)
+
+--- hint-error-unchanged eval ---
+// Without hints, errors stay as they were.
+#let f(x, size: 1pt) = x
+// Error: 2-5 missing argument: x
+#f()

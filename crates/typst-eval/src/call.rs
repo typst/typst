@@ -7,7 +7,8 @@ use typst_library::diag::{
 use typst_library::engine::{Engine, Sink, Traced};
 use typst_library::foundations::{
     Arg, Args, Binding, BindingAccess, Capturer, Closure, ClosureNode, Content, Context,
-    Func, NativeElement, Scope, Scopes, SequenceElem, SymbolElem, Value,
+    Func, NativeElement, Pattern, Scope, Scopes, SequenceElem, StyleChain, SymbolElem,
+    Value,
 };
 use typst_library::introspection::Introspector;
 use typst_library::math::LrElem;
@@ -604,11 +605,25 @@ impl Eval for ast::Closure<'_> {
     type Output = Value;
 
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
-        // Evaluate default values of named parameters.
+        // Evaluate type hints and default values of named parameters, and
+        // check the defaults against their hints.
         let mut defaults = Vec::new();
-        for param in self.params().children() {
+        let mut hints = Vec::new();
+        for (i, param) in self.params().children().enumerate() {
+            if let Some(expr) = param.hint() {
+                let pattern = Pattern::new(expr.eval(vm)?).at(expr.span())?;
+                hints.resize(i, None);
+                hints.push(Some(pattern));
+            }
+
             if let ast::Param::Named(named) = param {
-                defaults.push(named.expr().eval(vm)?);
+                let expr = named.expr();
+                let mut default = expr.eval(vm)?;
+                if let Some(Some(hint)) = hints.get(i) {
+                    default =
+                        hint.cast(default, vm.context.styles().ok()).at(expr.span())?;
+                }
+                defaults.push(default);
             }
         }
 
@@ -623,6 +638,7 @@ impl Eval for ast::Closure<'_> {
         let closure = Closure {
             node: ClosureNode::Closure(self.to_untyped().clone()),
             defaults,
+            hints,
             captured,
             num_pos_params: self
                 .params()
@@ -689,25 +705,32 @@ pub fn eval_closure(
     let num_pos_args = args.to_pos().len();
     let sink_size = num_pos_args.checked_sub(closure.num_pos_params);
 
+    let styles = context.styles().ok();
     let mut sink = None;
     let mut sink_pos_values = None;
     let mut defaults = closure.defaults.iter();
+    let mut hints = closure.hints.iter();
     for p in params.children() {
+        let hint = hints.next().and_then(Option::as_ref);
         match p {
-            ast::Param::Pos(pattern) => match pattern {
-                ast::Pattern::Normal(ast::Expr::Ident(ident)) => {
-                    vm.define(ident, args.expect::<Value>(&ident)?);
+            ast::Param::Pos(mut pattern) => {
+                if let ast::Pattern::Typed(typed) = pattern {
+                    pattern = typed.pattern();
                 }
-                pattern => {
-                    crate::destructure(
-                        &mut vm,
-                        pattern,
-                        args.expect::<Value>("pattern parameter")?,
-                    )?;
+                match pattern {
+                    ast::Pattern::Normal(ast::Expr::Ident(ident)) => {
+                        let value = expect_hinted(&mut args, &ident, hint, styles)?;
+                        vm.define(ident, value);
+                    }
+                    pattern => {
+                        let value =
+                            expect_hinted(&mut args, "pattern parameter", hint, styles)?;
+                        crate::destructure(&mut vm, pattern, value)?;
+                    }
                 }
-            },
+            }
             ast::Param::Spread(spread) => {
-                sink = Some(spread.sink_ident());
+                sink = Some((spread.sink_ident(), hint));
                 if let Some(sink_size) = sink_size {
                     sink_pos_values = Some(args.consume(sink_size)?);
                 }
@@ -715,19 +738,30 @@ pub fn eval_closure(
             ast::Param::Named(named) => {
                 let name = named.name();
                 let default = defaults.next().unwrap();
-                let value =
-                    args.named::<Value>(&name)?.unwrap_or_else(|| default.clone());
-                vm.define(name, value);
+                let value = match hint {
+                    None => args.named::<Value>(&name)?,
+                    Some(hint) => args
+                        .named::<Spanned<Value>>(&name)?
+                        .map(|arg| hint.cast(arg.v, styles).at(arg.span))
+                        .transpose()?,
+                };
+                vm.define(name, value.unwrap_or_else(|| default.clone()));
             }
         }
     }
 
-    if let Some(sink) = sink {
+    if let Some((sink, hint)) = sink {
         // Remaining args are captured regardless of whether the sink is named.
         let mut remaining_args = args.take();
         if let Some(sink_name) = sink {
             if let Some(sink_pos_values) = sink_pos_values {
                 remaining_args.items.extend(sink_pos_values);
+            }
+            if let Some(hint) = hint {
+                for arg in remaining_args.items.make_mut() {
+                    let value = std::mem::take(&mut arg.value.v);
+                    arg.value.v = hint.cast(value, styles).at(arg.value.span)?;
+                }
             }
             vm.define(sink_name, remaining_args);
         }
@@ -746,6 +780,18 @@ pub fn eval_closure(
     }
 
     Ok(output)
+}
+
+/// Takes the next positional argument, cast through the parameter's type hint.
+fn expect_hinted(
+    args: &mut Args,
+    what: &str,
+    hint: Option<&Pattern>,
+    styles: Option<StyleChain>,
+) -> SourceResult<Value> {
+    let Some(hint) = hint else { return args.expect(what) };
+    let arg = args.expect::<Spanned<Value>>(what)?;
+    hint.cast(arg.v, styles).at(arg.span)
 }
 
 /// A visitor that determines which variables to capture for a closure.
@@ -808,6 +854,9 @@ impl<'a> CapturesVisitor<'a> {
             // of named parameters cannot access previous parameter bindings.
             Some(ast::Expr::Closure(expr)) => {
                 for param in expr.params().children() {
+                    if let Some(hint) = param.hint() {
+                        self.visit(hint.to_untyped());
+                    }
                     if let ast::Param::Named(named) = param {
                         self.visit(named.expr().to_untyped());
                     }
@@ -845,6 +894,10 @@ impl<'a> CapturesVisitor<'a> {
                     self.visit(init.to_untyped());
                 }
 
+                if let ast::LetBindingKind::Normal(pattern) = expr.kind() {
+                    self.visit_hints(pattern);
+                }
+
                 for ident in expr.kind().bindings() {
                     self.bind(ident);
                 }
@@ -871,6 +924,7 @@ impl<'a> CapturesVisitor<'a> {
             Some(ast::Expr::Match(expr)) => {
                 self.visit(expr.scrutinee().to_untyped());
                 for arm in expr.arms() {
+                    self.visit_hints(arm.pattern());
                     self.internal.enter();
                     for ident in arm.pattern().bindings() {
                         self.bind(ident);
@@ -906,6 +960,39 @@ impl<'a> CapturesVisitor<'a> {
                     self.visit(child);
                 }
             }
+        }
+    }
+
+    /// Visit the type hints in a pattern, which are evaluated before its
+    /// bindings are defined.
+    fn visit_hints(&mut self, pattern: ast::Pattern) {
+        match pattern {
+            ast::Pattern::Typed(typed) => {
+                self.visit(typed.hint().to_untyped());
+                self.visit_hints(typed.pattern());
+            }
+            ast::Pattern::Parenthesized(parenthesized) => {
+                self.visit_hints(parenthesized.pattern());
+            }
+            ast::Pattern::Destructuring(destructuring) => {
+                for item in destructuring.items() {
+                    match item {
+                        ast::DestructuringItem::Pattern(pattern) => {
+                            self.visit_hints(pattern);
+                        }
+                        ast::DestructuringItem::Named(named) => {
+                            self.visit_hints(named.pattern());
+                        }
+                        ast::DestructuringItem::Spread(_) => {}
+                    }
+                }
+            }
+            ast::Pattern::Or(or) => {
+                for alternative in or.alternatives() {
+                    self.visit_hints(alternative);
+                }
+            }
+            ast::Pattern::Normal(_) | ast::Pattern::Placeholder(_) => {}
         }
     }
 
@@ -989,6 +1076,13 @@ mod tests {
         test(s, "#((..x) => x + y)", &["y"]);
         test(s, "#((x, y: x + z) => x + y)", &["x", "z"]);
         test(s, "#{x => x; x}", &["x"]);
+
+        // Type hints are evaluated before the bindings exist.
+        test(s, "#let f(x is y) = x", &["y"]);
+        test(s, "#let f(x is x) = x", &["x"]);
+        test(s, "#((x is y, z is z: f, ..w is x) => w)", &["f", "x", "y", "z"]);
+        test(s, "#let x is y = z", &["y", "z"]);
+        test(s, "#let x is x = 1", &["x"]);
 
         // Show rule.
         test(s, "#show y: x => x", &["y"]);

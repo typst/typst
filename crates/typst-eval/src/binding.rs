@@ -1,7 +1,7 @@
 use ecow::{eco_format, eco_vec};
 use rustc_hash::FxHashSet;
-use typst_library::diag::{SourceDiagnostic, SourceResult, bail, error};
-use typst_library::foundations::{Array, Dict, Value, ops};
+use typst_library::diag::{At, SourceDiagnostic, SourceResult, bail, error};
+use typst_library::foundations::{Array, Dict, Pattern, Value, ops};
 use typst_syntax::ast::{self, AstNode};
 
 use crate::{Access, Eval, Vm};
@@ -19,6 +19,12 @@ impl Eval for ast::LetBinding<'_> {
         }
 
         match self.kind() {
+            ast::LetBindingKind::Normal(ast::Pattern::Typed(typed)) => {
+                let pattern = eval_hint(vm, typed.hint())?;
+                let span = self.init().map_or(typed.span(), |init| init.span());
+                let value = pattern.cast(value, vm.context.styles().ok()).at(span)?;
+                destructure(vm, typed.pattern(), value)?;
+            }
             ast::LetBindingKind::Normal(pattern) => destructure(vm, pattern, value)?,
             ast::LetBindingKind::Closure(ident) => vm.define(ident, value),
         }
@@ -38,6 +44,11 @@ impl Eval for ast::DestructAssignment<'_> {
         }
         Ok(Value::None)
     }
+}
+
+/// Evaluates the expression after `is` into a pattern.
+fn eval_hint(vm: &mut Vm, hint: ast::Expr) -> SourceResult<Pattern> {
+    Pattern::new(hint.eval(vm)?).at(hint.span())
 }
 
 /// Destructures a value into a pattern.
@@ -142,6 +153,18 @@ fn collect<'a>(
                 Value::Dict(value) => collect_dict(vm, destruct, value, leaves, out),
                 _ => Ok(Err(error!(pattern.span(), "cannot destructure {}", value.ty()))),
             };
+        }
+        ast::Pattern::Typed(typed) => {
+            let pattern = eval_hint(vm, typed.hint())?;
+            let styles = vm.context.styles().ok();
+            let value = match leaves {
+                Leaves::Targets => pattern.cast(value, styles).at(typed.span())?,
+                Leaves::Literals if pattern.test(&value, styles) => value,
+                Leaves::Literals => {
+                    return Ok(Err(error!(typed.span(), "value does not match")));
+                }
+            };
+            return collect(vm, typed.pattern(), value, leaves, out);
         }
         ast::Pattern::Or(or) => {
             let start = out.len();

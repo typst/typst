@@ -783,9 +783,14 @@ fn let_binding(p: &mut Parser) {
         if p.directly_at(SyntaxKind::LeftParen) {
             params(p);
             closure = true;
+        } else if binding_type_hint(p, m2) {
+            p.wrap(m2, SyntaxKind::TypedPattern);
         }
     } else {
         pattern(p, PatternMode::Binding, &mut FxHashSet::default(), None);
+        if binding_type_hint(p, m2) {
+            p.wrap(m2, SyntaxKind::TypedPattern);
+        }
         other = true;
     }
 
@@ -1339,7 +1344,9 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
     // Parses argument sink: `..sink`.
     if p.eat_if(SyntaxKind::Dots) {
         if p.at_set(set::PATTERN_LEAF) {
+            let leaf = p.marker();
             pattern_leaf(p, PatternMode::Binding, seen, Some("parameter"));
+            binding_type_hint(p, leaf);
         }
         p.wrap(m, SyntaxKind::Spread);
         if mem::replace(sink, true) {
@@ -1351,6 +1358,7 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
     // Parses a normal positional parameter or a parameter name.
     let was_at_pat = p.at_set(set::PATTERN);
     pattern(p, PatternMode::Binding, seen, Some("parameter"));
+    let hinted = binding_type_hint(p, m);
 
     // Parses a named parameter: `thickness: 12pt`.
     if p.eat_if(SyntaxKind::Colon) {
@@ -1361,7 +1369,39 @@ fn param<'s>(p: &mut Parser<'s>, seen: &mut FxHashSet<&'s str>, sink: &mut bool)
 
         code_expr(p);
         p.wrap(m, SyntaxKind::Named);
+    } else if hinted {
+        p.wrap(m, SyntaxKind::TypedPattern);
     }
+}
+
+/// Parses the type hint of a `let` binding or parameter, if there is one:
+/// `is int`. The pattern starting at the marker must be an identifier or
+/// `_`. Returns whether there was a hint.
+fn binding_type_hint(p: &mut Parser, pattern: Marker) -> bool {
+    if !p.at(SyntaxKind::Is) {
+        return false;
+    }
+
+    let valid = matches!(p[pattern].kind(), SyntaxKind::Ident | SyntaxKind::Underscore);
+    let m = p.marker();
+    type_hint(p, false);
+    if !valid {
+        p[m].convert_to_error("a type hint must follow an identifier or `_`");
+    }
+    true
+}
+
+/// Parses a type hint: `is int`.
+///
+/// An atomic hint stops before `|`, which matters where `|` separates
+/// alternatives. Otherwise, the hint can be a union and stops before
+/// operators that bind more loosely, like `=`.
+fn type_hint(p: &mut Parser, atomic: bool) {
+    let m = p.marker();
+    p.assert(SyntaxKind::Is);
+    let min_prec = if atomic { 0 } else { ast::BinOp::Union.precedence() };
+    code_expr_prec(p, atomic, min_prec);
+    p.wrap(m, SyntaxKind::TypeHint);
 }
 
 /// What a pattern is used for, which decides what its leaves may be.
