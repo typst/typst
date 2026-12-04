@@ -348,7 +348,8 @@ cast! {
 }
 
 impl DelimiterPair {
-    const PAREN: Self = Self {
+    pub(crate) const NONE: Self = Self { open: Delimiter(None), close: Delimiter(None) };
+    pub(crate) const PAREN: Self = Self {
         open: Delimiter(Some('(')),
         close: Delimiter(Some(')')),
     };

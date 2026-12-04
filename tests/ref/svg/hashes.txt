@@ -1142,6 +1142,9 @@ eaa0ca6071bfb75abab4bfa35960f5f8 math-align-weird
 4f4c702527baac3520bc1f6b22acdf45 math-at-line-start
 885373593bd104a2119f69a8b58cb1b6 math-at-par-end
 d373533d76a546ada23f312547705b06 math-at-par-start
+781fc24a54435f3b990a966886b0a5cd math-atop
+ad2979a4d9dbbd41bcdd0abc4ce18537 math-atop-delim
+fc5904802153037d02376cf148615de8 math-atop-shrink
 fac65585c00db6f166fe2282caaa0e4d math-attach-default-placement
 5a930be922aa6693ecb5e6becbf6f924 math-attach-descender-collision
 20f931cef571543ed696de0f780ecbba math-attach-double-chain

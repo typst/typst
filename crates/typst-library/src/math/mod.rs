@@ -67,6 +67,7 @@ pub fn module() -> Module {
     math.define_elem::<CancelElem>();
     math.define_elem::<FracElem>();
     math.define_elem::<BinomElem>();
+    math.define_elem::<AtopElem>();
     math.define_elem::<VecElem>();
     math.define_elem::<MatElem>();
     math.define_elem::<CasesElem>();

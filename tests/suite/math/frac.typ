@@ -150,3 +150,22 @@ $a/b$ and $frac(a, b, shrink: #false)$
 --- math-binom-shrink paged html ---
 // Test unshrunk binomials.
 $ binom(n, binom(k, 2)) quad binom(n, binom(k, 2), shrink: #false) $
+
+--- math-atop paged html ---
+// Test stacking without a line.
+$ atop(n, k) quad atop(a + b, c) quad x^atop(1, 2) $
+
+--- math-atop-delim paged html ---
+// Test delimiters around stacks.
+$ atop(n, k, delim: "[") quad atop(n, k, delim: #("{", none))
+  quad atop(n, k, delim: #("(", "]")) quad atop(n, k, delim: chevron.l) $
+#set math.atop(delim: "(")
+$ atop(n, k) = binom(n, k) $
+
+--- math-atop-shrink paged html ---
+// Test unshrunk stacks.
+$atop(a, b) quad atop(a, b, shrink: #false)$
+
+--- math-atop-delim-invalid eval ---
+// Error: 21-24 invalid delimiter: "a"
+$ atop(n, k, delim: "a") $

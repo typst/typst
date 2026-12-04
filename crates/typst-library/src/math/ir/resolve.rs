@@ -217,6 +217,8 @@ fn resolve_realized<'a>(
         resolve_overbrace(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<BinomElem>() {
         resolve_binom(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<AtopElem>() {
+        resolve_atop(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<OverbracketElem>() {
         resolve_overbracket(elem, ctx, styles)?;
     } else if let Some(elem) = elem.to_packed::<UnderparenElem>() {
@@ -714,7 +716,8 @@ fn resolve_frac<'a>(
             styles,
             &elem.num,
             std::slice::from_ref(&elem.denom),
-            false,
+            true,
+            (None, None),
             elem.shrink.get(styles),
             elem.span(),
         ),
@@ -732,19 +735,44 @@ fn resolve_binom<'a>(
         styles,
         &elem.upper,
         &elem.lower,
-        true,
+        false,
+        (Some('('), Some(')')),
         elem.shrink.get(styles),
         elem.span(),
     )
 }
 
-/// Resolve a vertical fraction or binomial.
+/// Resolves an atop element.
+fn resolve_atop<'a>(
+    elem: &'a Packed<AtopElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let delim = elem.delim.get(styles);
+    resolve_vertical_frac_like(
+        ctx,
+        styles,
+        &elem.upper,
+        std::slice::from_ref(&elem.lower),
+        false,
+        (delim.open(), delim.close()),
+        elem.shrink.get(styles),
+        elem.span(),
+    )
+}
+
+/// Resolve a vertical fraction, binomial, or atop.
+///
+/// The lower parts are joined with commas. Delimiters stretch to the height of
+/// the stack.
+#[expect(clippy::too_many_arguments)]
 fn resolve_vertical_frac_like<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
     num: &'a Content,
     denom: &[Content],
-    binom: bool,
+    line: bool,
+    (open, close): (Option<char>, Option<char>),
     shrink: bool,
     span: Span,
 ) -> SourceResult<()> {
@@ -763,26 +791,28 @@ fn resolve_vertical_frac_like<'a>(
     )?;
 
     let frac =
-        FractionItem::create(numerator, denominator, !binom, FRAC_PADDING, styles, span);
+        FractionItem::create(numerator, denominator, line, FRAC_PADDING, styles, span);
 
-    if binom {
-        let stretch =
-            Stretch::new().with_y(StretchInfo::new(Rel::one(), DELIM_SHORT_FALL));
-        let open = ctx.resolve_into_item(
-            ctx.store(SymbolElem::packed('(').spanned(span)),
-            styles,
-        )?;
-        open.set_stretch(stretch);
-        let close = ctx.resolve_into_item(
-            ctx.store(SymbolElem::packed(')').spanned(span)),
-            styles,
-        )?;
-        close.set_stretch(stretch);
-        ctx.push(FencedItem::create(Some(open), Some(close), frac, false, styles, span));
-    } else {
+    if open.is_none() && close.is_none() {
         ctx.push(frac);
+        return Ok(());
     }
 
+    let stretch = Stretch::new().with_y(StretchInfo::new(Rel::one(), DELIM_SHORT_FALL));
+    let mut delimiter = |c: Option<char>| -> SourceResult<Option<MathItem<'a>>> {
+        c.map(|c| {
+            let item = ctx.resolve_into_item(
+                ctx.store(SymbolElem::packed(c).spanned(span)),
+                styles,
+            )?;
+            item.set_stretch(stretch);
+            Ok(item)
+        })
+        .transpose()
+    };
+    let open = delimiter(open)?;
+    let close = delimiter(close)?;
+    ctx.push(FencedItem::create(open, close, frac, false, styles, span));
     Ok(())
 }
 
