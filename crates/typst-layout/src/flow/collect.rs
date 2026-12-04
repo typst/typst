@@ -7,14 +7,14 @@ use bumpalo::boxed::Box as BumpBox;
 use comemo::{Track, Tracked, TrackedMut};
 use typst_library::diag::{SourceResult, bail, warning};
 use typst_library::engine::{Engine, Route, Sink, Traced};
-use typst_library::foundations::{Packed, Resolve, Smart, StyleChain};
+use typst_library::foundations::{Content, Packed, Resolve, Smart, StyleChain};
 use typst_library::introspection::{
     Introspector, Location, Locator, LocatorLink, SplitLocator, Tag, TagElem,
 };
 use typst_library::layout::{
     Abs, AlignElem, Alignment, Axes, BlockElem, ColbreakElem, FixedAlignment, FlushElem,
-    Fr, Fragment, Frame, FrameParent, Inherit, PagebreakElem, PlaceElem, PlacementScope,
-    Ratio, Region, Regions, Rel, Size, Sizing, Spacing, VElem,
+    Fr, Fragment, Frame, FrameParent, Inherit, PageNextElem, PageThisElem, PagebreakElem,
+    PlaceElem, PlacementScope, Ratio, Region, Regions, Rel, Size, Sizing, Spacing, VElem,
 };
 use typst_library::model::ParElem;
 use typst_library::routines::Pair;
@@ -104,6 +104,8 @@ impl<'a> Collector<'a, '_, '_> {
                 self.place(elem, styles)?;
             } else if child.is::<FlushElem>() {
                 self.output.push(Child::Flush);
+            } else if child.is::<PageThisElem>() || child.is::<PageNextElem>() {
+                self.page_adjustment(child)?;
             } else if let Some(elem) = child.to_packed::<ColbreakElem>() {
                 self.output.push(Child::Break(elem.weak.get(styles)));
                 self.par_situation = ParSituation::First;
@@ -282,6 +284,21 @@ impl<'a> Collector<'a, '_, '_> {
 
         self.output.push(spacing(elem.below.get(styles)));
         self.par_situation = ParSituation::Other;
+    }
+
+    /// Collects a `page.this` or `page.next` call. The page lays out the
+    /// adjustment, the flow only needs to mark the position of the call.
+    fn page_adjustment(&mut self, child: &Content) -> SourceResult<()> {
+        if self.mode != FlowMode::Root {
+            let name = if child.is::<PageThisElem>() { "page.this" } else { "page.next" };
+            bail!(
+                child.span(),
+                "`{name}` is only available at the top level";
+                hint: "try moving the `{name}` call out of its container";
+            );
+        }
+        self.output.push(Child::Anchor);
+        Ok(())
     }
 
     /// Collects a placed element into a [`PlacedChild`].

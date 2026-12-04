@@ -4,7 +4,8 @@ use typst_library::engine::Engine;
 use typst_library::foundations::{Content, Packed, StyleChain, Target, TargetElem};
 use typst_library::introspection::{SplitLocator, TagElem};
 use typst_library::layout::{
-    Abs, Axes, BlockBody, BlockElem, BoxElem, HElem, Region, Size,
+    Abs, Axes, BlockBody, BlockElem, BoxElem, HElem, PageNextElem, PageThisElem, Region,
+    Size,
 };
 use typst_library::routines::Pair;
 use typst_library::text::{
@@ -152,6 +153,11 @@ fn handle(
         // be wrapped in a `box` to omit the `display` annotation.
         make_block_level(&mut node).unwrap();
         converter.push(node);
+    } else if child.is::<PageThisElem>() || child.is::<PageNextElem>() {
+        converter.engine.sink.warn(warning!(
+            child.span(),
+            "page adjustment was ignored during HTML export",
+        ));
     } else {
         converter.engine.sink.warn(warning!(
             child.span(),

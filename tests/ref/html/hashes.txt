@@ -510,6 +510,7 @@ a2f8476b6a959f51028a2531b16059e5 multi-header-table-gutter
 516b44f7125ed05b8b60b200b2198638 outline-figure-html
 ba29f08348366fb1fb788b35ba1883c7 outline-html
 de2024fd87b523ac07b7b94ec86c343a page-set-html
+0365a928ebeccfe0f0aa3e1b53e9e677 page-this-html
 fd1da4256fac4f0d6585d235f395ba7d par-semantic-html
 e0f41d4c8b6dc348c1153f45a86177a1 par-semantic-html-blocky
 643de0e3e92663a1cdc6e6b789f15122 par-semantic-html-fully-inline

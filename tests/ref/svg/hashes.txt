@@ -1634,6 +1634,7 @@ b5a860aa35995c59da5bbb490e3ef37a page-marginal-style-text-call-code
 aca6e9c32dec0a91b80d78d4227c1459 page-marginal-style-text-set
 aca6e9c32dec0a91b80d78d4227c1459 page-marginal-style-text-set-first
 467c855bedbe9a93b1cc6c21a680b33c page-marginals
+d241ac360a21d9ddbbe3e78db0636b3f page-next-until-pagebreak
 6bf87c8a87a2e99f4f340d66d33045d6 page-number-align-bottom-left
 05037b8e528f7eb1d41d5a9959c6b3ff page-number-align-top-right
 ab1a4d80bc973c6ff7db5c39fac0d918 page-numbering-huge
@@ -1645,6 +1646,17 @@ a1880dd82ec477cc9ce53f2c7e556635 page-set-empty
 f1f2d48d7cbfa38afb8e04b11a7e677f page-set-override-and-mix
 7203e9f74a4b541d2b4fbb1ec913384f page-set-override-thrice
 ebb8f9bdd44fb054442f796dd77f14e7 page-suppress-headers-and-footers
+a82d1710e88de8679f4dd7cbd63764ee page-this-and-next
+bf8a0e6a33c24d0935c62ae42b77a85b page-this-auto-height
+6ab9c406bdf11d01e6c2e32fa898a044 page-this-background-foreground
+965f87165be6f760cd833e6ab2af3d13 page-this-chapter
+ce2df04f34631f8e7c628ef115319643 page-this-columns
+57b9c021172529640194da24eda763da page-this-later-page
+541dd4d52fba49d4258286c95429008c page-this-latest-wins
+ad7dc95a76b666aef4b0c66bd8b8da22 page-this-margin-y
+42a91d4c7252de9c80e921993990f10d page-this-moves-itself
+16b4208a7977ddd6c4238e743b200eac page-this-numbering
+a812db5d70c99fc084fee64e51300d3d page-this-relative-margin
 552f851884da5854700aeddd1f1e9d6e pagebreak
 a70e539943cacf4878776eaffd805277 pagebreak-around-set-page
 200809112f7cc848f7ba42587aa2e468 pagebreak-followed-by-page-call

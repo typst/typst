@@ -1,5 +1,6 @@
 //! Layout of content into a [`PagedDocument`].
 
+mod adjust;
 mod collect;
 mod finalize;
 mod notes;

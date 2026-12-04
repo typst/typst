@@ -1,5 +1,5 @@
 use comemo::{Track, Tracked, TrackedMut};
-use typst_library::diag::SourceResult;
+use typst_library::diag::{SourceResult, warning};
 use typst_library::engine::{Engine, Route, Sink, Traced};
 use typst_library::foundations::{
     Content, NativeElement, Packed, Resolve, Smart, StyleChain, Styles,
@@ -11,7 +11,7 @@ use typst_library::introspection::{
 use typst_library::layout::{
     Abs, AlignElem, Alignment, Axes, Binding, ColumnsElem, Dir, Frame, FrameParent,
     HAlignment, Inherit, Length, OuterVAlignment, PageElem, Paper, PlaceElem,
-    PlacementScope, Point, Region, Regions, Rel, Sides, Size, VAlignment,
+    PlacementScope, Point, Region, Rel, Sides, Size, VAlignment,
 };
 use typst_library::model::{ArtifactKind, Numbering};
 use typst_library::routines::Pair;
@@ -20,6 +20,7 @@ use typst_library::visualize::Paint;
 use typst_library::{Library, World};
 use typst_utils::{LazyHash, Numeric, Protected};
 
+use super::adjust::{PageProps, Plan, collect_adjustments, locate};
 use super::notes::{MarginNote, layout_margin_notes};
 use crate::find::find_in_frame;
 use crate::flow::{ColumnOptions, FlowMode, layout_flow};
@@ -49,6 +50,10 @@ pub struct LayoutedPage {
     /// Margin notes whose anchors are on this page.
     pub notes: Vec<MarginNote>,
 }
+
+/// How often the body of a page run is laid out at most to place its
+/// `page.this` and `page.next` calls.
+const MAX_ATTEMPTS: usize = 5;
 
 /// Layout a single page suitable  for parity adjustment.
 pub fn layout_blank_page(
@@ -97,7 +102,6 @@ fn layout_page_run_impl(
 ) -> SourceResult<Vec<LayoutedPage>> {
     let introspector = Protected::from_raw(introspector);
     let link = LocatorLink::new(locator);
-    let mut locator = Locator::link(&link).split();
     let mut engine = Engine {
         library,
         world,
@@ -143,13 +147,8 @@ fn layout_page_run_impl(
         .resolve(styles)
         .relative_to(size);
 
-    let fill = styles.get_cloned(PageElem::fill);
-    let foreground = styles.get_ref(PageElem::foreground);
-    let background = styles.get_ref(PageElem::background);
-    let header_ascent = styles.resolve(PageElem::header_ascent).relative_to(margin.top);
-    let footer_descent =
-        styles.resolve(PageElem::footer_descent).relative_to(margin.bottom);
-    let numbering = styles.get_ref(PageElem::numbering);
+    let header_ascent = styles.resolve(PageElem::header_ascent);
+    let footer_descent = styles.resolve(PageElem::footer_descent);
     let supplement = match styles.get_cloned(PageElem::supplement) {
         Smart::Auto => TextElem::packed(PageElem::local_name_in(styles)),
         Smart::Custom(content) => content.unwrap_or_default(),
@@ -162,53 +161,146 @@ fn layout_page_run_impl(
         }
     });
 
-    // Construct the numbering (for header or footer).
-    let numbering_marginal = numbering.as_ref().map(|numbering| {
-        let both = match numbering {
-            Numbering::Pattern(pattern) => pattern.pieces() >= 2,
-            Numbering::Func(_) => true,
-        };
+    // Constructs the numbering (for header or footer).
+    let numbering_marginal = |numbering: &Option<Numbering>| {
+        numbering.as_ref().map(|numbering| {
+            let both = match numbering {
+                Numbering::Pattern(pattern) => pattern.pieces() >= 2,
+                Numbering::Func(_) => true,
+            };
 
-        let mut counter = CounterDisplayElem::new(
-            Counter::new(CounterKey::Page),
-            Smart::Custom(numbering.clone()),
-            both,
-        )
-        .pack();
+            let mut counter = CounterDisplayElem::new(
+                Counter::new(CounterKey::Page),
+                Smart::Custom(numbering.clone()),
+                both,
+            )
+            .pack();
 
-        // We interpret the Y alignment as selecting header or footer
-        // and then ignore it for aligning the actual number.
-        if let Some(x) = number_align.x() {
-            counter = counter.aligned(x.into());
-        }
+            // We interpret the Y alignment as selecting header or footer
+            // and then ignore it for aligning the actual number.
+            if let Some(x) = number_align.x() {
+                counter = counter.aligned(x.into());
+            }
 
-        counter
-    });
-
-    let header = styles.get_ref(PageElem::header);
-    let footer = styles.get_ref(PageElem::footer);
-    let (header, footer) = if matches!(number_align.y(), Some(OuterVAlignment::Top)) {
-        (header.as_ref().unwrap_or(&numbering_marginal), footer.as_ref().unwrap_or(&None))
-    } else {
-        (header.as_ref().unwrap_or(&None), footer.as_ref().unwrap_or(&numbering_marginal))
+            counter
+        })
     };
 
-    // Layout the children.
+    // Determines the header and footer of a page.
+    let marginals = |props: &PageProps| {
+        let header = props.header.clone();
+        let footer = props.footer.clone();
+        if matches!(number_align.y(), Some(OuterVAlignment::Top)) {
+            (
+                header.unwrap_or_else(|| numbering_marginal(&props.numbering)),
+                footer.unwrap_or(None),
+            )
+        } else {
+            (
+                header.unwrap_or(None),
+                footer.unwrap_or_else(|| numbering_marginal(&props.numbering)),
+            )
+        }
+    };
+
+    // Layout the children. `page.this` and `page.next` calls can change the
+    // height of the pages they are on, which can in turn move the calls to
+    // other pages. The body is thus laid out again until every call stays on
+    // its page.
+    let base = PageProps {
+        header: styles.get_cloned(PageElem::header),
+        footer: styles.get_cloned(PageElem::footer),
+        numbering: styles.get_cloned(PageElem::numbering),
+        fill: styles.get_cloned(PageElem::fill),
+        background: styles.get_cloned(PageElem::background),
+        foreground: styles.get_cloned(PageElem::foreground),
+        margin,
+    };
+    let adjustments = collect_adjustments(children, default, size.y);
     let area = size - margin.sum_by_axis();
-    let fragment = layout_flow(
-        &mut engine,
-        children,
-        &mut locator,
-        styles,
-        Regions::repeat(area, area.map(Abs::is_finite)),
-        ColumnOptions {
-            count: styles.get(PageElem::columns),
-            balanced: styles.get(ColumnsElem::balanced),
-            gutter: styles.get(ColumnsElem::gutter).resolve(styles),
-            separator: styles.get_cloned(ColumnsElem::separator),
-        },
-        FlowMode::Root,
-    )?;
+    let columns = || ColumnOptions {
+        count: styles.get(PageElem::columns),
+        balanced: styles.get(ColumnsElem::balanced),
+        gutter: styles.get(ColumnsElem::gutter).resolve(styles),
+        separator: styles.get_cloned(ColumnsElem::separator),
+    };
+
+    // The index of the page on which each call was found in the previous
+    // attempt.
+    let mut found = vec![None; adjustments.len()];
+    let mut attempt = 1;
+    let mut last = adjustments.is_empty();
+    let (plan, fragment, mut locator) = loop {
+        let plan = Plan::new(&base, &adjustments, &found, size.y);
+        let regions = plan.regions(area.x, area.map(Abs::is_finite));
+        let mut locator = Locator::link(&link).split();
+        if last {
+            let fragment = layout_flow(
+                &mut engine,
+                children,
+                &mut locator,
+                styles,
+                regions,
+                columns(),
+                FlowMode::Root,
+            )?;
+            break (plan, fragment, locator);
+        }
+
+        // Diagnostics of attempts that are discarded must not show up.
+        let mut sink = Sink::new();
+        let fragment = layout_flow(
+            &mut Engine {
+                library: engine.library,
+                world: engine.world,
+                introspector: engine.introspector,
+                traced: engine.traced,
+                sink: sink.track_mut(),
+                route: engine.route.clone(),
+            },
+            children,
+            &mut locator,
+            styles,
+            regions,
+            columns(),
+            FlowMode::Root,
+        );
+
+        let fragment = match fragment {
+            Ok(fragment) => fragment,
+            Err(errors) => {
+                forward(&mut engine, sink);
+                return Err(errors);
+            }
+        };
+
+        let located = locate(&adjustments, fragment.as_slice());
+        if located == found {
+            forward(&mut engine, sink);
+            break (plan, fragment, locator);
+        }
+
+        // Calls that keep moving between pages are dropped. The body is
+        // then laid out one last time without them.
+        if attempt == MAX_ATTEMPTS {
+            for (i, adjustment) in adjustments.iter().enumerate() {
+                if located[i] != found[i] {
+                    found[i] = None;
+                    engine.sink.warn(warning!(
+                        adjustment.span,
+                        "page adjustment has no effect";
+                        hint: "it moves its own call to another page";
+                        hint: "try moving the call";
+                    ));
+                }
+            }
+            last = true;
+            continue;
+        }
+
+        found = located;
+        attempt += 1;
+    };
 
     // Page-scoped placements and margin notes are laid out on the page where
     // the flow put their anchor.
@@ -221,7 +313,9 @@ fn layout_page_run_impl(
         .collect();
     let placed = fragment
         .iter()
-        .map(|inner| {
+        .enumerate()
+        .map(|(i, inner)| {
+            let margin = plan.page(i).margin;
             let full = inner.size() + margin.sum_by_axis();
             let placed = layout_page_placed(
                 &mut engine,
@@ -258,25 +352,30 @@ fn layout_page_run_impl(
 
     // Layout marginals.
     let mut layouted = Vec::with_capacity(fragment.len());
+    for (i, (inner, (placed, notes))) in fragment.into_iter().zip(placed).enumerate() {
+        let props = plan.page(i);
+        let margin = props.margin;
+        let (header, footer) = marginals(props);
+        let header = header.map(|h| h.artifact(ArtifactKind::Header));
+        let footer = footer.map(|f| f.artifact(ArtifactKind::Footer));
+        let background =
+            props.background.clone().map(|b| b.artifact(ArtifactKind::Background));
 
-    let header = header.clone().map(|h| h.artifact(ArtifactKind::Header));
-    let footer = footer.clone().map(|f| f.artifact(ArtifactKind::Footer));
-    let background = background.clone().map(|b| b.artifact(ArtifactKind::Background));
-
-    for (inner, (placed, notes)) in fragment.into_iter().zip(placed) {
+        let header_ascent = header_ascent.relative_to(margin.top);
+        let footer_descent = footer_descent.relative_to(margin.bottom);
         let header_size = Size::new(inner.width(), margin.top - header_ascent);
         let footer_size = Size::new(inner.width(), margin.bottom - footer_descent);
         let full_size = inner.size() + margin.sum_by_axis() + bleed.sum_by_axis();
         let mid = HAlignment::Center + VAlignment::Horizon;
         layouted.push(LayoutedPage {
             inner,
-            fill: fill.clone(),
-            numbering: numbering.clone(),
+            fill: props.fill.clone(),
+            numbering: props.numbering.clone(),
             supplement: supplement.clone(),
             header: layout_marginal(&header, header_size, Alignment::BOTTOM)?,
             footer: layout_marginal(&footer, footer_size, Alignment::TOP)?,
             background: layout_marginal(&background, full_size, mid)?,
-            foreground: layout_marginal(foreground, full_size, mid)?,
+            foreground: layout_marginal(&props.foreground, full_size, mid)?,
             margin,
             margin_two_sided,
             bleed,
@@ -288,6 +387,21 @@ fn layout_page_run_impl(
     }
 
     Ok(layouted)
+}
+
+/// Moves the diagnostics, traced values, and introspections of a sink into the
+/// engine.
+fn forward(engine: &mut Engine, mut sink: Sink) {
+    for introspection in sink.introspections() {
+        engine.sink.introspection(introspection.clone());
+    }
+    engine.sink.delayed_errors(sink.delayed());
+    for (value, styles) in sink.clone().values() {
+        engine.sink.value(value, styles);
+    }
+    for warning in sink.warnings() {
+        engine.sink.warn(warning);
+    }
 }
 
 /// Lays out the page-scoped placements whose anchors are in `inner`.
