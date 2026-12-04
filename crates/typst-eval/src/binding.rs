@@ -1,6 +1,6 @@
-use ecow::eco_format;
+use ecow::{eco_format, eco_vec};
 use rustc_hash::FxHashSet;
-use typst_library::diag::{At, SourceDiagnostic, SourceResult, bail, error};
+use typst_library::diag::{SourceDiagnostic, SourceResult, bail, error};
 use typst_library::foundations::{Array, Dict, Value};
 use typst_syntax::ast::{self, AstNode};
 
@@ -32,11 +32,9 @@ impl Eval for ast::DestructAssignment<'_> {
 
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
         let value = self.value().eval(vm)?;
-        destructure_impl(vm, self.pattern(), value, &mut |vm, expr, value| {
-            let location = expr.access(vm)?;
-            *location = value;
-            Ok(())
-        })?;
+        for (expr, value) in match_pattern(self.pattern(), value).bindings()? {
+            *expr.access(vm)? = value;
+        }
         Ok(Value::None)
     }
 }
@@ -47,49 +45,73 @@ pub(crate) fn destructure(
     pattern: ast::Pattern,
     value: Value,
 ) -> SourceResult<()> {
-    destructure_impl(vm, pattern, value, &mut |vm, expr, value| match expr {
-        ast::Expr::Ident(ident) => {
-            vm.define(ident, value);
-            Ok(())
+    for (expr, value) in match_pattern(pattern, value).bindings()? {
+        match expr {
+            ast::Expr::Ident(ident) => vm.define(ident, value),
+            _ => bail!(expr.span(), "cannot assign to this expression"),
         }
-        _ => bail!(expr.span(), "cannot assign to this expression"),
-    })
+    }
+    Ok(())
 }
 
-/// Destruct the given value into the pattern and apply the function to each binding.
-fn destructure_impl<F>(
-    vm: &mut Vm,
-    pattern: ast::Pattern,
+/// The targets a matched pattern assigns to, in pattern order.
+pub(crate) type Bindings<'a> = Vec<(ast::Expr<'a>, Value)>;
+
+/// The outcome of matching a value against a pattern.
+pub(crate) enum Matched<'a> {
+    Yes(Bindings<'a>),
+    /// The value does not fit the pattern. Holds the error that destructuring
+    /// it with `let` reports.
+    No(SourceDiagnostic),
+}
+
+impl<'a> Matched<'a> {
+    /// The bindings, or the mismatch as an error.
+    fn bindings(self) -> SourceResult<Bindings<'a>> {
+        match self {
+            Self::Yes(bindings) => Ok(bindings),
+            Self::No(diag) => Err(eco_vec![diag]),
+        }
+    }
+}
+
+/// Matches a value against a pattern without binding anything, so that a
+/// mismatch leaves no partial bindings behind.
+pub(crate) fn match_pattern<'a>(pattern: ast::Pattern<'a>, value: Value) -> Matched<'a> {
+    let mut bindings = Bindings::new();
+    match collect(pattern, value, &mut bindings) {
+        Ok(()) => Matched::Yes(bindings),
+        Err(diag) => Matched::No(diag),
+    }
+}
+
+/// Collects the bindings of `pattern` into `out`, stopping at the first part
+/// of `value` that does not fit.
+fn collect<'a>(
+    pattern: ast::Pattern<'a>,
     value: Value,
-    f: &mut F,
-) -> SourceResult<()>
-where
-    F: Fn(&mut Vm, ast::Expr, Value) -> SourceResult<()>,
-{
+    out: &mut Bindings<'a>,
+) -> Result<(), SourceDiagnostic> {
     match pattern {
-        ast::Pattern::Normal(expr) => f(vm, expr, value)?,
+        ast::Pattern::Normal(expr) => out.push((expr, value)),
         ast::Pattern::Placeholder(_) => {}
         ast::Pattern::Parenthesized(parenthesized) => {
-            destructure_impl(vm, parenthesized.pattern(), value, f)?;
+            collect(parenthesized.pattern(), value, out)?;
         }
         ast::Pattern::Destructuring(destruct) => match value {
-            Value::Array(value) => destructure_array(vm, destruct, value, f)?,
-            Value::Dict(value) => destructure_dict(vm, destruct, value, f)?,
-            _ => bail!(pattern.span(), "cannot destructure {}", value.ty()),
+            Value::Array(value) => collect_array(destruct, value, out)?,
+            Value::Dict(value) => collect_dict(destruct, value, out)?,
+            _ => return Err(error!(pattern.span(), "cannot destructure {}", value.ty())),
         },
     }
     Ok(())
 }
 
-fn destructure_array<F>(
-    vm: &mut Vm,
-    destruct: ast::Destructuring,
+fn collect_array<'a>(
+    destruct: ast::Destructuring<'a>,
     value: Array,
-    f: &mut F,
-) -> SourceResult<()>
-where
-    F: Fn(&mut Vm, ast::Expr, Value) -> SourceResult<()>,
-{
+    out: &mut Bindings<'a>,
+) -> Result<(), SourceDiagnostic> {
     let len = value.as_slice().len();
     let mut i = 0;
 
@@ -97,44 +119,43 @@ where
         match p {
             ast::DestructuringItem::Pattern(pattern) => {
                 let Ok(v) = value.at(i as i64, None) else {
-                    bail!(wrong_number_of_elements(destruct, len));
+                    return Err(wrong_number_of_elements(destruct, len));
                 };
-                destructure_impl(vm, pattern, v, f)?;
+                collect(pattern, v, out)?;
                 i += 1;
             }
             ast::DestructuringItem::Spread(spread) => {
                 let sink_size = (1 + len).checked_sub(destruct.items().count());
                 let sink = sink_size.and_then(|s| value.as_slice().get(i..i + s));
                 let (Some(sink_size), Some(sink)) = (sink_size, sink) else {
-                    bail!(wrong_number_of_elements(destruct, len));
+                    return Err(wrong_number_of_elements(destruct, len));
                 };
                 if let Some(expr) = spread.sink_expr() {
-                    f(vm, expr, Value::Array(sink.into()))?;
+                    out.push((expr, Value::Array(sink.into())));
                 }
                 i += sink_size;
             }
             ast::DestructuringItem::Named(named) => {
-                bail!(named.span(), "cannot destructure named pattern from an array")
+                return Err(error!(
+                    named.span(),
+                    "cannot destructure named pattern from an array"
+                ));
             }
         }
     }
 
     if i < len {
-        bail!(wrong_number_of_elements(destruct, len));
+        return Err(wrong_number_of_elements(destruct, len));
     }
 
     Ok(())
 }
 
-fn destructure_dict<F>(
-    vm: &mut Vm,
-    destruct: ast::Destructuring,
+fn collect_dict<'a>(
+    destruct: ast::Destructuring<'a>,
     dict: Dict,
-    f: &mut F,
-) -> SourceResult<()>
-where
-    F: Fn(&mut Vm, ast::Expr, Value) -> SourceResult<()>,
-{
+    out: &mut Bindings<'a>,
+) -> Result<(), SourceDiagnostic> {
     let mut sink = None;
     let mut used = FxHashSet::default();
 
@@ -144,19 +165,26 @@ where
             ast::DestructuringItem::Pattern(ast::Pattern::Normal(ast::Expr::Ident(
                 ident,
             ))) => {
-                let v = dict.get(&ident).at(ident.span())?;
-                f(vm, ast::Expr::Ident(ident), v.clone())?;
+                let v = dict
+                    .get(&ident)
+                    .map_err(|message| SourceDiagnostic::error(ident.span(), message))?;
+                out.push((ast::Expr::Ident(ident), v.clone()));
                 used.insert(ident.get().clone());
             }
             ast::DestructuringItem::Named(named) => {
                 let name = named.name();
-                let v = dict.get(&name).at(name.span())?;
-                destructure_impl(vm, named.pattern(), v.clone(), f)?;
+                let v = dict
+                    .get(&name)
+                    .map_err(|message| SourceDiagnostic::error(name.span(), message))?;
+                collect(named.pattern(), v.clone(), out)?;
                 used.insert(name.get().clone());
             }
             ast::DestructuringItem::Spread(spread) => sink = spread.sink_expr(),
             ast::DestructuringItem::Pattern(expr) => {
-                bail!(expr.span(), "cannot destructure unnamed pattern from dictionary");
+                return Err(error!(
+                    expr.span(),
+                    "cannot destructure unnamed pattern from dictionary"
+                ));
             }
         }
     }
@@ -168,7 +196,7 @@ where
                 sink.insert(key, value);
             }
         }
-        f(vm, expr, Value::Dict(sink))?;
+        out.push((expr, Value::Dict(sink)));
     }
 
     Ok(())
