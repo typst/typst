@@ -1,4 +1,5 @@
 mod args;
+mod check;
 mod compile;
 mod completions;
 mod deps;
@@ -70,6 +71,7 @@ fn dispatch() -> HintedStrResult<()> {
     match &ARGS.command {
         Command::Compile(command) => crate::compile::compile(command)?,
         Command::Watch(command) => crate::watch::watch(command)?,
+        Command::Check(command) => crate::check::check(command)?,
         Command::Init(command) => crate::init::init(command)?,
         Command::Query(command) => crate::query::query(command)?,
         Command::Eval(command) => crate::eval::eval(command)?,

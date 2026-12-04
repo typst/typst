@@ -22,6 +22,7 @@ typst = { workspace = true }
 typst-bundle = { workspace = true }
 typst-eval = { workspace = true }
 typst-layout = { workspace = true }
+typst-lint = { workspace = true }
 typst-html = { workspace = true }
 typst-macros = { workspace = true }
 typst-pdf = { workspace = true }

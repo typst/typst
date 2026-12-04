@@ -3286,6 +3286,7 @@ dependencies = [
  "typst-html",
  "typst-kit",
  "typst-layout",
+ "typst-lint",
  "typst-macros",
  "typst-pdf",
  "typst-render",
