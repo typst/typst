@@ -1963,6 +1963,15 @@ bbab436caa45c269c73414a4a5333119 text-size-em-nesting
 4b9179c67a7a6dcd2642abee7715be88 text-slashed-zero-and-fractions
 1da41f4e18c520a7c532419aa91ad435 text-spacing
 bfb4cae223ebcb3cc9d00eea02132823 text-spacing-relative
+a531ccb1ce84206f305cdbc8a7476b54 text-synthesis-cjk
+c325d96f5ef75f0cf4fccee60a70d861 text-synthesis-latin
+f14f2fc809c1c0e914a5c6db0c643a0b text-synthesis-mixed-fonts
+d698c2c9b8ad074d225feb5b8df8186c text-synthesis-off
+f28d0eaf396da72a6f6edaae700ea2f6 text-synthesis-only-style
+fd41a837def503b264072ca37a59ae9c text-synthesis-only-weight
+ee6b6ac207c3109880712252a7736111 text-synthesis-real-faces
+f00b0af0c5777183cef11f59e8156dee text-synthesis-stroke-and-deco
+665565fac4c167b9241971ac2bde5d7e text-synthesis-variable
 459fb5c0cef0faa08b877dc49503f5da text-tracking-arabic
 98e8bf80bd6be848fd4cadc29926b05b text-tracking-changed-temporarily
 e845bd93dc1175e7239a75921f749b58 text-tracking-mark-placement

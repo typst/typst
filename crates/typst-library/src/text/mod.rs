@@ -200,6 +200,29 @@ pub struct TextElem {
     #[ghost]
     pub fallback: bool,
 
+    /// Which font properties Typst may synthesize when the selected font
+    /// lacks them. Either `{none}` or an array containing `{"weight"}` and/or
+    /// `{"style"}`.
+    ///
+    /// - With `{"weight"}`, text that requests a bold weight (`{600}` or more)
+    ///   but is set in a font without such a weight is emboldened by stroking
+    ///   its glyphs in the fill color.
+    /// - With `{"style"}`, text that requests an italic or oblique style but is
+    ///   set in an upright font is slanted.
+    ///
+    /// Synthesized glyphs keep their advance widths, so the text doesn't
+    /// reflow. This is mostly useful for fonts that come in a single style,
+    /// which is common for CJK fonts.
+    ///
+    /// ```example
+    /// #set text(font: "IBM Plex Serif")
+    /// *Strong* and _emphasized._ \
+    /// #set text(synthesis: ("weight", "style"))
+    /// *Strong* and _emphasized._
+    /// ```
+    #[ghost]
+    pub synthesis: FontSynthesis,
+
     /// The desired font style.
     ///
     /// When an italic style is requested and only an oblique one is available,
@@ -1343,6 +1366,50 @@ cast! {
             }
         }
         Self(flags)
+    },
+}
+
+/// Which font properties Typst may synthesize when the selected font lacks
+/// them.
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq, Hash)]
+pub struct FontSynthesis {
+    /// Whether to embolden glyphs when a bold weight is requested.
+    pub weight: bool,
+    /// Whether to slant glyphs when an italic or oblique style is requested.
+    pub style: bool,
+}
+
+/// A font property that can be synthesized.
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash, Cast)]
+enum SynthesizedProperty {
+    /// The font weight.
+    Weight,
+    /// The font style.
+    Style,
+}
+
+cast! {
+    FontSynthesis,
+    self => {
+        let mut array = Array::new();
+        if self.weight {
+            array.push(SynthesizedProperty::Weight.into_value());
+        }
+        if self.style {
+            array.push(SynthesizedProperty::Style.into_value());
+        }
+        if array.is_empty() { NoneValue.into_value() } else { array.into_value() }
+    },
+    _: NoneValue => Self::default(),
+    v: Vec<SynthesizedProperty> => {
+        let mut synthesis = Self::default();
+        for property in v {
+            match property {
+                SynthesizedProperty::Weight => synthesis.weight = true,
+                SynthesizedProperty::Style => synthesis.style = true,
+            }
+        }
+        synthesis
     },
 }
 
