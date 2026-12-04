@@ -201,6 +201,28 @@ pub fn layout_inline<'a>(
     region: Size,
     expand: bool,
 ) -> SourceResult<Fragment> {
+    layout_inline_lines(
+        engine,
+        children,
+        locator,
+        shared,
+        region,
+        expand,
+        &ParRequest::default(),
+    )
+    .map(|lines| Fragment::frames(lines.frames))
+}
+
+/// Lays out realized content with inline layout, for the given request.
+pub fn layout_inline_lines<'a>(
+    engine: &mut Engine,
+    children: &[Pair<'a>],
+    locator: &mut SplitLocator<'a>,
+    shared: StyleChain<'a>,
+    region: Size,
+    expand: bool,
+    request: &ParRequest,
+) -> SourceResult<ParLines> {
     layout_inline_impl(
         engine,
         children,
@@ -215,9 +237,8 @@ pub fn layout_inline<'a>(
             first_line_indent: shared.get(ParElem::first_line_indent),
             hanging_indent: shared.resolve(ParElem::hanging_indent),
         },
-        &ParRequest::default(),
+        request,
     )
-    .map(|lines| Fragment::frames(lines.frames))
 }
 
 /// The internal implementation of [`layout_inline`].

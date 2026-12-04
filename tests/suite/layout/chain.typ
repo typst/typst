@@ -129,12 +129,33 @@
 #chain.slot("story", width: 20pt, height: 20pt)
 
 --- chain-different-widths paged ---
-#chain("story")[A]
-#chain.slot("story", width: 20pt, height: 20pt)
-// Error: 2-48 all slots of a chain must have the same width
-// Hint: 2-48 this slot is 30pt wide, but the first slot of chain "story" is 20pt wide
-// Hint: 2-48 slots of different widths are not supported yet
-#chain.slot("story", width: 30pt, height: 20pt)
+// The paragraph breaks into lines anew for each slot.
+#set page(width: 160pt, height: 140pt)
+#set par(justify: true)
+#chain("story")[#lorem(20)]
+#chain.slot("story", width: 60pt, height: 40pt)
+#chain.slot("story", width: 140pt, height: 30pt)
+#chain.slot("story", width: 90pt, height: 40pt)
+
+--- chain-different-widths-side-by-side paged ---
+#set page(width: 200pt, height: 100pt)
+#chain("story")[
+  = Heading
+  #lorem(18)
+]
+#grid(
+  columns: (50pt, 1fr),
+  gutter: 10pt,
+  chain.slot("story", width: 50pt, height: 80pt),
+  chain.slot("story", width: 120pt, height: 80pt),
+)
+
+--- chain-different-widths-list paged ---
+// A breakable block keeps the width of the slot it starts in.
+#set page(width: 160pt, height: 120pt)
+#chain("story")[#list(..range(6).map(i => [Item #i]))]
+#chain.slot("story", width: 60pt, height: 40pt)
+#chain.slot("story", width: 120pt, height: 40pt)
 
 --- chain-slot-without-width paged ---
 #chain("story")[A]

@@ -94,6 +94,9 @@ f3e823d9b2f8c288cba42bb0ad5cce76 call-basic
 7d53e8d051c6dd45745d0a46009ee69a chain-alignment
 3cf8932cd5dd60fc9bcb43e8507aac3c chain-basic
 e6fead185164b2d2daba85d4ebc8e121 chain-colbreak
+217d4059d1f3a0380fe0a1566b72418a chain-different-widths
+f8ed4add16a0f5e182751933d92ca28e chain-different-widths-list
+3402429b0bdc2641d63fea1070fbaa57 chain-different-widths-side-by-side
 48b0de717c9d6118790d310d129a1390 chain-document-order
 33c38e0eb23df6a9a0258f1a3e93e514 chain-empty
 2bb8507ca798823865e4a2da884190a4 chain-footnote

@@ -30,6 +30,7 @@ use crate::modifiers::layout_and_modify;
 /// Collects all elements of the flow into prepared children. These are much
 /// simpler to handle than the raw elements.
 #[typst_macros::time]
+#[expect(clippy::too_many_arguments)]
 pub fn collect<'a>(
     engine: &mut Engine,
     bump: &'a Bump,
@@ -38,6 +39,7 @@ pub fn collect<'a>(
     base: Size,
     expand: bool,
     mode: FlowMode,
+    reflow: bool,
 ) -> SourceResult<Vec<Child<'a>>> {
     Collector {
         engine,
@@ -46,6 +48,7 @@ pub fn collect<'a>(
         base,
         expand,
         mode,
+        reflow,
         output: Vec::with_capacity(children.len()),
         par_situation: ParSituation::First,
     }
@@ -59,6 +62,9 @@ struct Collector<'a, 'x, 'y> {
     base: Size,
     expand: bool,
     mode: FlowMode,
+    /// Whether inline-level children are laid out lazily like paragraphs, so
+    /// that their lines can differ in width between regions.
+    reflow: bool,
     locator: SplitLocator<'a>,
     output: Vec<Child<'a>>,
     par_situation: ParSituation,
@@ -131,6 +137,24 @@ impl<'a> Collector<'a, '_, '_> {
         // Compute the shared styles.
         let styles = StyleChain::trunk_from_pairs(children).unwrap_or_default();
 
+        if self.reflow {
+            let mut par = ParChild {
+                source: ParSource::Inline(self.bump.alloc_slice_copy(children)),
+                styles,
+                locator: self.locator.next(&()),
+                situation: ParSituation::First,
+                base: self.base,
+                expand: self.expand,
+                leading: styles.resolve(ParElem::leading),
+                align: styles.resolve(AlignElem::alignment),
+                costs: styles.get(TextElem::costs),
+                default: Rc::new(ParLayout::default()),
+            };
+            par.default = par.layout(self.engine, self.base.x, ParRequest::default())?;
+            self.output.push(Child::Par(self.boxed(par)));
+            return Ok(());
+        }
+
         // Layout the lines.
         let lines = crate::inline::layout_inline(
             self.engine,
@@ -177,7 +201,7 @@ impl<'a> Collector<'a, '_, '_> {
     ) -> SourceResult<()> {
         let spacing = elem.spacing.resolve(styles);
         let mut par = ParChild {
-            elem,
+            source: ParSource::Par(elem),
             styles,
             locator: self.locator.next(&elem.span()),
             situation: self.par_situation,
@@ -459,7 +483,7 @@ fn line_children(
 /// distributor lays them out anew.
 #[derive(Debug)]
 pub struct ParChild<'a> {
-    elem: &'a Packed<ParElem>,
+    source: ParSource<'a>,
     styles: StyleChain<'a>,
     locator: Locator<'a>,
     situation: ParSituation,
@@ -472,6 +496,15 @@ pub struct ParChild<'a> {
     pub default: Rc<ParLayout>,
 }
 
+/// What a [`ParChild`] lays out.
+#[derive(Debug)]
+enum ParSource<'a> {
+    /// A paragraph.
+    Par(&'a Packed<ParElem>),
+    /// Inline-level content that is not a paragraph.
+    Inline(&'a [Pair<'a>]),
+}
+
 impl ParChild<'_> {
     /// Lays out the paragraph's lines into a region of the given width.
     pub fn layout(
@@ -480,16 +513,28 @@ impl ParChild<'_> {
         width: Abs,
         request: ParRequest,
     ) -> SourceResult<Rc<ParLayout>> {
-        let lines = crate::inline::layout_par(
-            self.elem,
-            engine,
-            self.locator.relayout(),
-            self.styles,
-            Size::new(width, self.base.y),
-            self.expand,
-            self.situation,
-            &request,
-        )?;
+        let region = Size::new(width, self.base.y);
+        let lines = match self.source {
+            ParSource::Par(elem) => crate::inline::layout_par(
+                elem,
+                engine,
+                self.locator.relayout(),
+                self.styles,
+                region,
+                self.expand,
+                self.situation,
+                &request,
+            )?,
+            ParSource::Inline(children) => crate::inline::layout_inline_lines(
+                engine,
+                children,
+                &mut self.locator.relayout().split(),
+                self.styles,
+                region,
+                self.expand,
+                &request,
+            )?,
+        };
         Ok(Rc::new(ParLayout {
             width,
             request,

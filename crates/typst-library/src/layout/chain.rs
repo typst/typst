@@ -41,10 +41,13 @@ use crate::layout::{Length, Size};
 /// ```
 ///
 /// = Limitations <limitations>
-/// All slots of a chain must currently have the same width. If the content
-/// does not fit into all slots of the chain, the rest of it is not shown and
-/// Typst emits a warning. Add another slot or enlarge the existing ones to
-/// show all of it.
+/// If the content does not fit into all slots of the chain, the rest of it is
+/// not shown and Typst emits a warning. Add another slot or enlarge the
+/// existing ones to show all of it.
+///
+/// Slots may differ in width. A paragraph that continues in a slot of a
+/// different width is broken into lines anew for it. A breakable block, like
+/// a list, keeps the width of the slot it starts in.
 #[elem(scope, since = "unreleased", Locatable, Synthesize)]
 pub struct ChainElem {
     /// The name of the chain. Slots refer to the chain by this name, so it
@@ -105,15 +108,16 @@ pub struct ChainSlot {
 
     /// The width of the slot.
     ///
-    /// All slots of a chain must have the same width. As the width of one
-    /// slot affects how the content is distributed across all of them, it
-    /// must be an absolute length.
+    /// Slots of the same chain may have different widths. As the width of
+    /// one slot affects how the content is distributed across all of them,
+    /// it must be an absolute length.
     ///
     /// ```example
-    /// #set page(height: 80pt)
-    /// #set chain.slot(height: 2cm)
-    /// #chain("wide")[#lorem(16)]
-    /// #chain.slot("wide", width: 6cm)
+    /// #set page(height: 110pt)
+    /// #set chain.slot(height: 1.3cm)
+    /// #chain("text")[#lorem(16)]
+    /// #chain.slot("text", width: 6cm)
+    /// #chain.slot("text", width: 3cm)
     /// ```
     pub width: Smart<Length>,
 

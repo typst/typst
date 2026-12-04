@@ -62,6 +62,19 @@ pub fn layout_fragment(
     styles: StyleChain,
     regions: Regions,
 ) -> SourceResult<Fragment> {
+    layout_shaped_fragment(engine, content, locator, styles, regions, None)
+}
+
+/// Lays out content into multiple regions. With `shapes`, each region takes
+/// its width and number of columns from them instead of from `regions`.
+pub fn layout_shaped_fragment(
+    engine: &mut Engine,
+    content: &Content,
+    locator: Locator,
+    styles: StyleChain,
+    regions: Regions,
+    shapes: Option<&RegionShapes>,
+) -> SourceResult<Fragment> {
     layout_fragment_impl(
         engine.world,
         engine.library,
@@ -79,6 +92,7 @@ pub fn layout_fragment(
             gutter: Rel::zero(),
             separator: None,
         },
+        shapes,
     )
 }
 
@@ -111,6 +125,7 @@ pub fn layout_columns(
             gutter: elem.gutter.resolve(styles),
             separator: elem.separator.get_cloned(styles),
         },
+        None,
     )
 }
 
@@ -129,6 +144,7 @@ fn layout_fragment_impl(
     styles: StyleChain,
     regions: Regions,
     column: ColumnOptions,
+    shapes: Option<&RegionShapes>,
 ) -> SourceResult<Fragment> {
     if !regions.size.x.is_finite() && regions.expand.x {
         bail!(content.span(), "cannot expand into infinite width");
@@ -170,7 +186,7 @@ fn layout_fragment_impl(
         regions,
         column,
         kind.into(),
-        None,
+        shapes,
     )
 }
 
@@ -232,6 +248,7 @@ pub fn layout_flow<'a>(
         Size::new(config.columns.width, regions.full),
         regions.expand.x,
         mode,
+        shapes.is_some_and(|shapes| !shapes.uniform_width()),
     )?;
 
     let mut work = Work::new(&children);
@@ -417,6 +434,11 @@ impl RegionShapes {
     /// The shape of the region with the given index.
     pub fn get(&self, index: usize) -> RegionShape {
         self.first.get(index).copied().unwrap_or(self.last)
+    }
+
+    /// Whether all regions have the same width.
+    fn uniform_width(&self) -> bool {
+        self.first.iter().all(|shape| shape.width == self.last.width)
     }
 }
 
