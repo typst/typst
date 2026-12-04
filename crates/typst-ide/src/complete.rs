@@ -5,9 +5,9 @@ use ecow::{EcoString, eco_format};
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 use typst::foundations::{
-    AsOutput, AutoValue, CastInfo, Func, Label, NoneValue, Output, ParamInfo, Repr,
-    SilentBindingGuard, StyleChain, Styles, Type, Value, WorldBindingExt, fields_on,
-    repr,
+    AsOutput, AutoValue, CastInfo, ClosureParamInfo, Func, Label, NoneValue, Output,
+    ParamInfo, Pattern, Repr, SilentBindingGuard, StyleChain, Styles, Type, Value,
+    WorldBindingExt, fields_on, repr,
 };
 use typst::layout::{Alignment, Dir};
 use typst::syntax::ast::AstNode;
@@ -602,8 +602,36 @@ fn param_value_completions(ctx: &mut CompletionContext, func: &Func, param: &Par
         ctx.snippet_completion("table", "table(\n  ${}\n),", "A table in a figure.");
     }
 
-    if let ParamInfo::Native(param) = param {
-        ctx.cast_completions(&param.input);
+    match param {
+        ParamInfo::Native(param) => ctx.cast_completions(&param.input),
+        ParamInfo::Closure(param) => {
+            let (ClosureParamInfo::Pos { hint, .. }
+            | ClosureParamInfo::Sink { hint, .. }
+            | ClosureParamInfo::Named { hint, .. }) = &param.v;
+            if let Some(hint) = hint {
+                hint_completions(ctx, hint);
+            }
+        }
+        ParamInfo::Plugin => {}
+    }
+}
+
+/// Add completions for the values a type hint accepts.
+///
+/// Selectors are skipped: they describe content, and completing the selector
+/// itself would insert the wrong kind of value.
+fn hint_completions(ctx: &mut CompletionContext, hint: &Pattern) {
+    match hint {
+        Pattern::Type(ty) => ctx.cast_completions(&CastInfo::Type(*ty)),
+        Pattern::Value(value) => {
+            ctx.value_completion_full(None, value, false, None, None);
+        }
+        Pattern::Selector(_) => {}
+        Pattern::Union(alternatives) => {
+            for alternative in alternatives {
+                hint_completions(ctx, alternative);
+            }
+        }
     }
 }
 
@@ -2114,6 +2142,16 @@ mod tests {
         let res = test(&world, -1);
         res.must_include(["foo"]);
         res.at("foo").must_have_detail("A useful function.");
+    }
+
+    #[test]
+    fn test_autocomplete_type_hint() {
+        let source =
+            "#let f(x is \"left\" | \"right\" | none, size is length: 1pt) = x\n";
+        test(format!("{source}#f()").as_str(), -2)
+            .must_include(["\"left\"", "\"right\"", "none"])
+            .must_exclude(["auto"]);
+        test(format!("{source}#f(size: )").as_str(), -2).must_include(["length"]);
     }
 
     #[test]
