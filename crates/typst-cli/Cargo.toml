@@ -21,6 +21,7 @@ doc = false
 typst = { workspace = true }
 typst-bundle = { workspace = true }
 typst-doc = { workspace = true }
+typst-epub = { workspace = true }
 typst-eval = { workspace = true }
 typst-layout = { workspace = true }
 typst-lint = { workspace = true }

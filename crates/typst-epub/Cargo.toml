@@ -1,0 +1,33 @@
+[package]
+name = "typst-epub"
+description = "EPUB exporter for Typst."
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = { workspace = true }
+edition = { workspace = true }
+homepage = { workspace = true }
+repository = { workspace = true }
+license = { workspace = true }
+categories = { workspace = true }
+keywords = { workspace = true }
+readme = { workspace = true }
+
+[dependencies]
+typst-bundle = { workspace = true }
+typst-html = { workspace = true }
+typst-library = { workspace = true }
+typst-macros = { workspace = true }
+typst-syntax = { workspace = true }
+typst-timing = { workspace = true }
+typst-utils = { workspace = true }
+ecow = { workspace = true }
+rustc-hash = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+typst = { workspace = true }
+typst-assets = { workspace = true, features = ["fonts"] }
+roxmltree = { workspace = true }
+
+[lints]
+workspace = true

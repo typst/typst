@@ -156,8 +156,14 @@ impl<'a> CssWriter<'a> {
         value.emit(self);
     }
 
-    fn write(&mut self, value: &str) {
+    /// Writes a raw string.
+    pub(crate) fn write(&mut self, value: &str) {
         self.buf.push_str(value);
+    }
+
+    /// Writes a number with four significant digits.
+    pub(crate) fn number(&mut self, value: f64) {
+        self.emit(Number(value));
     }
 
     fn write_fmt(&mut self, value: impl Display) {
@@ -303,7 +309,10 @@ pub trait ToCss {
     fn emit(&self, w: &mut CssWriter);
 
     /// Convert to a string.
-    fn to_css(&self, mut sink: impl WarningSink) -> EcoString {
+    fn to_css(&self, mut sink: impl WarningSink) -> EcoString
+    where
+        Self: Sized,
+    {
         let mut w = CssWriter::new(&mut sink);
         self.emit(&mut w);
         w.buf

@@ -19,6 +19,7 @@ readme = "README.md"
 typst = { path = "crates/typst", version = "0.15.1" }
 typst-bundle = { path = "crates/typst-bundle", version = "0.15.1" }
 typst-doc = { path = "crates/typst-doc", version = "0.15.1" }
+typst-epub = { path = "crates/typst-epub", version = "0.15.1" }
 typst-eval = { path = "crates/typst-eval", version = "0.15.1" }
 typst-html = { path = "crates/typst-html", version = "0.15.1" }
 typst-kit = { path = "crates/typst-kit", version = "0.15.1", default-features = false }

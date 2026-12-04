@@ -59,6 +59,16 @@ pub const FORMAT: Format = Format::new::<HtmlFormat>().with_feature(Feature::Htm
 /// future, we plan to give you the option of automatically emitting CSS, taking
 /// more of your existing set rules into account.
 ///
+/// Layout elements without a semantic HTML equivalent become `<div>` elements
+/// with inline styles: @align and @place use a single-column CSS grid, @stack
+/// uses a flexbox, @grid a CSS grid, @columns a multi-column layout, @pad
+/// padding, and @move, @rotate, @scale, and @skew CSS transforms. Shapes with
+/// content become boxes with a background, border, and padding. Shapes without
+/// content, polygons, curves, and lines other than full-width rules are laid
+/// out like in paged export and embedded as inline SVG, just like an
+/// @html.frame. The @h and @v functions produce empty elements of the given
+/// size. Fractional spacing has no HTML equivalent and becomes a space.
+///
 /// = Exporting as HTML <exporting-as-html>
 /// == Command Line <command-line>
 /// Pass `--format html` to the `compile` or `watch` subcommand or provide an

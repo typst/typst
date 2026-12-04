@@ -36,7 +36,7 @@ pub fn export(
                 BundleFile::Document(doc) => {
                     let link_resolver =
                         LateLinkResolver::new(Some(path), bundle.introspector.as_ref());
-                    export_document(doc, options, link_resolver.track())
+                    export_document(path, doc, options, link_resolver.track())
                 }
                 BundleFile::Asset(bytes) => Ok(bytes.clone()).into(),
             };
@@ -60,6 +60,7 @@ pub struct BundleOptions {
 
 /// Exports a single document.
 fn export_document(
+    path: &VirtualPath,
     doc: &BundleDocument,
     options: &BundleOptions,
     link_resolver: Tracked<LateLinkResolver>,
@@ -75,7 +76,8 @@ fn export_document(
             }
         },
         BundleDocument::Html(doc) => {
-            let options = options.html.resolve(doc.options().get::<HtmlFormat>());
+            let mut options = options.html.resolve(doc.options().get::<HtmlFormat>());
+            options.xhtml |= path.extension() == Some("xhtml");
             export_html(doc.root(), &options, link_resolver).into()
         }
     }

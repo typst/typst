@@ -54,6 +54,11 @@ pub struct Bundle {
     /// to each document iterating separately). They can introspect each other
     /// and all contribute to this one introspector.
     pub introspector: Arc<BundleIntrospector>,
+    /// Metadata for the bundle as a whole, from top-level `document` and
+    /// `text` set rules. Arguments of a `document` call describe only that
+    /// document. Formats that package the whole bundle into one file, like
+    /// EPUB, describe it with this.
+    pub info: DocumentInfo,
 }
 
 impl Output for Bundle {
@@ -174,9 +179,10 @@ fn bundle_impl(
     let styles = styles.to_map().outside();
     let styles = StyleChain::new(&styles);
 
+    let mut info = DocumentInfo::default();
     let arenas = Arenas::default();
     let children = (engine.library.routines.realize)(
-        RealizationKind::Bundle,
+        RealizationKind::Bundle { info: &mut info },
         &mut engine,
         &mut locator,
         &arenas,
@@ -225,6 +231,7 @@ fn bundle_impl(
     Ok(Bundle {
         files: Arc::new(files),
         introspector: Arc::new(introspector),
+        info,
     })
 }
 

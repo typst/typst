@@ -3356,6 +3356,7 @@ dependencies = [
  "typst-bundle",
  "typst-dev-assets",
  "typst-doc",
+ "typst-epub",
  "typst-eval",
  "typst-html",
  "typst-kit",
@@ -3425,6 +3426,25 @@ dependencies = [
  "unicode-segmentation",
  "unicode_names2",
  "unscanny",
+]
+
+[[package]]
+name = "typst-epub"
+version = "0.15.1"
+dependencies = [
+ "ecow",
+ "roxmltree 0.21.1",
+ "rustc-hash",
+ "typst",
+ "typst-assets",
+ "typst-bundle",
+ "typst-html",
+ "typst-library",
+ "typst-macros",
+ "typst-syntax",
+ "typst-timing",
+ "typst-utils",
+ "zip",
 ]
 
 [[package]]

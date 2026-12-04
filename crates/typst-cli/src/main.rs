@@ -5,6 +5,7 @@ mod completions;
 mod deps;
 mod doc;
 mod download;
+mod epub;
 mod eval;
 mod fmt;
 mod fonts;

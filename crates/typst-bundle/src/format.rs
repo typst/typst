@@ -111,6 +111,40 @@ pub fn register(rules: &mut NativeRuleMap) {
 /// usual scripting, styling, and introspection mechanisms. For more details,
 /// refer to the @document and @asset documentation.
 ///
+/// = E-books <e-books>
+/// Pass `--format epub` or an output path ending in `.epub` to package a
+/// bundle as an EPUB 3 e-book instead of writing a directory. The e-book's
+/// chapters are the bundle's HTML documents in their order of appearance.
+/// They must have the `.xhtml` extension, which makes Typst write them in the
+/// XML syntax of HTML that EPUB requires. All other documents and assets
+/// become resources that chapters can link to and embed.
+///
+/// The top-level `document` and `text` set rules describe the book: Its title,
+/// authors, description, keywords, date, and language go into the e-book's
+/// metadata. Typst generates the table of contents from the chapters'
+/// headings. A chapter's entry uses its title if it differs from the book's
+/// title, and its first heading otherwise. The e-book's identifier is derived
+/// from the title, authors, and language, so it stays the same when you
+/// rebuild the book.
+///
+/// ```typ
+/// #set document(title: [My Book], author: "Ada")
+/// #set text(lang: "en")
+///
+/// #document("intro.xhtml")[
+///   = Introduction
+///   ...
+/// ]
+///
+/// #document("method.xhtml")[
+///   = Method
+///   == Setup
+///   ...
+/// ]
+///
+/// #asset("style.css", "p { text-indent: 1em }")
+/// ```
+///
 /// = Introspection <introspection>
 /// Introspections always observe the full bundle rather than individual
 /// documents. For instance, querying for headings will give you all headings in

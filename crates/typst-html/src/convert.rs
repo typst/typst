@@ -4,8 +4,8 @@ use typst_library::engine::Engine;
 use typst_library::foundations::{Content, Packed, StyleChain, Target, TargetElem};
 use typst_library::introspection::{SplitLocator, TagElem};
 use typst_library::layout::{
-    Abs, Axes, BlockBody, BlockElem, BoxElem, HElem, PageNextElem, PageThisElem, Region,
-    Size,
+    Abs, Axes, Axis, BlockBody, BlockElem, BoxElem, HElem, PageNextElem, PageThisElem,
+    Region, Size, Spacing, VElem,
 };
 use typst_library::routines::Pair;
 use typst_library::text::{
@@ -15,6 +15,7 @@ use typst_library::text::{
 use typst_syntax::Span;
 use typst_utils::SliceExt;
 
+use crate::css::ToCss;
 use crate::fragment::{html_block_fragment, html_inline_fragment, html_math_fragment};
 use crate::{
     FrameElem, HtmlElem, HtmlElement, HtmlFrame, HtmlNode, attr, css, property, tag,
@@ -109,11 +110,10 @@ fn handle(
             elem.text.clone()
         };
         handle_text(converter, text, elem.span());
-    } else if let Some(elem) = child.to_packed::<HElem>()
-        && elem.amount.is_zero()
-    {
-        // Nothing to do for zero-sized spacing. This is sometimes used to
-        // destruct spaces, e.g. in footnotes. See [`HElem::hole`].
+    } else if let Some(elem) = child.to_packed::<HElem>() {
+        handle_spacing(converter, elem.amount, Axis::X, elem.span());
+    } else if let Some(elem) = child.to_packed::<VElem>() {
+        handle_spacing(converter, elem.amount, Axis::Y, elem.span());
     } else if let Some(elem) = child.to_packed::<LinebreakElem>() {
         converter.push(match converter.whitespace {
             Whitespace::Normal => HtmlElement::new(tag::br).spanned(elem.span()).into(),
@@ -339,6 +339,50 @@ fn handle_text(converter: &mut Converter, text: EcoString, span: Span) {
     }
 }
 
+/// Emits horizontal or vertical spacing as an empty, sized element.
+fn handle_spacing(converter: &mut Converter, amount: Spacing, axis: Axis, span: Span) {
+    // Nothing to do for zero-sized spacing. This is sometimes used to destruct
+    // spaces, e.g. in footnotes. See [`HElem::hole`].
+    if amount.is_zero() {
+        return;
+    }
+
+    let Spacing::Rel(rel) = amount else {
+        // Fractional spacing distributes the remaining space of a line or
+        // region, which HTML does not have. A space keeps the words apart.
+        converter.engine.sink.warn(warning!(
+            span,
+            "fractional spacing was replaced by a space during HTML export",
+        ));
+        if axis == Axis::X {
+            handle_text(converter, " ".into(), span);
+        }
+        return;
+    };
+
+    // Widths and heights can't be negative, but margins can.
+    let negative =
+        rel.rel.get() < 0.0 || rel.abs.abs < Abs::zero() || rel.abs.em.get() < 0.0;
+    let size = rel.to_css(());
+    let element = match (axis, negative) {
+        (Axis::X, false) => HtmlElement::new(tag::span).with_css(
+            css::Properties::new()
+                .with("display", "inline-block")
+                .with("width", size),
+        ),
+        (Axis::X, true) => HtmlElement::new(tag::span).with_css(
+            css::Properties::new()
+                .with("display", "inline-block")
+                .with("margin-inline-start", size),
+        ),
+        (Axis::Y, false) => HtmlElement::new(tag::div)
+            .with_css(css::Properties::new().with("height", size)),
+        (Axis::Y, true) => HtmlElement::new(tag::div)
+            .with_css(css::Properties::new().with("margin-top", size)),
+    };
+    converter.push(element.spanned(span));
+}
+
 /// Processes a box element.
 fn handle_box(
     converter: &mut Converter,
@@ -448,6 +492,17 @@ fn handle_block(
 /// Configures the `display` property of the HTML node (if it is an element or
 /// frame).
 fn make_block_level(node: &mut HtmlNode) -> Result<(), Unblockable> {
+    // Flex and grid containers from Typst's layout elements are block-level
+    // already and must keep their `display`.
+    if let HtmlNode::Element(element) = node
+        && element
+            .css
+            .iter()
+            .any(|p| p.name == "display" && matches!(p.value.as_str(), "flex" | "grid"))
+    {
+        return Ok(());
+    }
+
     let default = match node {
         // A math element's default display property depends on its `display`
         // attribute.
