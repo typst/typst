@@ -587,6 +587,9 @@ fn create_construct_impl(element: &Elem) -> TokenStream {
             quote! { #ident }
         } else if field.synthesized {
             quote! { #ident: None }
+        } else if field.internal && field.parse.is_none() {
+            // Internal fields aren't parsed from the arguments.
+            quote! { #ident: #foundations::Settable::new() }
         } else {
             quote! { #ident: #foundations::Settable::from(#ident) }
         }
