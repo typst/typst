@@ -1077,6 +1077,8 @@ bf0c332e45eaa838594d01282241035d locate-element-selector
 dfa356f7c65d8887283f0107794a14e2 locate-position
 0341bd53f44135549d0c55af94d46f0b locate-position-trailing-tag
 3016ea349df9cda4be3d66531c291848 locate-start-of-par
+650e231bdfd4aa05695e4fd4771da1e7 log-context-iterations
+004403f56c5d035e22f1006d9ad45f14 log-memoized-cache-hit
 f19d3d24359afc6cee70844c2582df6e logical-children-tags-underline-around-place
 efd3b50585458f60d2bd4c66ab122d2b long-scripts
 d30c06d955eee801a19dbc31979d3a7b loop-break-join-in-first-arg

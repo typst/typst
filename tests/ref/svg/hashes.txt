@@ -1071,6 +1071,8 @@ b62dfece4173fa65a1ac9539887572ee locate-between-pages
 2095a117f6e033400374c6670f123a19 locate-position
 31999f6831feebed5c6a4a514e6f5a60 locate-position-trailing-tag
 448b9200e23c48021b9ed9093f987e1d locate-start-of-par
+ea022abb81b6f73d2f3b8b6ddfe75263 log-context-iterations
+818db8fb6174d93ed87f86e5b8ac3a75 log-memoized-cache-hit
 e87631d37d9431ed4f8235fbb5f6ffe8 logical-children-tags-underline-around-place
 8e84436bb89acb170da1ef6a652a3fed long-scripts
 94968e05e45e0cefadd6f7b38909b590 loop-break-join-in-first-arg

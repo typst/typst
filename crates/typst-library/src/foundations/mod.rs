@@ -82,9 +82,9 @@ pub use {
 
 use comemo::{Track, TrackedMut};
 use ecow::EcoString;
-use typst_syntax::{RootedPath, Spanned, SyntaxMode};
+use typst_syntax::{RootedPath, Span, Spanned, SyntaxMode};
 
-use crate::diag::{SourceResult, StrResult, bail};
+use crate::diag::{SourceDiagnostic, SourceResult, StrResult, bail};
 use crate::engine::Engine;
 use crate::introspection::EmptyIntrospector;
 use crate::routines::SpanMode;
@@ -115,6 +115,8 @@ pub(super) fn define(global: &mut Scope, inputs: Dict) {
     global.define_type::<RootedPath>();
     global.define_func::<repr::repr>();
     global.define_func::<panic>();
+    global.define_func::<log>();
+    global.define_func::<warn>();
     global.define_func::<assert>();
     global.define_func::<eval>();
     global.define_func::<plugin>();
@@ -143,17 +145,84 @@ pub fn panic(
     let mut msg = EcoString::from("panicked");
     if !values.is_empty() {
         msg.push_str(" with: ");
-        for (i, value) in values.iter().enumerate() {
-            if i > 0 {
-                msg.push_str(", ");
-            }
-            match value {
-                Value::Str(s) => msg.push_str(s),
-                _ => msg.push_str(&value.repr()),
-            }
-        }
+        msg.push_str(&display_values(&values));
     }
     Err(msg)
+}
+
+/// Prints a message while compiling, without adding anything to the document.
+///
+/// Arguments are displayed like those of @panic: strings as they are, other
+/// values with `repr`, separated by commas. The message is shown as a note
+/// alongside warnings and errors, for instance in the terminal when compiling
+/// with the CLI.
+///
+/// A call shows the same message only once, no matter how often it runs. To
+/// see every iteration of a loop, include something that changes, like the
+/// loop variable. Messages from `log` calls inside packages are hidden by
+/// default in the CLI. Pass `--logs all` to show them or `--logs none` to hide
+/// all messages.
+///
+/// = Example <example>
+/// The code below prints `fib, 3`, `fib, 2`, `fib, 1`, and `fib, 0`. Although
+/// `fib(1)` is called twice, `fib, 1` is printed once.
+/// ```typ
+/// #let fib(n) = {
+///   log("fib", n)
+///   if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+/// }
+/// #fib(3)
+/// ```
+#[func(since = "unreleased", keywords = ["print", "debug", "trace"])]
+pub fn log(
+    engine: &mut Engine,
+    span: Span,
+    /// The values to display to the user.
+    #[variadic]
+    values: Vec<Value>,
+) -> NoneValue {
+    engine.sink.warn(SourceDiagnostic::info(span, display_values(&values)));
+    NoneValue
+}
+
+/// Emits a warning while compiling, without adding anything to the document.
+///
+/// Arguments are displayed like those of @log. Use this to tell the users of a
+/// template or package about a problem that does not stop compilation. Unlike
+/// messages from @log, warnings from packages are always shown. A call shows
+/// the same warning only once, no matter how often it runs.
+///
+/// = Example <example>
+/// The code below produces the warning `image missing, using placeholder`.
+/// ```typ
+/// #warn("image missing, using placeholder")
+/// ```
+#[func(since = "unreleased", keywords = ["warning"])]
+pub fn warn(
+    engine: &mut Engine,
+    span: Span,
+    /// The values to display to the user.
+    #[variadic]
+    values: Vec<Value>,
+) -> NoneValue {
+    engine.sink.warn(SourceDiagnostic::warning(span, display_values(&values)));
+    NoneValue
+}
+
+/// Joins values for display to the user: strings as they are, everything
+/// else with `repr`.
+fn display_values(values: &[Value]) -> EcoString {
+    let mut msg = EcoString::new();
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 {
+            msg.push_str(", ");
+        }
+        match value {
+            Value::Str(s) => msg.push_str(s),
+            _ => msg.push_str(&value.repr()),
+        }
+    }
+    msg
 }
 
 /// Ensures that a condition is fulfilled.
