@@ -16,11 +16,16 @@ use crate::text::TextElem;
 /// ```
 ///
 /// = #short-or-long[Predefined][Predefined Operators] <predefined>
-/// Typst predefines the operators `arccos`, `arcsin`, `arctan`, `arg`, `cos`,
-/// `cosh`, `cot`, `coth`, `csc`, `csch`, `ctg`, `deg`, `det`, `dim`, `exp`,
-/// `gcd`, `lcm`, `hom`, `id`, `im`, `inf`, `ker`, `lg`, `lim`, `liminf`,
-/// `limsup`, `ln`, `log`, `max`, `min`, `mod`, `Pr`, `sec`, `sech`, `sin`,
-/// `sinc`, `sinh`, `sup`, `tan`, `tanh`, `tg` and `tr`.
+/// Typst predefines the operators `arccos`, `arcsin`, `arctan`, `arg`,
+/// `argmax`, `argmin`, `cos`, `cosh`, `cot`, `coth`, `csc`, `csch`, `ctg`,
+/// `deg`, `det`, `dim`, `exp`, `gcd`, `lcm`, `hom`, `id`, `im`, `inf`, `ker`,
+/// `lg`, `lim`, `liminf`, `limsup`, `ln`, `log`, `max`, `min`, `mod`, `Pr`,
+/// `sec`, `sech`, `sgn`, `sin`, `sinc`, `sinh`, `span`, `sup`, `tan`, `tanh`,
+/// `tg` and `tr`.
+///
+/// ```example
+/// $ argmin_(x in RR) f(x) quad sgn(x) quad span(v_1, v_2) $
+/// ```
 #[elem(title = "Text Operator", since = "forever", Mathy)]
 pub struct OpElem {
     /// The operator's text.
@@ -65,6 +70,8 @@ ops! {
     arcsin,
     arctan,
     arg,
+    argmax: "arg max" (limits),
+    argmin: "arg min" (limits),
     cos,
     cosh,
     cot,
@@ -95,9 +102,11 @@ ops! {
     Pr (limits),
     sec,
     sech,
+    sgn,
     sin,
     sinc,
     sinh,
+    span,
     sup (limits),
     tan,
     tanh,

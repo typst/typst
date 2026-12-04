@@ -317,6 +317,7 @@ b9541091c460527350cb08b2057e87c9 math-multiline-no-trailing-linebreak
 7eb5e7ad5f82a26af9f5bf3165313d7d math-op-font
 98f197a1c918c52ecadc23af721f3889 math-op-large-stretch
 6c28ad1aaa805054e6211835b0b38d76 math-op-predefined
+b025e6ec3426bfa56edf4850dd3745a8 math-op-predefined-new
 eee3664435e2ca7f84a317f9b71776a7 math-op-scripts-vs-limits
 2233ef48eeda5a6def4abb38380eb040 math-op-set-font
 b0780d055fee7ed809be0333b4a649b8 math-op-stretch-relative

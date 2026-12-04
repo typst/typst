@@ -1331,6 +1331,7 @@ e68b43430148020fa8fad4b402523609 math-non-math-content
 3d2e256350a6abd18c8e2593bc92c74e math-op-font
 6190ab00e996183a67f359fdd06fce7d math-op-large-stretch
 cf5d9ea5c6c439ad0016d8d172467ee9 math-op-predefined
+ffce2125d854dfe5a67ae773c8c115da math-op-predefined-new
 78589b8644adfc7399ddeed398d518a1 math-op-scripts-vs-limits
 62c4462b8fa36afac06cb7d31e5eee73 math-op-set-font
 b6c070c80eb2e707fcdd35bc21036300 math-op-stretch-relative

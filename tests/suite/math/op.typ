@@ -63,3 +63,9 @@ $ colim_(x -> 0) inline(colim_(x -> 0)) $
 // Test that math.op's large class setting doesn't affect relative stretch
 // resolution.
 $ op(stretch(|, size: #300%)) stretch(|, size: #300%) $
+
+--- math-op-predefined-new paged html ---
+// Test the predefined operators `argmin`, `argmax`, `sgn`, and `span`.
+$ argmin_(x in RR) f(x) \
+  argmax_x g(x) \
+  sgn(x) quad span(v_1, v_2) $
