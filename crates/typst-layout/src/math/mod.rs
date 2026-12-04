@@ -19,7 +19,8 @@ use typst_library::foundations::{NativeElement, Packed, Resolve, Style, StyleCha
 use typst_library::introspection::{Counter, Locator};
 use typst_library::layout::{
     Abs, AlignElem, Axes, BlockElem, Em, FixedAlignment, Fragment, Frame, InlineItem,
-    OuterHAlignment, Point, Region, Regions, Size, SpecificAlignment, VAlignment,
+    OuterHAlignment, Point, Region, Regions, Size, Spacing, SpecificAlignment,
+    VAlignment,
 };
 use typst_library::math::ir::{
     BoxItem, ExternalItem, MathComponent, MathItem, MathKind, MathProperties, MathmlItem,
@@ -472,8 +473,13 @@ fn layout_realized(
     // Handle non-component items first.
     let comp = match item {
         MathItem::Component(comp) => comp,
-        MathItem::Spacing(amount, font_size, _) => {
-            ctx.push(MathFragment::Space(amount.at(*font_size)));
+        MathItem::Spacing(Spacing::Rel(rel), font_size, _) => {
+            let width = rel.map(|len| len.at(*font_size)).relative_to(ctx.region.size.x);
+            ctx.push(MathFragment::Space(width));
+            return Ok(());
+        }
+        MathItem::Spacing(Spacing::Fr(fr), _, _) => {
+            ctx.push(MathFragment::Fractional(*fr));
             return Ok(());
         }
         MathItem::Space => {

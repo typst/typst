@@ -16,9 +16,7 @@ use crate::foundations::{
     Content, Packed, Style, StyleChain, Styles, SymbolElem, TargetElem,
 };
 use crate::introspection::{Locator, SplitLocator, TagElem};
-use crate::layout::{
-    Abs, Axes, BoxElem, FixedAlignment, HElem, Ratio, Rel, Spacing, VAlignment,
-};
+use crate::layout::{Abs, Axes, BoxElem, FixedAlignment, HElem, Ratio, Rel, VAlignment};
 use crate::math::*;
 use crate::routines::{Arenas, RealizationKind};
 use crate::text::{
@@ -266,15 +264,11 @@ fn resolve_h(
     ctx: &mut MathResolver,
     styles: StyleChain,
 ) -> SourceResult<()> {
-    if let Spacing::Rel(rel) = elem.amount
-        && rel.rel.is_zero()
-    {
-        ctx.push(MathItem::Spacing(
-            rel.abs,
-            styles.resolve(TextElem::size),
-            elem.weak.get(styles),
-        ));
-    }
+    ctx.push(MathItem::Spacing(
+        elem.amount,
+        styles.resolve(TextElem::size),
+        elem.weak.get(styles),
+    ));
     Ok(())
 }
 

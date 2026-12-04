@@ -371,6 +371,7 @@ d4d7604e73bd76cc88013dce4e9afdce math-size-space
 d9a5c0ae5eb442b41b7ed07698002c4b math-spacing-kept-spaces
 72400e9d121d9fc17948d7b80cf63569 math-spacing-negative
 f7cca3e66654f43d3afd02c3460bb173 math-spacing-predefined
+1d99255881940e690f055d4467149903 math-spacing-relative
 5c49dd261cb993372d3cc18408fbc6bd math-spacing-script
 dc6a1c6b3f44418c88104875348b88c8 math-spacing-set-comprehension
 e18b3943d13f77392f5257fc96e25456 math-spacing-weak

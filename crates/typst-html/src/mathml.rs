@@ -7,7 +7,7 @@ use typst_library::diag::{SourceResult, warning};
 use typst_library::engine::Engine;
 use typst_library::foundations::{Content, NativeElement, Smart, StyleChain, StyledElem};
 use typst_library::introspection::TagElem;
-use typst_library::layout::{Axis, Em, FixedAlignment};
+use typst_library::layout::{Axis, Em, FixedAlignment, Spacing};
 use typst_library::math::ir::{
     AccentItem, FencedItem, FractionItem, GlyphItem, MathItem, MathKind, MathProperties,
     MathmlItem, MultilineBaseline, MultilineItem, NumberItem, PRIME_CHAR, Position,
@@ -496,7 +496,7 @@ fn handle_realized(
     // Handle non-component items first.
     let comp = match item {
         MathItem::Component(comp) => comp,
-        MathItem::Spacing(amount, _, _) => {
+        MathItem::Spacing(Spacing::Rel(amount), _, _) => {
             ctx.push(
                 HtmlElem::new(tag::mspace)
                     .with_attr(attr::width, amount.to_css(()))
@@ -504,6 +504,8 @@ fn handle_realized(
             );
             return Ok(());
         }
+        // MathML has no fractional spacing.
+        MathItem::Spacing(Spacing::Fr(_), _, _) => return Ok(()),
         MathItem::Space => {
             // We hard-code the space width as `(4/18)em`.
             ctx.push(

@@ -1400,10 +1400,13 @@ bfaa2e913612d3538675251b266a07a8 math-size-math-content-3
 caad1d7cc0c16bb9aa969fc9596b7568 math-size-space
 06b0fca41d192b64e271eacb81307761 math-spacing-basic
 47bdad202cefceff36855fb5cad7f649 math-spacing-decorated
+31ba19f244bb515e0630daba6004c1a9 math-spacing-fractional
+9caa611416358f9a475f902a3c46e929 math-spacing-fractional-weak
 13bd58d85159472356f896331d226d9f math-spacing-ignorant
 5e1a288daac6e005ae700a7401289e25 math-spacing-kept-spaces
 9a0bd2c128a5aefc774b93885af41e26 math-spacing-negative
 861f3083bc00af8024a3e3e56b66a91d math-spacing-predefined
+2dde2752e3a34e1280861441d733ac22 math-spacing-relative
 09bc75646983285fdaadfa3d265c2e4b math-spacing-script
 0a883d32db55615d3db0ee44269fa132 math-spacing-set-comprehension
 990242d2574b2cd59e6647140472812b math-spacing-weak

@@ -200,6 +200,22 @@ impl MathFragmentsExt for MathRun {
 
         let mut iter = self.into_iter().peekable();
         while let Some(fragment) = iter.next() {
+            if let MathFragment::Fractional(fr) = fragment {
+                if !empty {
+                    let mut frame_prev =
+                        std::mem::replace(&mut frame, Frame::soft(Size::zero()));
+                    finalize_frame(&mut frame_prev, x, ascent, descent);
+                    items.push(InlineItem::Frame(frame_prev));
+                    empty = true;
+                    x = Abs::zero();
+                    ascent = Abs::zero();
+                    descent = Abs::zero();
+                }
+                items.push(InlineItem::Fractional(fr));
+                space_is_visible = false;
+                continue;
+            }
+
             if space_is_visible && is_space(&fragment) {
                 items.push(InlineItem::Space(fragment.width(), true));
                 continue;

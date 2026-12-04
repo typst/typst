@@ -215,6 +215,8 @@ pub enum InlineItem {
     Space(Abs, bool),
     /// Layouted inline-level content.
     Frame(Frame),
+    /// Fractional spacing between other items.
+    Fractional(Fr),
 }
 
 /// A block-level container.
