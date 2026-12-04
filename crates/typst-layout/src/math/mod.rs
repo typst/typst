@@ -192,8 +192,13 @@ pub fn layout_equation_block(
         |builder: &MathRunFrameBuilder| builder.frames.is_empty() && region_count > 1;
     let frames = match numbers {
         EquationNumbers::Whole(number) => {
-            let number =
-                crate::layout_frame(engine, &number, locator.next(&()), number_styles, pod)?;
+            let number = crate::layout_frame(
+                engine,
+                &number,
+                locator.next(&()),
+                number_styles,
+                pod,
+            )?;
             equation_builders
                 .into_iter()
                 .map(|builder| {
@@ -212,7 +217,13 @@ pub fn layout_equation_block(
                     number
                         .map(|number| {
                             let locator = locator.next(&i);
-                            crate::layout_frame(engine, &number, locator, number_styles, pod)
+                            crate::layout_frame(
+                                engine,
+                                &number,
+                                locator,
+                                number_styles,
+                                pod,
+                            )
                         })
                         .transpose()
                 })

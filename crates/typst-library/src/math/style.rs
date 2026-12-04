@@ -2,9 +2,7 @@ use codex::styling::MathVariant;
 use smallvec::smallvec;
 use typst_utils::LazyHash;
 
-use crate::foundations::{
-    Cast, Content, Smart, Style, StyleChain, Styles, elem, func,
-};
+use crate::foundations::{Cast, Content, Smart, Style, StyleChain, Styles, elem, func};
 use crate::math::{EquationElem, Mathy};
 use crate::text::{FontFeatures, FontList, Tag, TextElem};
 
