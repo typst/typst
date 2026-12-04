@@ -355,3 +355,54 @@ $.block)
 #assert(not $$.block)
 #assert(not $ $.block)
 #assert(not $x \ $.block)
+
+--- math-equation-weight-auto paged ---
+// Test that equations follow the surrounding weight with `auto`.
+#let demo = [
+  #heading(outlined: false)[Heading $a + b$]
+  Text $a + b$, *strong $a + b$*
+]
+#demo
+#set math.equation(weight: auto)
+#demo
+
+--- math-equation-weight-absolute paged ---
+// Test that an absolute weight ignores the surroundings, except for strong.
+#set math.equation(weight: "bold")
+#heading(outlined: false)[Heading $a + b$]
+Text $a + b$, *strong $a + b$*
+
+--- issue-5385-math-equation-weight-show-set paged ---
+// Test that a weight set through a show-set rule takes precedence.
+#set math.equation(weight: auto)
+#show math.equation: set text(weight: "regular")
+#heading(outlined: false)[Heading $a + b$]
+Text $a + b$
+
+--- math-equation-text-font paged ---
+// Test that text within equations can use the text font, while letters,
+// numbers, and operators keep the math font.
+#set page(width: auto)
+#set math.equation(numbering: "(1)")
+#let demo = $ "profit" = sum_i x_i + sin 2 quad "if" #[margin] > 0, #box[box] $
+#demo
+#set math.equation(text-font: auto)
+#demo
+
+--- math-equation-text-font-custom paged ---
+// Test a custom text font, which keeps the weight of the surroundings.
+#set math.equation(text-font: "DejaVu Sans")
+#heading(outlined: false)[Heading $"profit" + x$]
+Text $"profit" + x$, *strong $"profit" + x$*
+
+--- math-equation-text-font-nested paged ---
+// Test that nested equations resolve the text font of the outer equation.
+#set math.equation(text-font: auto)
+$ "outer" + #box[box $"inner" + x$] $
+
+--- issue-8732-math-equation-text-font-fallback paged ---
+// Test that math falls back to the text font before other fonts.
+#set text(font: ("Libertinus Serif", "Noto Serif CJK JP"))
+骨直 $骨 直 + "骨直"$
+#set math.equation(text-font: auto)
+骨直 $骨 直 + "骨直"$

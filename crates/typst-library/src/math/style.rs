@@ -2,9 +2,9 @@ use codex::styling::MathVariant;
 use smallvec::smallvec;
 use typst_utils::LazyHash;
 
-use crate::foundations::{Cast, Content, Style, StyleChain, func};
+use crate::foundations::{Cast, Content, Style, StyleChain, Styles, func};
 use crate::math::EquationElem;
-use crate::text::{FontFeatures, Tag, TextElem};
+use crate::text::{FontFeatures, FontList, Tag, TextElem};
 
 /// Bold font style in math.
 ///
@@ -297,6 +297,19 @@ pub fn style_dtls() -> LazyHash<Style> {
     TextElem::features
         .set(FontFeatures(smallvec![(Tag::from_bytes(b"dtls"), 1)]))
         .wrap()
+}
+
+/// Styles text within an equation with the text font, if the equation has
+/// one.
+///
+/// The equation's fonts remain as fallback.
+pub fn style_text(styles: StyleChain) -> Option<Styles> {
+    let text = styles.get_ref(EquationElem::text_style).as_ref()?;
+    let fonts = text.font.into_iter().chain(styles.get_ref(TextElem::font));
+    let mut out = Styles::new();
+    out.set(TextElem::font, FontList(fonts.cloned().collect()));
+    out.set(TextElem::weight, text.weight);
+    Some(out)
 }
 
 /// Styles something as cramped.

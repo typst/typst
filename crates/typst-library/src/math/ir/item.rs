@@ -751,7 +751,7 @@ pub struct AccentItem<'a> {
     pub accent: MathItem<'a>,
     /// Whether this is a top or bottom accent.
     pub position: Position,
-    /// Whether dotless styles have been added.
+    /// Whether the base may use dotless variants of i and j.
     pub dotless: bool,
     /// Whether the item's width should include the accent's width.
     ///

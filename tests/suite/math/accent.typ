@@ -59,8 +59,7 @@ $hat(i), hat(i, dotless: #false), accent(j, tilde), accent(j, tilde, dotless: #f
 $ hat(i) $
 
 --- math-accent-dotless-greedy paged html ---
-// Currently the dotless style propagates to everything in the accent's base,
-// even though it shouldn't.
+// Test that dots which don't raise the accent are kept, e.g. in subscripts.
 $ arrow(P_(c, i dot j) P_(1, i) j) \
   arrow(P_(c, i dot j) P_(1, i) j, dotless: #false) $
 
@@ -161,3 +160,11 @@ $accent(A, std.emoji.arrow.l.r)$
 
 // Error: 13-47 expected exactly one character
 $accent(A, #symbol("\u{2194}\u{fe0e}\u{fe0f}"))$
+
+--- issue-7243-math-accent-dotless-overzealous paged html ---
+// Test that i and j only become dotless where their dots would raise the
+// accent.
+$ hat(i, dotless: #false) quad hat(i) quad arrow(A i, dotless: #false)
+  quad arrow(A i) quad dash(A_i (x)) \
+  hat(x i) quad hat(i_1) quad hat(hat(j)) quad
+  hat(accent(i, dot, dotless: #false)) $

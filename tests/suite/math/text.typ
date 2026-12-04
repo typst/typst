@@ -24,7 +24,8 @@ $bird "or" 🐦‍⬛$
 #show math.equation: set text(font: "Noto Color Emoji")
 #bird or 🐦‍⬛
 // Warning: 1-16 font family is not designed for math: Noto Color Emoji
-// Hint: 1-16 rendering may be poor
+// Hint: 1-16 the math layout constants are taken from the first font in the list without `covers`
+// Hint: 1-16 rendering may be poor, add a math font such as New Computer Modern Math to the font list
 $bird "or" 🐦‍⬛$
 
 --- math-text-styled-num paged html ---
@@ -61,7 +62,8 @@ $ cal(P)_i (X) * cal(C)_1 $
 --- math-font-warning paged ---
 #show math.equation: set text(font: "Libertinus Serif")
 // Warning: 1-14 font family is not designed for math: Libertinus Serif
-// Hint: 1-14 rendering may be poor
+// Hint: 1-14 the math layout constants are taken from the first font in the list without `covers`
+// Hint: 1-14 rendering may be poor, add a math font such as New Computer Modern Math to the font list
 $ x + y = z $
 
 --- math-font-error paged ---
@@ -70,10 +72,18 @@ $ x + y = z $
 // Error: 1-39 no font could be found
 $ brace.stroked.l -1 brace.stroked.r $
 
---- math-font-fallback-class paged html ---
+--- math-font-fallback-class paged ---
 // Test that math class is preserved even when the result is a tofu.
 #show math.equation: set text(font: "Garamond-Math", fallback: false)
+// Warning: 3-18 no font could render "⦃" (U+2983)
+// Hint: 3-18 font fallback is disabled, enabling it might help
+// Warning: 22-37 no font could render "⦄" (U+2984)
+// Hint: 22-37 font fallback is disabled, enabling it might help
 $ brace.stroked.l -1 brace.stroked.r $
+// Warning: 6-21 no font could render "⦃" (U+2983)
+// Hint: 6-21 font fallback is disabled, enabling it might help
+// Warning: 25-40 no font could render "⦄" (U+2984)
+// Hint: 25-40 font fallback is disabled, enabling it might help
 $ lr(brace.stroked.l -1 brace.stroked.r) $
 
 --- math-optical-size-nested-scripts paged html ---
@@ -137,3 +147,30 @@ $ "..." $
 --- issue-8261-string-as-non-numeric paged html ---
 // Testing that various "bogus" strings produce `<mtext>` in MathML, not `<mn>`
 $ "1..1" ".1.1" "1.1." "1..1..1" "1.1.1" ".." $
+
+--- math-font-tofu-warning paged ---
+// Test that characters no font can render are reported in math.
+// Warning: 3-4 no font could render "ዲ" (U+12F2)
+// Hint: 3-4 add a font that covers these characters to the font list
+// Warning: 7-8 no font could render "ዲ" (U+12F2)
+// Hint: 7-8 add a font that covers these characters to the font list
+// Warning: 9-10 no font could render "ሞ" (U+121E)
+// Hint: 9-10 add a font that covers these characters to the font list
+// Warning: 11-12 no font could render "ዲ" (U+12F2)
+// Hint: 11-12 add a font that covers these characters to the font list
+// Warning: 15-18 no font could render "ሞ" (U+121E)
+// Hint: 15-18 add a font that covers these characters to the font list
+$ ዲ + ዲ ሞ_ዲ + "ሞ" + 1 $
+
+--- issue-6737-math-font-constants paged ---
+// Test that a math font provides the math constants if the first font without
+// `covers` is not designed for math.
+#show math.equation: set text(font: (
+  (name: "New Computer Modern Math", covers: regex("[^文]")),
+  "Noto Serif CJK SC",
+))
+$ f := cases(x, y) quad x^2_i/2 = 文 $
+#show math.equation: set text(
+  font: ("Libertinus Serif", "New Computer Modern Math"),
+)
+$ f := cases(x, y) quad x^2_i/2 $

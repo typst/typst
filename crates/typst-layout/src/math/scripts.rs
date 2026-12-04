@@ -81,6 +81,7 @@ pub fn layout_primes(
     else {
         return Ok(());
     };
+    ctx.record_tofu(&prime, styles, props.span);
     let prime = MathFragment::from(prime).into_frame();
     let width = prime.width() * (item.count + 1) as f64 / 2.0;
     let mut frame = Frame::soft(Size::new(width, prime.height()));

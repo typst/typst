@@ -372,17 +372,11 @@ fn resolve_accent<'a>(
     let accent = elem.accent;
     let position = if accent.is_bottom() { Position::Below } else { Position::Above };
 
-    let mut new_styles = Styles::new();
-    if position == Position::Above {
-        new_styles.apply(style_cramped().into());
-
-        // Try to replace the base glyph with its dotless variant.
-        if elem.dotless.get(styles) {
-            new_styles.apply(style_dtls().into());
-        }
-    }
-
-    let base_styles = ctx.chain_styles(styles, new_styles);
+    let base_styles = if position == Position::Above {
+        ctx.chain_styles(styles, style_cramped())
+    } else {
+        styles
+    };
     let base = ctx.resolve_into_item(&elem.base, base_styles)?;
 
     let accent = ctx.store(SymbolElem::packed(accent.0).spanned(elem.span()));
@@ -1212,6 +1206,12 @@ fn resolve_op<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
+    // Operators keep the equation's font, even if text uses another one.
+    let styles = if styles.get_ref(EquationElem::text_style).is_some() {
+        ctx.chain_styles(styles, EquationElem::text_style.set(None).wrap())
+    } else {
+        styles
+    };
     let mut item = ctx.resolve_into_item(&elem.text, styles)?;
     item.set_class(MathClass::Large);
     item.set_limits(if elem.limits.get(styles) {

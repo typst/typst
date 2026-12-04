@@ -25,11 +25,11 @@ use typst_library::math::ir::{
     BoxItem, ExternalItem, MathComponent, MathItem, MathKind, MathProperties, MathmlItem,
     resolve_equation,
 };
-use typst_library::math::{EquationElem, families};
+use typst_library::math::{EquationElem, base_families, style_text};
 use typst_library::model::ParElem;
 use typst_library::routines::Arenas;
 use typst_library::text::{
-    Font, FontFlags, FontInstance, TextEdgeBounds, TextElem, variant,
+    Font, FontFamily, FontFlags, FontInstance, TextEdgeBounds, TextElem, variant,
 };
 use typst_syntax::Span;
 use typst_utils::{LazyHash, Numeric};
@@ -38,13 +38,14 @@ use self::accent::layout_accent;
 use self::cancel::layout_cancel;
 use self::fenced::layout_fenced;
 use self::fraction::{layout_fraction, layout_skewed_fraction};
-use self::fragment::{FrameFragment, MathFragment};
+use self::fragment::{FrameFragment, GlyphFragment, MathFragment};
 use self::line::layout_line;
 use self::radical::layout_radical;
 use self::run::{MathFragmentsExt, MathRun, MathRunFrameBuilder, layout_multiline};
 use self::scripts::{layout_primes, layout_scripts};
 use self::table::layout_table;
 use self::text::{layout_glyph, layout_number, layout_text};
+use crate::inline::{Tofu, warn_tofus};
 
 /// Layout an inline equation (in a paragraph).
 #[typst_macros::time(span = elem.span())]
@@ -73,6 +74,7 @@ pub fn layout_equation_inline(
     } else {
         vec![InlineItem::Frame(ctx.layout_into_fragment(&item, styles)?.into_frame())]
     };
+    ctx.finish();
 
     // An empty equation should have a height, so we still create a frame
     // (which is then resized in the loop).
@@ -133,6 +135,7 @@ pub fn layout_equation_block(
     } else {
         ctx.layout_into_fragments(&item, styles)?.into_frame().into()
     };
+    ctx.finish();
     let width = full_equation_builder.size.x;
 
     let equation_builders = if styles.get(BlockElem::breakable) {
@@ -214,7 +217,14 @@ pub fn layout_equation_block(
         .display_at(engine, elem.location().unwrap(), styles, numbering, span)?
         .spanned(span);
     let mut locator = locator.split();
-    let number = crate::layout_frame(engine, &counter, locator.next(&()), styles, pod)?;
+    let text_styles = style_text(styles).unwrap_or_default();
+    let number = crate::layout_frame(
+        engine,
+        &counter,
+        locator.next(&()),
+        styles.chain(&text_styles),
+        pod,
+    )?;
 
     static NUMBER_GUTTER: Em = Em::new(0.5);
     let full_number_width = number.width() + NUMBER_GUTTER.resolve(styles);
@@ -368,6 +378,12 @@ struct MathContext<'v, 'e> {
     // Mutable.
     fonts_stack: Vec<FontInstance>,
     fragments: MathRun,
+    tofus: Vec<Tofu>,
+    /// Whether to use dotless variants of i and j, for the base of a top
+    /// accent.
+    dotless: bool,
+    /// How many glyphs with a dotless variant have been laid out.
+    dotless_candidates: usize,
 }
 
 impl<'v, 'e> MathContext<'v, 'e> {
@@ -378,7 +394,24 @@ impl<'v, 'e> MathContext<'v, 'e> {
             region: Region::new(base, Axes::splat(false)),
             fonts_stack: vec![font],
             fragments: vec![],
+            tofus: vec![],
+            dotless: false,
+            dotless_candidates: 0,
         }
+    }
+
+    /// Records the glyph's character if no font could render it.
+    fn record_tofu(&mut self, glyph: &GlyphFragment, styles: StyleChain, span: Span) {
+        if let Some(c) = glyph.tofu() {
+            let fallback = styles.get(TextElem::fallback);
+            let offset = self.tofus.len();
+            self.tofus.push(Tofu { span, offset, c, fallback });
+        }
+    }
+
+    /// Emits the warnings collected during layout.
+    fn finish(self) {
+        warn_tofus(self.engine, self.tofus);
     }
 
     /// Get the current base font.
@@ -571,11 +604,12 @@ fn layout_box(
     styles: StyleChain,
     props: &MathProperties,
 ) -> SourceResult<()> {
+    let text_styles = style_text(styles).unwrap_or_default();
     let frame = crate::inline::layout_box(
         item.elem,
         ctx.engine,
         item.locator.relayout(),
-        styles,
+        styles.chain(&text_styles),
         ctx.region.size,
     )?;
     ctx.push(FrameFragment::new(props, styles, frame));
@@ -589,11 +623,12 @@ fn layout_external(
     styles: StyleChain,
     props: &MathProperties,
 ) -> SourceResult<()> {
+    let text_styles = style_text(styles).unwrap_or_default();
     let mut frame = crate::layout_frame(
         ctx.engine,
         item.content,
         item.locator.relayout(),
-        styles,
+        styles.chain(&text_styles),
         ctx.region,
     )?;
     if !frame.has_baseline() {
@@ -614,26 +649,39 @@ fn style_for_script_scale(font: &FontInstance) -> LazyHash<Style> {
         .wrap()
 }
 
-/// Get the current base font.
+/// Get the current base font, which provides the math constants.
+///
+/// This is the first font in the list without `covers`. If that font is not
+/// designed for math, the first math font in the list is used instead, even if
+/// it has `covers`.
 fn get_font(
     world: Tracked<dyn World + '_>,
     styles: StyleChain,
     span: Span,
 ) -> SourceResult<FontInstance> {
     let variant = variant(styles);
+    let select = |family: &FontFamily| {
+        let id = world.book().select(family.as_str(), variant)?;
+        world.font(id)
+    };
+    let is_math = |font: &Font| font.info().flags.contains(FontFlags::MATH);
+
+    let font = match base_families(styles)
+        .filter(|f| f.covers().is_none())
+        .find_map(select)
+    {
+        Some(font) if !is_math(&font) => styles
+            .get_ref(TextElem::font)
+            .into_iter()
+            .filter_map(select)
+            .find(is_math)
+            .unwrap_or(font),
+        font => font.ok_or("no font could be found").at(span)?,
+    };
+
     let size = styles.resolve(TextElem::size);
     let variations = styles.get_cloned(TextElem::variations);
-    families(styles)
-        .find_map(|family| {
-            world
-                .book()
-                .select(family.as_str(), variant)
-                .and_then(|id| world.font(id))
-                .filter(|_| family.covers().is_none())
-                .map(|font| font.instantiate(variant, size, &variations))
-        })
-        .ok_or("no font could be found")
-        .at(span)
+    Ok(font.instantiate(variant, size, &variations))
 }
 
 /// Check if the top-level base font has a MATH table.
@@ -643,7 +691,10 @@ fn warn_non_math_font(font: &Font, engine: &mut Engine, span: Span) {
             span,
             "font family is not designed for math: {}",
             font.info().family;
-            hint: "rendering may be poor";
+            hint: "the math layout constants are taken from the first font \
+                   in the list without `covers`";
+            hint: "rendering may be poor, add a math font such as \
+                   New Computer Modern Math to the font list";
         ));
     }
 }

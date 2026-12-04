@@ -126,6 +126,61 @@ pub struct EquationElem {
     /// ```
     pub alt: Option<EcoString>,
 
+    /// The font weight of the equation.
+    ///
+    /// By default, equations use the book weight (450), which matches regular
+    /// text in the default math font, whatever the weight of the surrounding
+    /// text. With `{auto}`, the weight follows the surrounding text instead:
+    /// it is 50 units heavier than the text around it. This way, equations in
+    /// bold headings are bold, too.
+    ///
+    /// In both cases, @strong makes equations bold as it increases the weight
+    /// relative to its surroundings. To set an absolute weight independently
+    /// of the surroundings, specify it directly.
+    ///
+    /// ```example
+    /// #set math.equation(weight: auto)
+    ///
+    /// = Solving $x^2 = 2$
+    /// Regular $x^2 = 2$ and *strong $x^2 = 2$.*
+    /// ```
+    #[default(Smart::Custom(FontWeight::from_number(450)))]
+    pub weight: Smart<FontWeight>,
+
+    /// The font for text within the equation.
+    ///
+    /// Text comprises strings like `{"if"}`, content blocks like `{#[word]}`,
+    /// other non-math content like boxes, and the equation number. Letters,
+    /// symbols, numbers, and operators like `{sin}` keep the equation's font.
+    ///
+    /// - `{none}`: Text uses the equation's font.
+    /// - `{auto}`: Text uses the font of the text around the equation.
+    /// - A font family or a list of them: Text uses these fonts.
+    ///
+    /// With a text font, text also keeps the weight of the text around the
+    /// equation. Characters that the text font lacks fall back to the
+    /// equation's font. Conversely, letters and symbols that the equation's
+    /// font lacks fall back to the text font before any other font, which
+    /// helps with characters like CJK ones.
+    ///
+    /// ```example
+    /// #set text(font: "Libertinus Serif")
+    /// #set math.equation(numbering: "(1)")
+    ///
+    /// $ "profit" = sum_i x_i
+    ///     quad "if" #[margin] > 0 $
+    ///
+    /// #set math.equation(text-font: auto)
+    /// $ "profit" = sum_i x_i
+    ///     quad "if" #[margin] > 0 $
+    /// ```
+    pub text_font: Option<Smart<FontList>>,
+
+    /// The resolved font and weight for text within the equation.
+    #[internal]
+    #[ghost]
+    pub text_style: Option<MathTextStyle>,
+
     /// The contents of the equation.
     #[required]
     pub body: Content,
@@ -211,13 +266,35 @@ impl ShowSet for Packed<EquationElem> {
         } else {
             out.set(EquationElem::size, MathSize::Text);
         }
-        out.set(TextElem::weight, FontWeight::from_number(450));
+        let weight = match self.weight.get(styles) {
+            Smart::Custom(weight) => weight,
+            Smart::Auto => styles.get(TextElem::weight).thicken(50),
+        };
+        out.set(TextElem::weight, weight);
+        if let Some(font) = self.text_font.get_cloned(styles) {
+            out.set(
+                EquationElem::text_style,
+                Some(MathTextStyle {
+                    font: font.unwrap_or_else(|| styles.get_cloned(TextElem::font)),
+                    weight: styles.get(TextElem::weight),
+                }),
+            );
+        }
         out.set(
             TextElem::font,
             FontList(vec![FontFamily::new("New Computer Modern Math")]),
         );
         out
     }
+}
+
+/// The font and weight for text within an equation.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub struct MathTextStyle {
+    /// The text font, which falls back to the equation's font.
+    pub font: FontList,
+    /// The weight of the text around the equation.
+    pub weight: FontWeight,
 }
 
 impl Count for Packed<EquationElem> {

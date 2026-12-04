@@ -843,6 +843,7 @@ b0761d0e28a02af9f744d1d2e2304d09 issue-5296-block-sticky-weakly-spaced-from-top-
 d8822b3d024cdc489028fde3ca8e6e60 issue-5359-column-override-stays-inside-footer
 d8822b3d024cdc489028fde3ca8e6e60 issue-5359-column-override-stays-inside-header
 18ec244735343ebe7a8c420de6bbd547 issue-5360-unnecessary-hyphenation
+b1017ead648bf4cc0ad35d73a96ac305 issue-5385-math-equation-weight-show-set
 901f03b8a7e6df9275fabb9372f95d44 issue-5435-footnote-migration-in-floats
 9d5ebda5565dffff4560af3ce933f938 issue-5489-matrix-stray-linebreak
 0aa31bb5fe3f050dd8f84c80b71a3738 issue-5490-bidi-invalid-range
@@ -888,6 +889,7 @@ c783423dcbc67df08ddb0cec95b809c0 issue-6399-grid-cell-rowspan-set-rule
 eddda896523fdf36484e5c16fa9c2271 issue-6666-auto-hlines-around-footer
 eaaca053bc6feddd3f1b9b585d92246c issue-6666-auto-hlines-around-header
 061808148873e4f5c8cea3c5b40e05af issue-6680-gradient-linear-with-aspect-correction
+72c67957fd1c4ba2a92c4b5268137518 issue-6737-math-font-constants
 77a6fe5b06d7cffd9c2039b733e05c0a issue-6822-layout-expand
 603d7dd16a5926119146683428ff5233 issue-6822-layout-multiple
 f1003f00895ba8e491665370131ce322 issue-6869-image-zero-sized
@@ -896,6 +898,7 @@ c1e125e744728bcf7eb4d563a4350ed3 issue-6961-tab-crlf-raw-indent
 1dc2d0f50bce002d4feed28a0f48f0ab issue-7113-cjk-latin-spacing-shift
 5cf6982fdd43b0c975bb3e0ed981dd54 issue-7178-svg-fallback-deadlock
 1bfcbf2b46965ea10db47c6aa8edde40 issue-7188-grid-counter-order
+5e52d7b18e04daf097b1cd1f8b3dddda issue-7243-math-accent-dotless-overzealous
 dd4ae7847c8f91e65ff77f284adfca73 issue-7249-multiple-lookup-tables
 2600adb35463980159cb132e07ba829c issue-7292-page-height-auto-margin-zero
 4265ae73539cae37a9521c046fe3cd0c issue-7292-page-size-auto-margin-zero
@@ -920,6 +923,7 @@ e757b359586c26a3453ab45df86c1591 issue-8261-string-as-non-numeric
 c09d6d3c63dcd6a04c2daea43e75e0cb issue-852-mat-type
 d2c75477a39f501e64b586e9154160c4 issue-8520-script-stylistic-set
 32f5c5d2ec1fa8f20c77ac7552e25131 issue-8648-enum-gap
+081575628caf4bce680166b5bba0a4fe issue-8732-math-equation-text-font-fallback
 da43cee0ff9ba707d843f89147cd6be0 issue-886-args-sink
 740b4fe285259a40f74da27ae44d4e63 issue-8931-justify-trailing-tracking
 ae906477e9af8290976c1e9284d6e09c issue-905-enum-numbering-braced-separators
@@ -1111,7 +1115,7 @@ b85078c72f940e4e62930c0e5fd69dd1 math-accent-bounds
 a3e989bd8f9089a4507b3baaf33cc833 math-accent-cramped
 65e6c79e23dfca189651003df458e836 math-accent-dotless
 06f6b5760514411fa74b152947083c3e math-accent-dotless-disabled
-36a12ddf8ab65ae2e41c9a3b5fa952c8 math-accent-dotless-greedy
+6f8479570bbc47ebbebe37330da2f7ea math-accent-dotless-greedy
 176ada5a8b26146639dca239ebbb054d math-accent-dotless-set-rule
 936966abc38b8f339fd6e5091c17c8fc math-accent-flattened
 612ead617279a5d0bebac3f6a3c2774f math-accent-flattened-fallback
@@ -1229,12 +1233,18 @@ aa14ba17856e579eb028fbe1367bf96d math-equation-number-align-start
 78fcfe51bef9313a435121dbe3a06780 math-equation-numbering
 8ee6a0376f82c43654f60322459c924c math-equation-show-rule
 1cd6ea0a3966413dcb077a64c8358f89 math-equation-tag-affects-row-height
+c8049471371ad875be8c8bc860d17b2b math-equation-text-font
+bfba99653f18b2a068c46b1accf51c64 math-equation-text-font-custom
+71f3147d07a0eca93c0281054a8796ce math-equation-text-font-nested
+e89023e4417b117cdd2ea2ac3b1cdc3f math-equation-weight-absolute
+871f6c1aca38df159ba65f31c62081ef math-equation-weight-auto
 fcc6209da8cdc4f4995f7c8065b00f7a math-font-covers
 3468c9cc3cd787fd044f67d7c1391e1d math-font-fallback
 609d8325f882ccc3cc9c022d814b777d math-font-fallback-class
 349739138759d5dc0b3e202240f79bf0 math-font-features
 12b8d62fa6bfc65a2ef97d154c898ec3 math-font-features-switch
 4eaeb1313a9fb7b3fffc14a54f214645 math-font-switch
+d948c0c69e60d0922d43c391c3ce4650 math-font-tofu-warning
 083d32ef7d199e45acc429a1acf1e0cf math-font-warning
 3e35d3e4f93589e86000c1c54cf65a0e math-frac-associativity
 b137bccdf722409b2168a504d2d6b8e6 math-frac-baseline
