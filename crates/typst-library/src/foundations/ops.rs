@@ -2,12 +2,13 @@
 
 use std::cmp::Ordering;
 
-use ecow::eco_format;
+use ecow::{EcoVec, eco_format};
 use typst_utils::Numeric;
 
 use crate::diag::{HintedStrResult, StrResult, bail};
 use crate::foundations::{
-    BindingGuard, Datetime, IntoValue, Regex, Repr, SymbolElem, Value, format_str,
+    BindingGuard, Datetime, Element, IntoValue, Pattern, Regex, Repr, Selector,
+    SymbolElem, Value, format_str,
 };
 use crate::layout::{Alignment, Length, Rel};
 use crate::text::TextElem;
@@ -552,6 +553,35 @@ pub fn not_in(
         Ok(Value::Bool(!b))
     } else {
         mismatch!("cannot apply 'not in' to {} and {}", lhs, rhs)
+    }
+}
+
+/// Join two alternatives with `|`.
+///
+/// Element functions, labels and selectors join into a selector, so that the
+/// result also works in show rules. Everything else joins into a pattern.
+pub fn union(lhs: Value, rhs: Value) -> HintedStrResult<Value> {
+    if let (Some(a), Some(b)) = (union_selector(&lhs), union_selector(&rhs)) {
+        let mut alternatives = EcoVec::new();
+        for selector in [a, b] {
+            match selector {
+                Selector::Or(list) => alternatives.extend(list),
+                other => alternatives.push(other),
+            }
+        }
+        return Ok(Selector::Or(alternatives).into_value());
+    }
+
+    Ok(Pattern::new(lhs)?.union(Pattern::new(rhs)?).into_value())
+}
+
+/// The value as a selector, if `|` should join it into one.
+fn union_selector(value: &Value) -> Option<Selector> {
+    match value {
+        Value::Func(func) => func.to_element().map(Element::select),
+        Value::Label(label) => Some(Selector::Label(*label)),
+        Value::Dyn(dynamic) => dynamic.downcast::<Selector>().cloned(),
+        _ => None,
     }
 }
 

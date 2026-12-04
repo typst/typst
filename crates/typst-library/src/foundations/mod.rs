@@ -25,6 +25,7 @@ mod label;
 mod module;
 mod none;
 mod path;
+mod pattern;
 #[path = "plugin.rs"]
 mod plugin_;
 mod scope;
@@ -57,6 +58,7 @@ pub use self::label::*;
 pub use self::module::*;
 pub use self::none::*;
 pub use self::path::*;
+pub use self::pattern::*;
 pub use self::plugin_::*;
 pub use self::repr::Repr;
 pub use self::scope::*;
