@@ -47,13 +47,58 @@ impl From<EcoVec<SourceDiagnostic>> for Stop {
     }
 }
 
+/// A baseline grid, seen from the top of the region being distributed into.
+#[derive(Debug, Copy, Clone)]
+pub struct Grid {
+    /// The distance between two grid lines.
+    pub step: Abs,
+    /// The distance from the grid's origin down to the top of the region.
+    pub offset: Abs,
+}
+
+impl Grid {
+    /// How far a baseline at `y` (relative to the region's top) must move down
+    /// to land on the next grid line.
+    fn shift(self, y: Abs) -> Abs {
+        let pos = self.offset + y;
+        let below = self.step * (pos / self.step).floor();
+        let shift = below + self.step - pos;
+        if shift.approx_eq(self.step) { Abs::zero() } else { shift }
+    }
+
+    /// Rounds a length down to a whole number of grid steps, so that moving
+    /// content by it keeps the content on the grid.
+    pub fn floor(self, amount: Abs) -> Abs {
+        if !amount.is_finite() || amount <= Abs::zero() {
+            return amount;
+        }
+        let floored = self.step * (amount / self.step).floor();
+        let next = floored + self.step;
+        if next.approx_eq(amount) { next } else { floored }
+    }
+
+    /// Rounds a length up to a whole number of grid steps.
+    pub fn ceil(self, amount: Abs) -> Abs {
+        if !amount.is_finite() || amount <= Abs::zero() {
+            return amount;
+        }
+        let ceiled = self.step * (amount / self.step).ceil();
+        let prev = ceiled - self.step;
+        if prev.approx_eq(amount) { prev } else { ceiled }
+    }
+}
+
 /// Distributes as many children as fit from `composer.work` into the first
 /// region and returns the resulting frame and the height actually used
 /// by the inner contents (for column balancing).
+///
+/// With a baseline `grid`, the baselines of in-flow frames are moved down onto
+/// the grid.
 pub fn distribute(
     composer: &mut Composer,
     regions: Regions,
     balancing_target: Option<Abs>,
+    grid: Option<Grid>,
 ) -> Result<(Frame, Abs), RelayoutStop> {
     let mut distributor = Distributor {
         composer,
@@ -61,6 +106,7 @@ pub fn distribute(
         items: vec![],
         used: Size::zero(),
         target: balancing_target,
+        grid,
         sticky: None,
         stickable: None,
     };
@@ -91,6 +137,8 @@ struct Distributor<'a, 'b, 'x, 'y, 'z> {
     used: Size,
     /// The target height for column balancing.
     target: Option<Abs>,
+    /// The baseline grid that in-flow frames snap to.
+    grid: Option<Grid>,
     /// A snapshot which can be restored to migrate a suffix of sticky blocks to
     /// the next region.
     sticky: Option<DistributionSnapshot<'a, 'b>>,
@@ -340,11 +388,21 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
                 .is_none_or(|target| target.fits(self.used.y))
     }
 
+    /// The space needed above a frame so that its first baseline lands on the
+    /// baseline grid.
+    fn grid_shift(&self, frame: &Frame) -> Abs {
+        self.grid
+            .zip(first_baseline(frame))
+            .map_or(Abs::zero(), |(grid, baseline)| grid.shift(self.used.y + baseline))
+    }
+
     /// Processes a line of a paragraph.
     fn line(&mut self, line: &'b LineChild) -> Result<(), Stop> {
+        let shift = self.grid_shift(&line.frame);
+
         // If the line doesn't fit and a followup region may improve things,
         // finish the region.
-        if !self.fits(line.frame.height()) && self.regions.may_progress() {
+        if !self.fits(shift + line.frame.height()) && self.regions.may_progress() {
             return Err(Stop::Finish(Finish::Soft));
         }
 
@@ -352,7 +410,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         // following lines grouped by widow/orphan prevention, does not fit into
         // the current region, but does fit into the next region, finish the
         // region.
-        if !self.fits(line.need)
+        if !self.fits(shift + line.need)
             && self
                 .regions
                 .iter()
@@ -389,7 +447,8 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
 
         // If the block doesn't fit and a followup region may improve things,
         // finish the region.
-        if !self.fits(frame.height()) && self.regions.may_progress() {
+        let shift = self.grid_shift(&frame);
+        if !self.fits(shift + frame.height()) && self.regions.may_progress() {
             return Err(Stop::Finish(Finish::Soft));
         }
 
@@ -412,8 +471,18 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             return Err(Stop::Finish(Finish::Soft));
         }
 
-        // Lay out the block.
-        let (frame, spill) = multi.layout(self.composer.engine, pod)?;
+        // Lay out the block. If its first baseline must move down onto the
+        // grid, lay it out again with the space that remains below the shift.
+        let (mut frame, mut spill) = multi.layout(self.composer.engine, pod)?;
+        let shift = self.grid_shift(&frame);
+        if !shift.is_zero() {
+            if !self.fits(shift) && self.regions.may_progress() {
+                return Err(Stop::Finish(Finish::Soft));
+            }
+            pod.size.y = (pod.size.y - shift).max(Abs::zero());
+            (frame, spill) = multi.layout(self.composer.engine, pod)?;
+        }
+
         if frame.is_empty()
             && spill.as_ref().is_some_and(|s| s.exist_non_empty_frame)
             && self.regions.may_progress()
@@ -453,9 +522,21 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             return Err(Stop::Finish(Finish::Soft));
         }
 
-        // Lay out the spilled remains.
+        // Lay out the spilled remains. If their first baseline must move down
+        // onto the grid, lay them out again with the space that remains below
+        // the shift.
         let align = spill.align();
-        let (frame, spill) = spill.layout(self.composer.engine, pod)?;
+        let (mut frame, mut rest) = spill.clone().layout(self.composer.engine, pod)?;
+        let shift = self.grid_shift(&frame);
+        if !shift.is_zero() {
+            if !self.fits(shift) && self.regions.may_progress() {
+                self.composer.work.spill = Some(spill);
+                return Err(Stop::Finish(Finish::Soft));
+            }
+            pod.size.y = (pod.size.y - shift).max(Abs::zero());
+            (frame, rest) = spill.layout(self.composer.engine, pod)?;
+        }
+        let spill = rest;
         self.frame(frame, align, false, true)?;
 
         // If there's still more, save it into the `spill` and finish the
@@ -506,10 +587,11 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         // preceding sticky blocks attached to it need to migrate to the next
         // region together. Resetting the sticky state first would then strand
         // those sticky blocks in this region.
+        let shift = self.grid_shift(&frame);
         self.composer.footnotes(
             &self.regions,
             &frame,
-            frame.height(),
+            shift + frame.height(),
             breakable,
             Migration::ALLOW,
         )?;
@@ -520,6 +602,12 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             // the saved stickable check for the next group of sticky blocks.
             self.sticky = None;
             self.stickable = None;
+        }
+
+        // Move the frame's baseline onto the grid with hard spacing.
+        if !shift.is_zero() {
+            self.use_height(shift);
+            self.items.push(Item::Abs(shift, 0));
         }
 
         // Push an item for the frame.
@@ -629,12 +717,18 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
             self.used.y = region.size.y;
         }
 
+        // With a baseline grid, fractional spacing and alignment only move
+        // content by whole grid steps, so that it stays on the grid.
+        let grid = self.grid;
+        let snap = |amount: Abs| grid.map_or(amount, |grid| grid.floor(amount));
+        let share = |v: Fr| snap(v.share(frs, fr_space));
+
         // Lay out fractionally sized blocks.
         let mut fr_frames = vec![];
         if has_fr_child {
             for item in &self.items {
                 let Item::Fr(v, _, Some(single)) = item else { continue };
-                let length = v.share(frs, fr_space);
+                let length = share(*v);
                 let pod = Region::new(Size::new(region.size.x, length), region.expand);
                 let frame = single.layout(self.composer.engine, pod)?;
                 self.used.x.set_max(frame.width());
@@ -661,7 +755,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         for item in self.items {
             match item {
                 Item::Tag(tag) => {
-                    let y = offset + ruler.position(free);
+                    let y = offset + snap(ruler.position(free));
                     let pos = Point::with_y(y);
                     output.push(pos, FrameItem::Tag(tag.clone()));
                 }
@@ -669,7 +763,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
                     offset += v;
                 }
                 Item::Fr(v, _, single) => {
-                    let length = v.share(frs, fr_space);
+                    let length = share(v);
                     if let Some(single) = single {
                         let frame = fr_frames.next().unwrap();
                         let x = single.align.x.position(size.x - frame.width());
@@ -682,7 +776,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
                     ruler = ruler.max(align.y);
 
                     let x = align.x.position(size.x - frame.width());
-                    let y = offset + ruler.position(free);
+                    let y = offset + snap(ruler.position(free));
                     let pos = Point::new(x, y);
                     offset += frame.height();
 
@@ -704,7 +798,7 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
                     let x = placed.align_x.position(size.x - frame.width());
                     let y = match placed.align_y.unwrap_or_default() {
                         Some(align) => align.position(size.y - frame.height()),
-                        _ => offset + ruler.position(free),
+                        _ => offset + snap(ruler.position(free)),
                     };
 
                     let pos = Point::new(x, y)
@@ -738,4 +832,24 @@ impl<'a, 'b> Distributor<'a, 'b, '_, '_, '_> {
         self.items.truncate(snapshot.items);
         self.used = snapshot.used;
     }
+}
+
+/// The first baseline of a frame: its own, if it has one, or else the topmost
+/// baseline of the text it contains, like the first line of a list or the
+/// caption of a figure.
+fn first_baseline(frame: &Frame) -> Option<Abs> {
+    if frame.has_baseline() {
+        return Some(frame.baseline());
+    }
+
+    frame
+        .items()
+        .filter_map(|(pos, item)| match item {
+            FrameItem::Text(_) => Some(pos.y),
+            FrameItem::Group(group) if group.transform.is_identity() => {
+                first_baseline(&group.frame).map(|baseline| pos.y + baseline)
+            }
+            _ => None,
+        })
+        .reduce(Abs::min)
 }

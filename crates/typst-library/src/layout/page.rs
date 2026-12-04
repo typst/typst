@@ -254,6 +254,57 @@ pub struct PageElem {
     #[ghost]
     pub columns: NonZeroUsize,
 
+    /// A baseline grid for the page's body.
+    ///
+    /// When set to a length, the baseline of each line in the page's body is
+    /// moved down to the next multiple of this length, measured from the top
+    /// of the page's content area (just inside the top margin). Lines then sit
+    /// on a common grid across all columns and across the front and back of a
+    /// sheet.
+    ///
+    /// Content that is naturally taller than one grid step, like a heading in
+    /// a larger font size, an equation, or a figure, occupies as many full
+    /// steps as it needs, and the text after it continues on the grid. Choose
+    /// a step at least as large as the distance between two consecutive lines
+    /// of body text (about `{1.35em}` with the default settings) or reduce
+    /// @par.leading accordingly. Otherwise, each line skips to the next free
+    /// grid line.
+    ///
+    /// The grid applies to the lines of paragraphs directly in the page's body
+    /// and to the first line of each block, for example of a list or a quote.
+    /// Lines further inside a block keep their natural spacing. To keep those
+    /// on the grid as well, make the distance between them a multiple of the
+    /// grid step. Fractional @v[spacing] and the free space above bottom- or
+    /// center-aligned content are rounded down to whole grid steps so that
+    /// they don't move lines off the grid. A step that is not positive
+    /// disables the grid.
+    ///
+    /// ```example
+    /// #set page(
+    ///   height: 120pt,
+    ///   margin: 12pt,
+    ///   baseline-grid: 12pt,
+    ///   background: rect(
+    ///     width: 100%,
+    ///     height: 100%,
+    ///     fill: tiling(
+    ///       size: (4pt, 12pt),
+    ///       line(length: 2pt, stroke: 0.5pt + aqua),
+    ///     ),
+    ///   ),
+    /// )
+    /// #set text(size: 9pt)
+    ///
+    /// = Grid
+    /// Every baseline on this page
+    /// sits on a multiple of 12pt.
+    ///
+    /// #text(14pt)[Larger text]
+    /// takes two grid steps.
+    /// ```
+    #[ghost]
+    pub baseline_grid: Option<Length>,
+
     /// The page's background fill.
     ///
     /// Setting this to something non-transparent instructs the printer to color

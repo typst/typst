@@ -20,7 +20,7 @@ use typst_library::model::{
 use typst_syntax::Span;
 use typst_utils::{NonZeroExt, Numeric};
 
-use super::distribute::distribute;
+use super::distribute::{Grid, distribute};
 use super::{Config, FlowMode, LineNumberConfig, PlacedChild, Work};
 
 /// A control flow event during layout.
@@ -321,7 +321,10 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
 
         // Column balancing with re-layout
         if self.config.columns.balanced && self.work.done() {
-            let height = total_used_height / self.config.columns.count as f64;
+            let mut height = total_used_height / self.config.columns.count as f64;
+            if let Some(grid) = self.baseline_grid() {
+                height = grid.ceil(height);
+            }
             if self.column_balancing_height.is_none_or(|h| h < height) {
                 self.column_balancing_height = Some(height);
                 return Err(RelayoutStop::Relayout(ParentScope));
@@ -442,7 +445,17 @@ impl<'a, 'b> Composer<'a, 'b, '_, '_> {
             self.float(placed, &regions, false, Migration::FORBID)?;
         }
 
-        distribute(self, regions, balancing_target)
+        let grid = self.baseline_grid();
+        distribute(self, regions, balancing_target, grid)
+    }
+
+    /// The baseline grid as seen from the top of the current column's
+    /// distribution region, below the page and column insertions at the top.
+    fn baseline_grid(&self) -> Option<Grid> {
+        self.config.baseline_grid.map(|step| Grid {
+            step,
+            offset: self.page_insertions.top_size + self.column_insertions.top_size,
+        })
     }
 
     /// Lays out an item with floating placement.
