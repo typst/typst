@@ -21,3 +21,4 @@
 #include "tables.typ"
 #include "forms.typ"
 #include "accessibility.typ"
+#include "package-docs.typ"
