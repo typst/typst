@@ -360,3 +360,36 @@ $ int(
   // Error: 3-8 missing argument: value
   int()
 ) $
+
+--- math-call-unexpected-arg-comma-hint eval ---
+// Error: 25-36 unexpected argument
+// Hint: 25-36 in math, commas separate the arguments of a function call
+// Hint: 25-36 to render the comma as text, escape it: `\,`
+$ overline(chevron.l a, b chevron.r) $
+
+--- math-call-unexpected-first-arg-no-hint eval ---
+#let nothing() = none
+// Error: 11-12 unexpected argument
+$ nothing(a) $
+
+--- math-call-named-arg-missing-hint eval ---
+#let ff(x) = x
+// Error: 3-16 missing argument: x
+// Hint: 3-16 in math, `f:` at the start of an argument is a named argument
+// Hint: 3-16 to render the colon as text, escape it: `f\: X -> Y`
+$ ff(f: X -> Y) $
+
+--- math-call-named-arg-unexpected-hint eval ---
+// Error: 10-14 unexpected argument: f
+// Hint: 10-14 in math, `f:` at the start of an argument is a named argument
+// Hint: 10-14 to render the colon as text, escape it: `f\: b`
+$ vec(a, f: b) $
+
+--- math-call-named-arg-code-no-hint eval ---
+// Error: 11-20 unexpected argument: gap
+$ sqrt(x, gap: #1em) $
+
+--- math-call-named-arg-escaped paged ---
+#set page(width: auto)
+#let ff(x) = x
+$ ff(f\: X -> Y) = vec(a, f\: b) = overline(chevron.l a\, b chevron.r) $

@@ -1176,6 +1176,7 @@ c7596a9a2f45fa45896347f9fb1e08eb math-binom
 197b7e1fd23988b484794e238303cceb math-binom-multiple
 3ebc6781a3d78f649b209a8116b9edb0 math-box-with-baseline
 e0c35475d52b13662847e28c3bb7a644 math-box-without-baseline
+9f4e8574f5685c946e5e572c199e84d3 math-call-named-arg-escaped
 433084594208d4aa5cf50b7cfecbf87b math-call-non-func
 cb51c9e529f8d0a19f8abc67bac9d911 math-call-non-func-2d
 2116027625859cd1cf7151899fcab22c math-call-non-func-empty-args

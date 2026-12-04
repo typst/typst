@@ -1170,6 +1170,7 @@ bc98c776592ae2a188bc2c26e2512137 math-attach-show-limit
 b9f92108009e133306c815e2e30fc017 math-binom-multiple
 d37c74584d1cb577a479f4b9492a0ac3 math-box-with-baseline
 f635ba623a4696c85560eb760a8100e0 math-box-without-baseline
+da2d16a30652fbd3379af74da9ffd2cf math-call-named-arg-escaped
 82b3a2ca9fbc254cdebecba8f2d7e6cf math-call-non-func
 bb614989bee81bdee7dd9e80b011fa97 math-call-non-func-2d
 b7693a8f704a821b1b5c41edced328c4 math-call-non-func-empty-args
