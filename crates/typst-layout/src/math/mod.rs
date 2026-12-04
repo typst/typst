@@ -23,7 +23,7 @@ use typst_library::layout::{
 };
 use typst_library::math::ir::{
     BoxItem, ExternalItem, MathComponent, MathItem, MathKind, MathProperties, MathmlItem,
-    resolve_equation,
+    MultilineBaseline, resolve_equation,
 };
 use typst_library::math::{EquationElem, families};
 use typst_library::model::ParElem;
@@ -519,12 +519,18 @@ fn layout_realized(
         MathKind::Number(item) => layout_number(item, ctx, styles, props)?,
         MathKind::Fenced(item) => layout_fenced(item, ctx, styles, props)?,
         MathKind::Multiline(item) => {
-            // Don't set the baseline by default, unless the item is centered.
-            let mut frame = layout_multiline(item, ctx, styles)?.build_unaligned();
-            if item.centered {
-                let axis = ctx.font().math().axis_height.resolve(styles);
-                frame.set_baseline(frame.height() / 2.0 + axis);
-            }
+            let builder = layout_multiline(item, ctx, styles)?;
+            let frame = match item.baseline {
+                MultilineBaseline::Bottom => builder.build_unaligned(),
+                MultilineBaseline::Axis => {
+                    let mut frame = builder.build_unaligned();
+                    let axis = ctx.font().math().axis_height.resolve(styles);
+                    frame.set_baseline(frame.height() / 2.0 + axis);
+                    frame
+                }
+                MultilineBaseline::First => builder.build_on_row(false),
+                MultilineBaseline::Last => builder.build_on_row(true),
+            };
             ctx.push(FrameFragment::new(props, styles, frame));
         }
         MathKind::Group(_) => {

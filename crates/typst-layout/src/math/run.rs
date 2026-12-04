@@ -282,6 +282,25 @@ impl MathRunFrameBuilder {
         self.build(true)
     }
 
+    /// Consumes the builder and returns a [`Frame`] with the baseline of the
+    /// first or, if `last` is true, the last row.
+    pub fn build_on_row(self, last: bool) -> Frame {
+        let row = if last {
+            self.frames.iter().rposition(|(sub, _)| sub.has_baseline())
+        } else {
+            self.frames.iter().position(|(sub, _)| sub.has_baseline())
+        };
+        let baseline = row.map(|i| {
+            let (sub, pos) = &self.frames[i];
+            pos.y + sub.baseline()
+        });
+        let mut frame = self.build_unaligned();
+        if let Some(baseline) = baseline {
+            frame.set_baseline(baseline);
+        }
+        frame
+    }
+
     /// Consumes the builder and returns a [`Frame`] without a default
     /// baseline, which must be manually calculated later.
     pub fn build_unaligned(self) -> Frame {

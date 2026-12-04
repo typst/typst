@@ -1262,6 +1262,12 @@ e81e2dd433f6bd48fb46f9381495f2ce math-frac-skewed
 709ab78954b9eb2d3698fefada04cf39 math-frac-styles-inline
 3510fafba38d61c119289b65d405a621 math-frac-tan-sin-cos
 a203e74982f5cb09678cecf81ca9a82b math-glyph-show-rule
+6539caaa272eeccab69d2a3ef8eab1d0 math-group
+d313f760d5cc50edce95c128dd945c01 math-group-align
+b0cb381bedab34089fb2855d41d1a06b math-group-alignment-local
+b246c6548e7fc5ea53b94ea6ff0f6a3c math-group-inline
+fe00e5fea0060b2642c81e6dd77a6d4f math-group-linebreak
+b537371ebf7530afdc1e6f83a192c86e math-group-single
 70e53a2c1781cc3649d745b4f72c654d math-linebreaking-after-binop-and-rel
 da1ef61d7a115f6dffd7dac9e5e40395 math-linebreaking-after-relation-without-space
 2e9f6f39366e14647da3f162fafa2a8b math-linebreaking-between-consecutive-relations

@@ -16,7 +16,9 @@ use crate::foundations::{
     Content, Packed, Style, StyleChain, Styles, SymbolElem, TargetElem,
 };
 use crate::introspection::{Locator, SplitLocator, TagElem};
-use crate::layout::{Abs, Axes, BoxElem, FixedAlignment, HElem, Ratio, Rel, Spacing};
+use crate::layout::{
+    Abs, Axes, BoxElem, FixedAlignment, HElem, Ratio, Rel, Spacing, VAlignment,
+};
 use crate::math::*;
 use crate::routines::{Arenas, RealizationKind};
 use crate::text::{
@@ -180,6 +182,8 @@ fn resolve_realized<'a>(
         ctx.push(MathItem::Tag(elem.tag.clone()));
     } else if let Some(elem) = elem.to_packed::<ClassElem>() {
         resolve_class(elem, ctx, styles)?;
+    } else if let Some(elem) = elem.to_packed::<GroupElem>() {
+        resolve_group(elem, ctx, styles)?;
     } else if elem.is::<LinebreakElem>() {
         ctx.push(RawMathItem::Linebreak);
     } else if let Some(elem) = elem.to_packed::<FracElem>() {
@@ -1273,6 +1277,38 @@ fn resolve_class<'a>(
     let mut item = ctx.resolve_into_item(&elem.body, styles)?;
     item.set_explicit_class(elem.class);
     item.set_limits(Limits::for_class(elem.class));
+    ctx.push(item);
+    Ok(())
+}
+
+/// Resolves a group element.
+///
+/// Each positional argument becomes a row, and linebreaks within them start
+/// further rows. The rows stay local to the group.
+fn resolve_group<'a>(
+    elem: &'a Packed<GroupElem>,
+    ctx: &mut MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+) -> SourceResult<()> {
+    let start = ctx.items.len();
+    for (i, line) in elem.body.iter().enumerate() {
+        if i > 0 {
+            ctx.push(RawMathItem::Linebreak);
+        }
+        ctx.resolve_into_items(line, styles)?;
+    }
+
+    let baseline = match elem.align.get(styles) {
+        VAlignment::Top => MultilineBaseline::First,
+        VAlignment::Horizon => MultilineBaseline::Axis,
+        VAlignment::Bottom => MultilineBaseline::Last,
+    };
+    let item = match process_group(ctx.items.drain(start..), styles, false, true, false) {
+        GroupResult::Multiline(rows) => {
+            MultilineItem::create(rows, styles).with_multiline_baseline(baseline)
+        }
+        GroupResult::Flat(items) => MathItem::wrap(items, styles),
+    };
     ctx.push(item);
     Ok(())
 }

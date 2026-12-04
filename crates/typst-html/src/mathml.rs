@@ -10,8 +10,8 @@ use typst_library::introspection::TagElem;
 use typst_library::layout::{Axis, Em, FixedAlignment};
 use typst_library::math::ir::{
     AccentItem, FencedItem, FractionItem, GlyphItem, MathItem, MathKind, MathProperties,
-    MathmlItem, MultilineItem, NumberItem, PRIME_CHAR, Position, PrimesItem, RadicalItem,
-    ScriptsItem, Stretch, TableItem, TextItem,
+    MathmlItem, MultilineBaseline, MultilineItem, NumberItem, PRIME_CHAR, Position,
+    PrimesItem, RadicalItem, ScriptsItem, Stretch, TableItem, TextItem,
 };
 use typst_library::math::{FRAC_PADDING, LeftRightAlternator, MathSize};
 use typst_library::text::TextElem;
@@ -681,8 +681,17 @@ fn handle_multiline(
         class.push_str(ALIGNED_CLASS);
     }
 
+    // MathML Core centers tables on the axis. The `align` attribute from
+    // MathML 3 is only honored by some browsers.
+    let align = match item.baseline {
+        MultilineBaseline::First => Some("baseline 1"),
+        MultilineBaseline::Last => Some("baseline -1"),
+        MultilineBaseline::Axis | MultilineBaseline::Bottom => None,
+    };
+
     Ok(HtmlElem::new(tag::mtable)
         .with_attr(crate::attr::class, class)
+        .with_optional_attr(attr::align, align)
         .with_body(Some(Content::sequence(cells)))
         .pack())
 }

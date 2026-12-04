@@ -28,10 +28,11 @@ pub use self::underover::*;
 use typst_utils::singleton;
 use unicode_math_class::MathClass;
 
+use crate::diag::bail;
 use crate::foundations::{
     BindingDocumentation, Content, Module, NativeElement, Scope, Since, StyleChain, elem,
 };
-use crate::layout::{Em, HElem};
+use crate::layout::{Em, HElem, VAlignment};
 use crate::text::{FontFamily, TextElem};
 
 // Spacings.
@@ -73,6 +74,7 @@ pub fn module() -> Module {
     math.define_elem::<CasesElem>();
     math.define_elem::<RootElem>();
     math.define_elem::<ClassElem>();
+    math.define_elem::<GroupElem>();
     math.define_elem::<OpElem>();
     math.define_elem::<PrimesElem>();
     math.define_func::<abs>();
@@ -233,6 +235,59 @@ pub struct ClassElem {
     /// The content to which the class is applied.
     #[required]
     pub body: Content,
+}
+
+/// Sets several lines as one unit within a surrounding expression.
+///
+/// Without a group, a linebreak in an equation starts a new line of the whole
+/// equation. Inside a group, the lines and their alignment points stay
+/// local, and the group sits in the surrounding line like any other
+/// expression. This is useful for conditions under a sum, a system of
+/// equations next to a brace, or a derivation that is part of a larger
+/// formula.
+///
+/// = Example <example>
+/// ```example
+/// $ f(x) = lr(\{ group(
+///     x &"if" x >= 0,
+///     -x &"otherwise",
+///   )) $
+///
+/// $ sum_(group(0 <= i <= m \ 0 < j < n)) P(i, j) $
+/// ```
+#[elem(since = "unreleased", keywords = ["aligned", "gathered", "substack"], Mathy)]
+pub struct GroupElem {
+    /// The lines to group.
+    ///
+    /// Lines are separated by linebreaks (`\`) and aligned at alignment
+    /// points (`&`), as in a block equation. When given multiple positional
+    /// arguments, each one becomes a line.
+    #[required]
+    #[variadic]
+    #[parse(
+        let lines = args.all::<Content>()?;
+        if lines.is_empty() {
+            bail!(args.span, "missing argument: body");
+        }
+        lines
+    )]
+    pub body: Vec<Content>,
+
+    /// Which line of the group sits on the baseline of the surrounding
+    /// expression.
+    ///
+    /// - `{top}`: The first line.
+    /// - `{horizon}`: None of them. Instead, the group is centered on the
+    ///   math axis, like a fraction.
+    /// - `{bottom}`: The last line.
+    ///
+    /// ```example
+    /// $ x = group(a \ b \ c, align: #top)
+    ///   = group(a \ b \ c)
+    ///   = group(a \ b \ c, align: #bottom) $
+    /// ```
+    #[default(VAlignment::Horizon)]
+    pub align: VAlignment,
 }
 
 /// An iterator that alternates between the `Left` and `Right` values, if the

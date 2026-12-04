@@ -278,12 +278,17 @@ impl<'a> MathItem<'a> {
         }
     }
 
-    /// If this is a multiline item, sets the centered field to true.
-    pub(crate) fn with_multiline_centering(mut self) -> Self {
+    /// If this is a multiline item, centers it on the math axis.
+    pub(crate) fn with_multiline_centering(self) -> Self {
+        self.with_multiline_baseline(MultilineBaseline::Axis)
+    }
+
+    /// If this is a multiline item, sets where its baseline lies.
+    pub(crate) fn with_multiline_baseline(mut self, baseline: MultilineBaseline) -> Self {
         if let Self::Component(comp) = &mut self
             && let MathKind::Multiline(multiline) = &mut comp.kind
         {
-            multiline.centered = true;
+            multiline.baseline = baseline;
         }
         self
     }
@@ -521,10 +526,23 @@ pub struct MultilineItem<'a> {
     /// correspond to alignment points. All rows are padded to have the same
     /// number of columns.
     pub rows: Vec<AlignedRow<'a>>,
-    /// Whether the resulting frame should be aligned on the math axis.
-    ///
-    /// Only used in paged export.
-    pub centered: bool,
+    /// Where the baseline of the resulting frame lies.
+    pub baseline: MultilineBaseline,
+}
+
+/// Where the baseline of a multiline item lies.
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq)]
+pub enum MultilineBaseline {
+    /// At the bottom of the frame. This is the default, used when the
+    /// surrounding layout positions the frame itself.
+    #[default]
+    Bottom,
+    /// Such that the frame is centered on the math axis.
+    Axis,
+    /// At the baseline of the first row.
+    First,
+    /// At the baseline of the last row.
+    Last,
 }
 
 impl<'a> MultilineItem<'a> {
@@ -533,7 +551,8 @@ impl<'a> MultilineItem<'a> {
         rows: Vec<AlignedRow<'a>>,
         styles: StyleChain<'a>,
     ) -> MathItem<'a> {
-        let kind = MathKind::Multiline(Self { rows, centered: false });
+        let kind =
+            MathKind::Multiline(Self { rows, baseline: MultilineBaseline::Bottom });
         let props = MathProperties::default(styles, Span::detached());
         MathComponent { kind, props, styles }.into()
     }
