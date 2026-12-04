@@ -9,8 +9,8 @@ use crate::foundations::{
     StyleChain, Synthesize, Value, cast, elem,
 };
 use crate::introspection::{
-    Counter, CounterKey, PageNumberingIntrospection, PageSupplementIntrospection,
-    QueryLabelIntrospection,
+    Counter, CounterKey, Location, PageNumberingIntrospection,
+    PageSupplementIntrospection, QueryLabelIntrospection,
 };
 use crate::math::EquationElem;
 use crate::model::{
@@ -248,15 +248,16 @@ impl Packed<RefElem> {
                 ))
                 .at(span)?;
             let supplement = engine.introspect(PageSupplementIntrospection(loc, span));
+            let numbers = Counter::new(CounterKey::Page).display_at(
+                engine,
+                loc,
+                styles,
+                &numbering.trimmed(),
+                span,
+            )?;
 
             return realize_reference(
-                self,
-                engine,
-                styles,
-                Counter::new(CounterKey::Page),
-                numbering,
-                supplement,
-                elem,
+                self, engine, styles, numbers, supplement, loc, elem,
             );
         }
         // RefForm::Normal
@@ -313,31 +314,30 @@ impl Packed<RefElem> {
             ))
             .at(span)?;
 
-        realize_reference(
-            self,
+        let loc = elem.location().unwrap();
+        let numbers = refable.display_number(
             engine,
+            loc,
             styles,
-            refable.counter(),
-            numbering.clone(),
-            refable.supplement(),
-            elem,
-        )
+            &numbering.clone().trimmed(),
+            span,
+        )?;
+
+        realize_reference(self, engine, styles, numbers, refable.supplement(), loc, elem)
     }
 }
 
-/// Show a reference.
+/// Show a reference to `elem`, linking to `loc`.
 fn realize_reference(
     reference: &Packed<RefElem>,
     engine: &mut Engine,
     styles: StyleChain,
-    counter: Counter,
-    numbering: Numbering,
+    numbers: Content,
     supplement: Content,
+    loc: Location,
     elem: Content,
 ) -> SourceResult<Content> {
     let span = reference.span();
-    let loc = elem.location().unwrap();
-    let numbers = counter.display_at(engine, loc, styles, &numbering.trimmed(), span)?;
 
     let sup = reference.supplement.get_ref(styles);
     let supplement = match &sup.v {
@@ -434,9 +434,17 @@ pub trait Refable {
     /// The supplement, if not overridden by the reference.
     fn supplement(&self) -> Content;
 
-    /// Returns the counter of this element.
-    fn counter(&self) -> Counter;
-
     /// Returns the numbering of this element.
     fn numbering(&self) -> Option<&Numbering>;
+
+    /// Displays the number of this element, which is located at `loc`, with
+    /// the given numbering.
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content>;
 }

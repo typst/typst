@@ -630,9 +630,7 @@ impl OutlineEntry {
         let Some(numbering) = outlinable.numbering() else { return Ok(None) };
         let loc = self.element_location().at(span)?;
         let styles = context.styles().at(span)?;
-        let numbers = outlinable
-            .counter()
-            .display_at(engine, loc, styles, numbering, span)?;
+        let numbers = outlinable.display_number(engine, loc, styles, numbering, span)?;
         Ok(Some(outlinable.prefix(numbers)))
     }
 

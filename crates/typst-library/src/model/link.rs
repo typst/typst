@@ -377,11 +377,10 @@ impl Destination {
                     .introspect(QueryFirstIntrospection(Selector::Location(loc), span))
                     && let Some(refable) = elem.with::<dyn Refable>()
                 {
-                    let counter = refable.counter();
                     let supplement = refable.supplement().plain_text();
 
                     if let Some(numbering) = refable.numbering() {
-                        let numbers = counter.display_at(
+                        let numbers = refable.display_number(
                             engine,
                             loc,
                             styles,

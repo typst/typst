@@ -1,7 +1,7 @@
 use std::num::NonZeroUsize;
 
 use ecow::EcoString;
-use typst_syntax::{LooselySpanned, Spanned};
+use typst_syntax::{LooselySpanned, Span, Spanned};
 use typst_utils::NonZeroExt;
 
 use crate::diag::{SourceResult, Trace, Tracepoint};
@@ -9,7 +9,7 @@ use crate::engine::Engine;
 use crate::foundations::{
     Content, NativeElement, Packed, ShowSet, Smart, StyleChain, Styles, Synthesize, elem,
 };
-use crate::introspection::{Count, Counter, CounterUpdate};
+use crate::introspection::{Count, Counter, CounterUpdate, Location};
 use crate::layout::{BlockElem, Em, Length};
 use crate::model::{Numbering, Outlinable, Refable, Supplement};
 use crate::text::{FontWeight, LocalName, TextElem, TextSize};
@@ -271,7 +271,7 @@ impl Synthesize for Packed<HeadingElem> {
             //
             // A more comprehensive fix might introduce the error catching logic
             // of show rules for synthesis, too.
-            && let Ok(numbers) = self.counter().display_at(
+            && let Ok(numbers) = self.display_number(
                 engine,
                 location,
                 styles,
@@ -335,12 +335,19 @@ impl Refable for Packed<HeadingElem> {
         }
     }
 
-    fn counter(&self) -> Counter {
-        Counter::of(HeadingElem::ELEM)
-    }
-
     fn numbering(&self) -> Option<&Numbering> {
         self.numbering.get_ref(StyleChain::default()).as_ref()
+    }
+
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content> {
+        Counter::of(HeadingElem::ELEM).display_at(engine, loc, styles, numbering, span)
     }
 }
 

@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 
 use codex::styling::MathVariant;
 use ecow::EcoString;
-use typst_syntax::{LooselySpanned, Spanned};
+use typst_syntax::{LooselySpanned, Span, Spanned};
 use typst_utils::NonZeroExt;
 
 use crate::diag::{SourceResult, Trace, Tracepoint};
@@ -10,7 +10,7 @@ use crate::engine::Engine;
 use crate::foundations::{
     Content, NativeElement, Packed, ShowSet, Smart, StyleChain, Styles, Synthesize, elem,
 };
-use crate::introspection::{Count, Counter, CounterUpdate};
+use crate::introspection::{Count, Counter, CounterUpdate, Location};
 use crate::layout::{
     AlignElem, Alignment, BlockElem, OuterHAlignment, SpecificAlignment, VAlignment,
 };
@@ -240,12 +240,19 @@ impl Refable for Packed<EquationElem> {
         }
     }
 
-    fn counter(&self) -> Counter {
-        Counter::of(EquationElem::ELEM)
-    }
-
     fn numbering(&self) -> Option<&Numbering> {
         self.numbering.get_ref(StyleChain::default()).as_ref()
+    }
+
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content> {
+        Counter::of(EquationElem::ELEM).display_at(engine, loc, styles, numbering, span)
     }
 }
 

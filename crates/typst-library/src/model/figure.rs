@@ -461,15 +461,23 @@ impl Refable for Packed<FigureElem> {
         }
     }
 
-    fn counter(&self) -> Counter {
+    fn numbering(&self) -> Option<&Numbering> {
+        self.numbering.get_ref(StyleChain::default()).as_ref()
+    }
+
+    fn display_number(
+        &self,
+        engine: &mut Engine,
+        loc: Location,
+        styles: StyleChain,
+        numbering: &Numbering,
+        span: Span,
+    ) -> SourceResult<Content> {
         self.counter
             .clone()
             .flatten()
             .unwrap_or_else(|| Counter::of(FigureElem::ELEM))
-    }
-
-    fn numbering(&self) -> Option<&Numbering> {
-        self.numbering.get_ref(StyleChain::default()).as_ref()
+            .display_at(engine, loc, styles, numbering, span)
     }
 }
 
