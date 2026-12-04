@@ -60,8 +60,8 @@ pub fn numbering(
     ///
     /// *Counting symbols* are `1`, `a`, `A`, `i`, `I`, `α`, `Α`, `ա`, `Ա`,
     /// `א`, `一`, `壹`, `あ`, `い`, `ア`, `イ`, `ㄱ`, `가`, `١`, `أ`, `۱`, `१`,
-    /// `১`, `ক`, `༡`, `①`, `⓵`, and `*`. They are replaced by the number in
-    /// the sequence, preserving the original case.
+    /// `\u{9E7}`, `\u{995}`, `\u{F21}`, `①`, `⓵`, and `*`. They are replaced
+    /// by the number in the sequence, preserving the original case.
     ///
     /// A counting symbol or the name of a numeral system in braces also counts,
     /// so `{"1"}`, `{"{1}"}`, and `{"{arabic}"}` are the same pattern. As soon
@@ -85,8 +85,8 @@ pub fn numbering(
     /// - `greek` (`α`), `Greek` (`Α`), `armenian` (`ա`), `Armenian` (`Ա`),
     ///   `hebrew` (`א`)
     /// - `arabic.eastern` (`١`), `arabic.abjad` (`أ`), `persian` (`۱`)
-    /// - `devanagari` (`१`), `bengali` (`১`), `bengali.letter` (`ক`),
-    ///   `tibetan` (`༡`)
+    /// - `devanagari` (`१`), `bengali` (`\u{9E7}`),
+    ///   `bengali.letter` (`\u{995}`), `tibetan` (`\u{F21}`)
     /// - `chinese.simple` (`一`), `Chinese.simple` (`壹`), `chinese.trad`,
     ///   `Chinese.trad`, `hiragana.aiueo` (`あ`), `hiragana.iroha` (`い`),
     ///   `katakana.aiueo` (`ア`), `katakana.iroha` (`イ`), `korean.jamo`
