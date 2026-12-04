@@ -30,9 +30,9 @@ use typst_library::model::{
 };
 use typst_library::text::{
     DecoLine, Decoration, HighlightElem, ItalicToggle, LinebreakElem, LocalName,
-    OverlineElem, RawElem, RawLine, ScriptKind, ShiftSettings, Smallcaps, SmallcapsElem,
-    SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem,
-    TextSize, UnderlineElem, WeightDelta,
+    OverlineElem, RawElem, RawLine, RubyElem, ScriptKind, ShiftSettings, Smallcaps,
+    SmallcapsElem, SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem,
+    SuperElem, TextElem, TextSize, UnderlineElem, WeightDelta,
 };
 use typst_library::visualize::{
     CircleElem, Color, CurveElem, EllipseElem, ImageElem, LineElem, PolygonElem,
@@ -92,6 +92,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Paged, SMALLCAPS_RULE);
     rules.register(Paged, RAW_RULE);
     rules.register(Paged, RAW_LINE_RULE);
+    rules.register(Paged, RUBY_RULE);
 
     // Layout.
     rules.register(Paged, ALIGN_RULE);
@@ -1072,6 +1073,10 @@ const RAW_RULE: ShowFn<RawElem> = |elem, _, styles| {
 };
 
 const RAW_LINE_RULE: ShowFn<RawLine> = |elem, _, _| Ok(elem.body.clone());
+
+const RUBY_RULE: ShowFn<RubyElem> = |elem, _, _| {
+    Ok(InlineElem::layouter(elem.clone(), crate::inline::layout_ruby).pack())
+};
 
 const ALIGN_RULE: ShowFn<AlignElem> =
     |elem, _, styles| Ok(elem.body.clone().aligned(elem.alignment.get(styles)));

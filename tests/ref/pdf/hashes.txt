@@ -1689,6 +1689,13 @@ d7423b3058afef1593a7d40be627d65e repeat-gap
 324ef627de61a3c020af259fbc53340e repeat-no-justify-align
 babfcecd3008c0a99772ac42fa44fdc3 repeat-unboxed
 6eea214500a72daa3c359b18354eabdb return-in-nested-content-block
+41cee2f11f8261eb94c935284b4cc611 ruby-group
+2f95e30b431396c21f7026668c0a326d ruby-line-start-end
+425d4cd66881d24307f91cda94fd443b ruby-mono
+daca09d40bb9a00d9ae99788175a8a48 ruby-position-bottom
+343ea70169cf9d21be37014814d45f32 ruby-show-rule
+707df533133372f6b18214f6d6695eba ruby-size
+4c0d0088cdca18e0fcd0c358996695ce ruby-wider-than-base
 ae08f7d25f32dba88b7a8e51c77e53d3 script-metrics-bundled-fonts
 bf588799220066c2dc2eec1fde981935 set-if
 dd0adf177e4b8d04afb10a928b0a38ba set-instantiation-site
