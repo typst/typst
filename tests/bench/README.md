@@ -55,9 +55,16 @@ parent at `fork`, so RSS peaks of a few MiB are a lower bound of what the
 parent already had. The parent only orchestrates and is small, so this is
 noise, not bias.
 
-Wall time and RSS vary from run to run. `compare` marks a change of such a metric
-with `~` when the min-max ranges of both results overlap. Heap and iteration
-numbers are deterministic and are compared exactly.
+Wall time and RSS vary from run to run. `compare` marks a change of such a
+metric with `~` when the min-max ranges of both results overlap. Heap and
+iteration numbers barely vary (allocation order across threads moves the heap
+by a fraction of a percent), so their deltas are never marked.
+
+The runs of one result are measured back to back, so their range does not
+include drift of the machine between two measurements. Comparing the same
+commit with itself on a busy machine can show a time difference of 10 percent
+that is not marked as noise. Treat time deltas below that as unproven and
+compare heap and RSS first. Measure on an otherwise idle machine.
 
 ## Cases
 

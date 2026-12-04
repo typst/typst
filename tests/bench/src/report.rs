@@ -399,6 +399,9 @@ fn format_delta(old: Option<&Stat>, new: Option<&Stat>, metric: &Metric) -> Stri
             _ => format!("- -> {}", format_value(new.expect("some").median, metric.unit)),
         };
     };
+    if old.median == new.median {
+        return format_value(old.median, metric.unit);
+    }
     let delta = delta(old, new, metric.noisy);
     let change = match delta.percent {
         Some(p) if delta.noise => format!("~{p:+.1}%"),
@@ -515,6 +518,14 @@ mod tests {
         let row = text.lines().find(|l| l.starts_with("prose")).unwrap();
         assert!(row.contains("~+"), "wall delta is noise: {row}");
         assert!(row.contains("1.0 MiB -> 2.0 MiB (+100.0%)"), "heap is exact: {row}");
+    }
+
+    #[test]
+    fn compare_shows_unchanged_metrics_as_one_value() {
+        let old = results(vec![entry(&[100.0, 110.0, 120.0], 1 << 20)]);
+        let text = render_compare(&old, &old);
+        let row = text.lines().find(|l| l.starts_with("prose")).unwrap();
+        assert!(row.contains("1.0 MiB") && !row.contains("->"), "{row}");
     }
 
     #[test]
