@@ -38,8 +38,18 @@ impl FontStore {
     /// Adds a new entry to the store.
     pub fn push(&mut self, entry: (impl FontSource, FontInfo)) {
         self.book.push(entry.1);
-        self.slots
-            .push(FontSlot { source: Box::new(entry.0), font: OnceLock::new() });
+        self.push_slot(entry.0);
+    }
+
+    /// Adds a new entry that is only selected when its family is requested by
+    /// name and never during font fallback. See [`FontBook::push_explicit`].
+    pub fn push_explicit(&mut self, entry: (impl FontSource, FontInfo)) {
+        self.book.push_explicit(entry.1);
+        self.push_slot(entry.0);
+    }
+
+    fn push_slot(&mut self, source: impl FontSource) {
+        self.slots.push(FontSlot { source: Box::new(source), font: OnceLock::new() });
     }
 
     /// Adds multiple new entries to the store.

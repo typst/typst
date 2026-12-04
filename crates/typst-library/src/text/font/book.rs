@@ -15,12 +15,18 @@ pub struct FontBook {
     families: BTreeMap<String, Vec<usize>>,
     /// Metadata about each font in the collection.
     infos: Vec<FontInfo>,
+    /// Whether each font may be picked during font fallback.
+    fallback: Vec<bool>,
 }
 
 impl FontBook {
     /// Create a new, empty font book.
     pub fn new() -> Self {
-        Self { families: BTreeMap::new(), infos: vec![] }
+        Self {
+            families: BTreeMap::new(),
+            infos: vec![],
+            fallback: vec![],
+        }
     }
 
     /// Create a font book from a collection of font infos.
@@ -39,10 +45,24 @@ impl FontBook {
 
     /// Insert metadata into the font book.
     pub fn push(&mut self, info: FontInfo) {
+        self.insert(info, true);
+    }
+
+    /// Insert metadata for a font that is only selected when its family is
+    /// requested by name and never during font fallback.
+    ///
+    /// This suits fonts that are expensive to load, e.g. because they must
+    /// first be downloaded. Their coverage is then irrelevant.
+    pub fn push_explicit(&mut self, info: FontInfo) {
+        self.insert(info, false);
+    }
+
+    fn insert(&mut self, info: FontInfo, fallback: bool) {
         let index = self.infos.len();
         let family = info.family.to_lowercase();
         self.families.entry(family).or_default().push(index);
         self.infos.push(info);
+        self.fallback.push(fallback);
     }
 
     /// Get the font info for the given index.
@@ -107,7 +127,9 @@ impl FontBook {
             .infos
             .iter()
             .enumerate()
-            .filter(|(_, info)| info.coverage.contains(c as u32))
+            .filter(|&(index, info)| {
+                self.fallback[index] && info.coverage.contains(c as u32)
+            })
             .map(|(index, _)| index);
 
         // ... and find the best variant among them.
@@ -286,6 +308,27 @@ mod tests {
         assert_eq!(pick(Italic, 800, 110.0), &s[4]);
         assert_eq!(pick(Oblique, 800, 100.0), &s[5]);
         assert_eq!(pick(Oblique, 800, 100.0), &s[5]);
+    }
+
+    #[test]
+    fn test_explicit_fonts_are_skipped_during_fallback() {
+        let mut local = info("local", FontStyle::Normal, 400, 100.0, &[]);
+        let mut remote = info("remote", FontStyle::Normal, 400, 100.0, &[]);
+        local.coverage = Coverage::from_vec(vec![0x41]);
+        remote.coverage = Coverage::from_vec(vec![0x41, 0x42]);
+
+        let mut book = FontBook::new();
+        book.push_explicit(remote);
+        book.push(local);
+
+        let target = variant(FontStyle::Normal, 400, 100.0);
+        assert_eq!(book.select("remote", target), Some(0));
+        assert_eq!(book.select_fallback(None, target, "A"), Some(1));
+        assert_eq!(
+            book.select_fallback(None, target, "B"),
+            None,
+            "remote covers B but is explicit-only"
+        );
     }
 
     fn info(
