@@ -50,7 +50,8 @@ enum Command_ {
 
 #[derive(Debug, Args)]
 struct RunArgs {
-    /// The cases to run, all if none are given.
+    /// The cases to run. Without any, all generated cases run; the docs cases
+    /// only run when named.
     cases: Vec<String>,
     /// Only run this scenario: `cold` or `edit`.
     #[arg(long)]
@@ -174,7 +175,12 @@ fn find_case(name: &str) -> Result<&'static Case, String> {
 
 fn run(args: &RunArgs) -> Outcome {
     let selected: Vec<&Case> = if args.cases.is_empty() {
-        cases::CASES.iter().collect()
+        // The docs take minutes and gigabytes per run, so they only run when
+        // named explicitly.
+        cases::CASES
+            .iter()
+            .filter(|case| matches!(case.kind, CaseKind::Generated { .. }))
+            .collect()
     } else {
         args.cases
             .iter()

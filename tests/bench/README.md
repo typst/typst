@@ -6,7 +6,7 @@ results as JSON, compares two results and runs on every pull request.
 
 ```sh
 cargo benchit list                          # cases, issues, scenarios
-cargo benchit run                           # all cases, small size, 5 runs each
+cargo benchit run                           # generated cases, small size, 5 runs each
 cargo benchit run glossary --size full --runs 1
 cargo benchit run prose --scenario edit
 cargo benchit run --compare main            # also measure `main`, then compare
@@ -76,7 +76,7 @@ compare heap and RSS first. Measure on an otherwise idle machine.
 | `images` | #8984 | one JPEG per page, scaled to page width. 6 images of 1600x1200 small, 50 of 4000x3000 full. |
 | `glossary` | #8611 | a glossary at the front with mutual references and back-reference page lists, used from the body. Converges. Has the `edit` scenario. |
 | `glossary-unstable` | #8611 | the same, plus a state that flips on every iteration, so layout never converges. Runs 5 iterations and the convergence analysis. |
-| `docs-pdf`, `docs-website` | | the Typst documentation, compiled by `typst-docs` (built on demand). Cold only. |
+| `docs-pdf`, `docs-website` | | the Typst documentation, compiled by `typst-docs` (built on demand). Cold only. Not part of the default run because a run takes minutes and several GiB, name them to run them. |
 
 Inputs are generated into `target/bench/corpus/<case>-<size>/` by deterministic
 generators with a fixed seed and are reused while the generator version and
