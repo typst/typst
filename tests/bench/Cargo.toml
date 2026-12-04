@@ -1,0 +1,30 @@
+[package]
+name = "typst-bench"
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = { workspace = true }
+edition = { workspace = true }
+publish = false
+
+[[bin]]
+name = "typst-bench"
+path = "src/main.rs"
+
+[dependencies]
+typst = { workspace = true }
+typst-kit = { workspace = true, features = ["embedded-fonts", "datetime"] }
+typst-layout = { workspace = true }
+typst-pdf = { workspace = true }
+clap = { workspace = true }
+comemo = { workspace = true }
+ecow = { workspace = true }
+image = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[lints]
+workspace = true

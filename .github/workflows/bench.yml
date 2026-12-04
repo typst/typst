@@ -1,0 +1,63 @@
+name: Benchmark
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+# Informational only: the job never fails on a regression. A threshold needs a
+# few weeks of noise data from shared runners first.
+jobs:
+  bench:
+    name: Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          # The base branch is built in a worktree to compare against.
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@f8be11a05b1d4f3fcebe6410cc16743212b999b0 # 1.98.0
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2.8.2
+      - name: Run benchmark
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if git cat-file -e "origin/$BASE:tests/bench/Cargo.toml" 2>/dev/null; then
+            cargo benchit run --compare "origin/$BASE" --markdown bench.md
+          else
+            cargo benchit run --markdown bench.md
+          fi
+      - name: Add summary
+        if: always() && hashFiles('bench.md') != ''
+        run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: benchmark
+          path: |
+            target/bench/results/*.json
+            bench.md
+          if-no-files-found: ignore
+      - name: Comment on the pull request
+        # Fork pull requests get a read-only token.
+        if: >-
+          always() && hashFiles('bench.md') != '' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          { echo '<!-- typst-bench -->'; echo '### Benchmark'; cat bench.md; } > comment.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- typst-bench -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" \
+              --field body=@comment.md
+          else
+            gh pr comment "$PR" --body-file comment.md
+          fi

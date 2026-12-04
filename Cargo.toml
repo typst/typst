@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*", "docs", "tests", "tests/fuzz", "tests/wrapper"]
+members = ["crates/*", "docs", "tests", "tests/bench", "tests/fuzz", "tests/wrapper"]
 default-members = ["crates/typst-cli"]
 resolver = "2"
 
@@ -79,6 +79,7 @@ krilla = { git = "https://github.com/LaurenzV/krilla", rev = "09cd8eb1c527f1b4af
 krilla-svg = { git = "https://github.com/LaurenzV/krilla", rev = "09cd8eb1c527f1b4afbe145e40288f8d59b4529c" }
 kurbo = "0.13"
 libfuzzer-sys = "0.4"
+libc = "0.2"
 libm = "0.2.11"
 lipsum = "0.9"
 memchr = "2"
