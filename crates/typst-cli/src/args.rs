@@ -105,6 +105,9 @@ pub enum Command {
     /// Evaluates a piece of Typst code, optionally in the context of a document.
     Eval(EvalCommand),
 
+    /// Generates documentation for a module from its doc comments.
+    Doc(DocCommand),
+
     /// Lists all discovered fonts in system and custom font paths.
     Fonts(FontsCommand),
 
@@ -248,6 +251,45 @@ pub struct EvalCommand {
     /// The processing arguments.
     #[clap(flatten)]
     pub process: ProcessArgs,
+}
+
+/// Generates documentation for a module from its doc comments.
+#[derive(Debug, Clone, Parser)]
+pub struct DocCommand {
+    /// Path to the module to document.
+    #[clap(value_parser = input_value_parser(), value_hint = ValueHint::FilePath)]
+    pub input: Input,
+
+    /// Path to the output file. Defaults to the input's path with the
+    /// format's extension. Use `-` to write output to stdout.
+    #[clap(value_parser = output_value_parser(), value_hint = ValueHint::FilePath)]
+    pub output: Option<Output>,
+
+    /// The format of the output file, inferred from the extension by default.
+    #[arg(long = "format", short = 'f')]
+    pub format: Option<DocFormat>,
+
+    /// Only compiles the `example` blocks in the doc comments and reports
+    /// failing ones, without writing documentation.
+    #[arg(long)]
+    pub test: bool,
+
+    /// The world arguments.
+    #[clap(flatten)]
+    pub world: WorldArgs,
+
+    /// The processing arguments.
+    #[clap(flatten)]
+    pub process: ProcessArgs,
+}
+
+/// The format of generated documentation.
+#[derive(Debug, Copy, Clone, Eq, PartialEq, ValueEnum)]
+pub enum DocFormat {
+    /// A single HTML page.
+    Html,
+    /// A PDF document.
+    Pdf,
 }
 
 /// Lists all discovered fonts in system and custom font paths.

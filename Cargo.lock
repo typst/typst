@@ -3300,6 +3300,7 @@ dependencies = [
  "typst",
  "typst-bundle",
  "typst-dev-assets",
+ "typst-doc",
  "typst-eval",
  "typst-html",
  "typst-kit",
@@ -3319,6 +3320,17 @@ dependencies = [
 name = "typst-dev-assets"
 version = "0.15.1"
 source = "git+https://github.com/typst/typst-dev-assets?rev=e26d7ca#e26d7ca70f956ef3e8b329d3d766168ad0b006a5"
+
+[[package]]
+name = "typst-doc"
+version = "0.15.1"
+dependencies = [
+ "comemo",
+ "ecow",
+ "typst",
+ "typst-eval",
+ "typst-utils",
+]
 
 [[package]]
 name = "typst-docs"
@@ -3429,6 +3441,7 @@ dependencies = [
  "typst-assets",
  "typst-bundle",
  "typst-dev-assets",
+ "typst-doc",
  "typst-eval",
  "typst-html",
  "typst-layout",

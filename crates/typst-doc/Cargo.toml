@@ -1,0 +1,23 @@
+[package]
+name = "typst-doc"
+description = "Doc comments and documentation generation for Typst."
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = { workspace = true }
+edition = { workspace = true }
+homepage = { workspace = true }
+repository = { workspace = true }
+license = { workspace = true }
+categories = { workspace = true }
+keywords = { workspace = true }
+readme = { workspace = true }
+
+[dependencies]
+typst = { workspace = true }
+typst-eval = { workspace = true }
+typst-utils = { workspace = true, features = ["full"] }
+comemo = { workspace = true }
+ecow = { workspace = true }
+
+[lints]
+workspace = true
