@@ -195,7 +195,7 @@ pub struct TextElem {
     ///
     /// #set text(fallback: false)
     /// هذا عربي
-    /// ```
+    /// ``` <expect-warnings>
     #[default(true)]
     #[ghost]
     pub fallback: bool,
