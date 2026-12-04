@@ -325,3 +325,26 @@ Looks at the @quadratic formula.
 #set text(stroke: green + 0.5pt)
 
 A $B^2$ $ grave(C)' $
+
+--- math-equation-weight-auto paged ---
+// Test that equations follow the surrounding weight with `auto`.
+#let demo = [
+  #heading(outlined: false)[Heading $a + b$]
+  Text $a + b$, *strong $a + b$*
+]
+#demo
+#set math.equation(weight: auto)
+#demo
+
+--- math-equation-weight-absolute paged ---
+// Test that an absolute weight ignores the surroundings, except for strong.
+#set math.equation(weight: "bold")
+#heading(outlined: false)[Heading $a + b$]
+Text $a + b$, *strong $a + b$*
+
+--- issue-5385-math-equation-weight-show-set paged ---
+// Test that a weight set through a show-set rule takes precedence.
+#set math.equation(weight: auto)
+#show math.equation: set text(weight: "regular")
+#heading(outlined: false)[Heading $a + b$]
+Text $a + b$

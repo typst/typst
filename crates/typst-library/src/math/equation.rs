@@ -126,6 +126,27 @@ pub struct EquationElem {
     /// ```
     pub alt: Option<EcoString>,
 
+    /// The font weight of the equation.
+    ///
+    /// By default, equations use the book weight (450), which matches regular
+    /// text in the default math font, whatever the weight of the surrounding
+    /// text. With `{auto}`, the weight follows the surrounding text instead:
+    /// it is 50 units heavier than the text around it. This way, equations in
+    /// bold headings are bold, too.
+    ///
+    /// In both cases, @strong makes equations bold as it increases the weight
+    /// relative to its surroundings. To set an absolute weight independently
+    /// of the surroundings, specify it directly.
+    ///
+    /// ```example
+    /// #set math.equation(weight: auto)
+    ///
+    /// = Solving $x^2 = 2$
+    /// Regular $x^2 = 2$ and *strong $x^2 = 2$.*
+    /// ```
+    #[default(Smart::Custom(FontWeight::from_number(450)))]
+    pub weight: Smart<FontWeight>,
+
     /// The contents of the equation.
     #[required]
     pub body: Content,
@@ -211,7 +232,11 @@ impl ShowSet for Packed<EquationElem> {
         } else {
             out.set(EquationElem::size, MathSize::Text);
         }
-        out.set(TextElem::weight, FontWeight::from_number(450));
+        let weight = match self.weight.get(styles) {
+            Smart::Custom(weight) => weight,
+            Smart::Auto => styles.get(TextElem::weight).thicken(50),
+        };
+        out.set(TextElem::weight, weight);
         out.set(
             TextElem::font,
             FontList(vec![FontFamily::new("New Computer Modern Math")]),

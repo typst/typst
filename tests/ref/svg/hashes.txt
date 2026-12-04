@@ -842,6 +842,7 @@ b0761d0e28a02af9f744d1d2e2304d09 issue-5296-block-sticky-weakly-spaced-from-top-
 d8822b3d024cdc489028fde3ca8e6e60 issue-5359-column-override-stays-inside-footer
 d8822b3d024cdc489028fde3ca8e6e60 issue-5359-column-override-stays-inside-header
 18ec244735343ebe7a8c420de6bbd547 issue-5360-unnecessary-hyphenation
+b1017ead648bf4cc0ad35d73a96ac305 issue-5385-math-equation-weight-show-set
 901f03b8a7e6df9275fabb9372f95d44 issue-5435-footnote-migration-in-floats
 9d5ebda5565dffff4560af3ce933f938 issue-5489-matrix-stray-linebreak
 0aa31bb5fe3f050dd8f84c80b71a3738 issue-5490-bidi-invalid-range
@@ -1226,6 +1227,8 @@ aa14ba17856e579eb028fbe1367bf96d math-equation-number-align-start
 78fcfe51bef9313a435121dbe3a06780 math-equation-numbering
 8ee6a0376f82c43654f60322459c924c math-equation-show-rule
 1cd6ea0a3966413dcb077a64c8358f89 math-equation-tag-affects-row-height
+e89023e4417b117cdd2ea2ac3b1cdc3f math-equation-weight-absolute
+871f6c1aca38df159ba65f31c62081ef math-equation-weight-auto
 fcc6209da8cdc4f4995f7c8065b00f7a math-font-covers
 3468c9cc3cd787fd044f67d7c1391e1d math-font-fallback
 609d8325f882ccc3cc9c022d814b777d math-font-fallback-class
