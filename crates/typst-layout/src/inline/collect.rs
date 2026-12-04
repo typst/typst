@@ -172,16 +172,11 @@ pub fn collect<'a>(
     config: &Config,
     region: Size,
 ) -> SourceResult<CollectedData<'a>> {
-    let mut collector = Collector::new(2 + children.len());
+    let mut collector = Collector::new(1 + children.len());
     let mut quoter = SmartQuoter::new();
 
     if !config.first_line_indent.is_zero() {
         collector.push_item(Item::Indent(config.first_line_indent));
-        collector.spans.push(1, Span::detached());
-    }
-
-    if !config.hanging_indent.is_zero() {
-        collector.push_item(Item::Indent(-config.hanging_indent));
         collector.spans.push(1, Span::detached());
     }
 

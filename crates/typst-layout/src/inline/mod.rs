@@ -7,6 +7,7 @@ mod line;
 mod linebreak;
 mod prepare;
 mod ruby;
+mod shape;
 mod shaping;
 
 use std::sync::Arc;
@@ -41,6 +42,7 @@ use self::finalize::finalize;
 use self::line::{Line, apply_shift, commit, line};
 use self::linebreak::{Breakpoint, is_mandatory_break, linebreak};
 use self::prepare::{Preparation, prepare};
+use self::shape::{LineInsets, ParShape};
 use self::shaping::{ShapedGlyph, ShapedText, cjk_punct_style, shape_range};
 
 /// Range of a substring of text.
@@ -177,11 +179,24 @@ fn layout_inline_impl<'a>(
     // proceed to line breaking.
     let p = prepare(engine, &config, &text, initial_events, segments, spans)?;
 
+    // Determine how far each line is inset.
+    let shape = shape(&config);
+
     // Break the text into lines.
-    let lines = linebreak(engine, &p, region.x - config.hanging_indent);
+    let lines = linebreak(engine, &p, &shape, region.x);
 
     // Turn the selected lines into frames.
-    finalize(engine, &p, &lines, region, expand, locator)
+    finalize(engine, &p, &lines, &shape, region, expand, locator)
+}
+
+/// Determine the paragraph's shape.
+fn shape(config: &Config) -> ParShape {
+    let mut shape = ParShape::default();
+    if !config.hanging_indent.is_zero() {
+        shape.leading.push(LineInsets::default());
+        shape.rest.start = config.hanging_indent;
+    }
+    shape
 }
 
 /// Determine the inline layout's configuration.
