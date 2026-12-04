@@ -1256,6 +1256,10 @@ dad490550657479b71d907b77e130aaa math-frac-implicit-func
 e81e2dd433f6bd48fb46f9381495f2ce math-frac-skewed
 709ab78954b9eb2d3698fefada04cf39 math-frac-styles-inline
 3510fafba38d61c119289b65d405a621 math-frac-tan-sin-cos
+de25d3a4c3a189ce0e2589a7bb4453df math-func-literal-brackets-warning
+6b5a0ce37d85c4a294c8ca2c6a74bc0d math-func-literal-field-warning
+205e55fad2d6caac8b7d99244cfe273f math-func-literal-parens-warning
+52dc709a31148a82aa8fa58bcafd7b00 math-func-literal-warning
 a203e74982f5cb09678cecf81ca9a82b math-glyph-show-rule
 70e53a2c1781cc3649d745b4f72c654d math-linebreaking-after-binop-and-rel
 da1ef61d7a115f6dffd7dac9e5e40395 math-linebreaking-after-relation-without-space

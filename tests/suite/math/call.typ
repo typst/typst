@@ -393,3 +393,31 @@ $ sqrt(x, gap: #1em) $
 #set page(width: auto)
 #let ff(x) = x
 $ ff(f\: X -> Y) = vec(a, f\: b) = overline(chevron.l a\, b chevron.r) $
+
+--- math-func-literal-warning paged ---
+// A function name without directly following parentheses displays the
+// function instead of calling it.
+// Warning: 3-6 the `mat` function is displayed instead of called
+// Hint: 3-6 to call the function, specify arguments in parentheses: `mat()`
+$ mat $
+
+--- math-func-literal-parens-warning paged ---
+// Warning: 3-6 the `mat` function is displayed instead of called
+// Hint: 3-6 to call the function, write `mat(1, 2)`
+// Hint: 7-13 the parentheses must directly follow the function
+$ mat (1, 2) $
+
+--- math-func-literal-brackets-warning paged ---
+// Warning: 3-6 the `mat` function is displayed instead of called
+// Hint: 3-6 to call the function, write `mat(x, y)`
+// Hint: 6-12 functions can only be called with parentheses
+$ mat[x, y] $
+
+--- math-func-literal-field-warning paged ---
+// Warning: 5-18 the `std.math.sqrt` function is displayed instead of called
+// Hint: 5-18 to call the function, specify arguments in parentheses: `std.math.sqrt()`
+$ 1/std.math.sqrt $
+
+--- math-func-literal-arg-no-warning eval ---
+// Functions as values in arguments are not displayed.
+#test($std.repr(mat)$, $"mat"$)

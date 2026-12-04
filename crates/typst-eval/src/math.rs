@@ -34,11 +34,13 @@ impl Eval for ast::Math<'_> {
     type Output = Content;
 
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
-        Ok(Content::sequence(
-            self.exprs()
-                .map(|expr| expr.eval_display(vm))
-                .collect::<SourceResult<Vec<_>>>()?,
-        ))
+        let exprs: Vec<_> = self.exprs().collect();
+        let mut seq = Vec::with_capacity(exprs.len());
+        for (i, expr) in exprs.iter().enumerate() {
+            let next = exprs[i + 1..].iter().find(|e| !matches!(e, ast::Expr::Space(_)));
+            seq.push(expr.eval_display_before(vm, next.copied())?);
+        }
+        Ok(Content::sequence(seq))
     }
 }
 
@@ -255,10 +257,57 @@ impl Eval for ast::MathRoot<'_> {
 
 trait ExprExt {
     fn eval_display(&self, vm: &mut Vm) -> SourceResult<Content>;
+
+    /// Like [`Self::eval_display`], but knows the next expression in the
+    /// surrounding sequence for better warnings.
+    fn eval_display_before(
+        &self,
+        vm: &mut Vm,
+        next: Option<ast::Expr>,
+    ) -> SourceResult<Content>;
 }
 
 impl ExprExt for ast::Expr<'_> {
     fn eval_display(&self, vm: &mut Vm) -> SourceResult<Content> {
-        Ok(self.eval(vm)?.display().spanned(self.span()))
+        self.eval_display_before(vm, None)
     }
+
+    fn eval_display_before(
+        &self,
+        vm: &mut Vm,
+        next: Option<ast::Expr>,
+    ) -> SourceResult<Content> {
+        let value = self.eval(vm)?;
+        if let Value::Func(_) = value
+            && let ast::Expr::MathIdent(_) | ast::Expr::MathFieldAccess(_) = self
+        {
+            warn_func_display(vm, *self, next);
+        }
+        Ok(value.display().spanned(self.span()))
+    }
+}
+
+/// Warns about a function name in math that displays the function instead of
+/// calling it, as in `$ mat (1, 2) $`.
+fn warn_func_display(vm: &mut Vm, func: ast::Expr, next: Option<ast::Expr>) {
+    let name = func.to_untyped().full_text();
+    let mut warning =
+        warning!(func.span(), "the `{name}` function is displayed instead of called");
+    if let Some(ast::Expr::MathDelimited(delims)) = next {
+        let args = delims.body().to_untyped().full_text();
+        warning.hint(eco_format!("to call the function, write `{name}({args})`"));
+        warning.spanned_hint(
+            if delims.open().to_untyped().full_text() == "(" {
+                "the parentheses must directly follow the function"
+            } else {
+                "functions can only be called with parentheses"
+            },
+            delims.span(),
+        );
+    } else {
+        warning.hint(eco_format!(
+            "to call the function, specify arguments in parentheses: `{name}()`"
+        ));
+    }
+    vm.engine.sink.warn(warning);
 }
