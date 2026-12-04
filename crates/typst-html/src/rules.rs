@@ -144,6 +144,7 @@ const ENUM_RULE: ShowFn<EnumElem> = |elem, engine, styles| {
     }
 
     let start = start.unwrap_or_else(|| elem.default_start(reversed));
+    let parents = styles.get_cloned(EnumElem::parents);
     let mut items = vec![];
     let numbers = elem.numbers(start, reversed, styles);
     for (item, number) in elem.children.iter().zip(numbers) {
@@ -157,7 +158,7 @@ const ENUM_RULE: ShowFn<EnumElem> = |elem, engine, styles| {
             body += ParbreakElem::shared();
         }
         let li = li.with_body(Some(body)).pack().spanned(item.span());
-        items.push(elem.item_body(number, li));
+        items.push(elem.item_body(engine, styles, item, &parents, number, li)?);
     }
 
     let body = Content::sequence(items);

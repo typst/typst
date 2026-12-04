@@ -350,3 +350,113 @@ Text
   #parbreak()
   Text
 ]
+
+--- enum-ref paged html ---
++ Weigh the flour <weigh>
++ Knead the dough
+
+Skip @weigh at your own risk.
+
+#set enum(supplement: [Step])
++ Rest the dough <rest>
+
+See @rest and @rest[Stage].
+
+--- enum-ref-nested paged html ---
++ Preparation
+  + Weigh <weigh>
+    + Sift <sift>
++ Baking
+  + Preheat <preheat>
+
+@weigh, @sift, @preheat
+
+#set enum(numbering: "1.a)")
++ Mix
+  + Stir <stir>
+
+@stir
+
+--- enum-ref-numbering-function paged ---
+// A numbering function receives the same numbers as in the list itself.
+#set enum(numbering: n => [(#n)])
++ A
+  + B <b>
+
+#set enum(numbering: (..n) => n.pos().map(str).join("-"), full: true)
++ C
+  + D <d>
+
+@b, @d
+
+--- enum-ref-label-on-item paged ---
+// Labels can be attached to the item itself, too.
+#enum(
+  enum.item[A],
+  enum.item(5)[B],
+)
+
++ C
+#enum.item[D] <d>
+
+@d
+
+--- enum-ref-start-and-resume paged ---
+// References show the numbers that the list shows.
+#enum(start: 3)[A][B <b>]
+#set enum(resume: true)
++ C
+9. D <d>
++ E <e>
+
+@b, @d, @e
+
+--- enum-ref-supplement-function paged ---
+#set enum(supplement: it => if it.number == 1 [Stage] else [Step])
++ First <first>
++ Second <second>
+
+@first, @second
+
+--- enum-ref-in-bullet-item paged ---
+// An enumeration within a bullet list item can be referenced.
+- Bullet
+  + Numbered <numbered>
+
+@numbered
+
+--- enum-ref-bullet-list paged ---
+- Bullet <bullet>
+
+// Error: 1-8 cannot reference an item of a bullet list
+// Hint: 1-8 only items of numbered lists (`enum`) have a number
+@bullet
+
+--- enum-ref-bullet-list-in-enum paged ---
++ Numbered
+  - Bullet <bullet>
+
+// Error: 1-8 cannot reference an item of a bullet list
+// Hint: 1-8 only items of numbered lists (`enum`) have a number
+@bullet
+
+--- enum-ref-bullet-list-item paged ---
+#list.item[Bullet] <bullet>
+
+// Error: 1-8 cannot reference an item of a bullet list
+// Hint: 1-8 only items of numbered lists (`enum`) have a number
+@bullet
+
+--- enum-ref-term-list paged ---
+/ Term: Description <term>
+
+// Error: 1-6 cannot reference an item of a term list
+// Hint: 1-6 only items of numbered lists (`enum`) have a number
+@term
+
+--- enum-ref-figurable paged ---
+// Figurable elements keep their hint, even within an item.
++ #table[A] <table>
+
+// Error: 1-7 cannot reference table directly, try putting it into a figure
+@table

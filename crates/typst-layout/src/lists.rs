@@ -142,7 +142,7 @@ pub fn layout_enum(
             body += ParbreakElem::shared();
         }
 
-        let body = elem.item_body(number, body);
+        let body = elem.item_body(engine, styles, item, &parents, number, body)?;
 
         let item = ItemContent {
             marker: PdfMarkerTag::ListItemLabel(resolved),
