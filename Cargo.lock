@@ -3414,6 +3414,7 @@ dependencies = [
  "typst-eval",
  "typst-html",
  "typst-layout",
+ "typst-lint",
  "typst-pdf",
  "typst-render",
  "typst-svg",
