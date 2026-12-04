@@ -4,7 +4,7 @@ use typst_library::layout::{Abs, Axis, Frame, Point, Size};
 use typst_library::math::ir::{AccentItem, MathProperties, Position};
 
 use super::MathContext;
-use super::fragment::FrameFragment;
+use super::fragment::{FrameFragment, MathFragment};
 
 /// Lays out an [`AccentItem`].
 #[typst_macros::time(name = "math accent layout", span = props.span)]
@@ -16,7 +16,7 @@ pub fn layout_accent(
 ) -> SourceResult<()> {
     let top_accent = item.position == Position::Above;
 
-    let base = ctx.layout_into_fragment(&item.base, styles)?;
+    let base = layout_base(item, ctx, styles, top_accent && item.dotless)?;
     let (font, size) = base.font(ctx, item.base.styles().unwrap_or(styles));
     let base_attach = base.accent_attach();
 
@@ -92,4 +92,35 @@ pub fn layout_accent(
             .with_accent_attach(base_attach),
     );
     Ok(())
+}
+
+/// Lays out the base of an accent.
+///
+/// With `dotless`, the base uses dotless variants of i and j if their dots
+/// would otherwise push the accent upwards. Where the base is taller anyway,
+/// as in `arrow(A i)` or `hat(x_i)`, the dots don't get in the accent's way.
+fn layout_base(
+    item: &AccentItem,
+    ctx: &mut MathContext,
+    styles: StyleChain,
+    dotless: bool,
+) -> SourceResult<MathFragment> {
+    let outer = std::mem::replace(&mut ctx.dotless, false);
+    let candidates = ctx.dotless_candidates;
+    let mut base = ctx.layout_into_fragment(&item.base, styles);
+    if dotless && ctx.dotless_candidates > candidates && base.is_ok() {
+        ctx.dotless = true;
+        let dotted = base?;
+        base = ctx.layout_into_fragment(&item.base, styles).map(|undotted| {
+            if undotted.ascent() < dotted.ascent()
+                && !undotted.ascent().approx_eq(dotted.ascent())
+            {
+                undotted
+            } else {
+                dotted
+            }
+        });
+    }
+    ctx.dotless = outer;
+    base
 }

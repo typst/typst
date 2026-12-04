@@ -372,6 +372,11 @@ struct MathContext<'v, 'e> {
     fonts_stack: Vec<FontInstance>,
     fragments: MathRun,
     tofus: Vec<Tofu>,
+    /// Whether to use dotless variants of i and j, for the base of a top
+    /// accent.
+    dotless: bool,
+    /// How many glyphs with a dotless variant have been laid out.
+    dotless_candidates: usize,
 }
 
 impl<'v, 'e> MathContext<'v, 'e> {
@@ -383,6 +388,8 @@ impl<'v, 'e> MathContext<'v, 'e> {
             fonts_stack: vec![font],
             fragments: vec![],
             tofus: vec![],
+            dotless: false,
+            dotless_candidates: 0,
         }
     }
 

@@ -899,6 +899,7 @@ e472b0fb3026dc254ce132ff6c5fff82 issue-6822-layout-multiple
 8ed5f55263a996958fb23a89778206e6 issue-7113-cjk-latin-spacing-shift
 896861a1669fe73db696a0d44bbf2a10 issue-7178-svg-fallback-deadlock
 93f2838cf08d1422a02fddbd52be5d53 issue-7188-grid-counter-order
+86dffab5cec60a1d85fe730b68422fc7 issue-7243-math-accent-dotless-overzealous
 a7a70e9797de0ebdb83889270b890fc3 issue-7249-multiple-lookup-tables
 90a62d3363bee7d846e0474180ac0851 issue-7292-page-height-auto-margin-zero
 94015f542f20d25d56e155573cb9500b issue-7292-page-size-auto-margin-zero
@@ -1116,7 +1117,7 @@ d72c597a4b8cd6e5ffa025c4650bc217 math-accent-bottom
 333df007e148b4e0dfe3e2c2faf17469 math-accent-cramped
 e98f2ed5e17048b334599bdf10b0d062 math-accent-dotless
 c4efb5574bb11209b563af8f92a031a9 math-accent-dotless-disabled
-3bdedca14be7b88882991e04c9a25831 math-accent-dotless-greedy
+5b8a91276d4656910547057098e3d1e7 math-accent-dotless-greedy
 f17cc4560135a917972a00f230863854 math-accent-dotless-set-rule
 039a125f78c80e83105c2d0f4951ca8c math-accent-flattened
 8353d9d02b46024de41a6ebd2bae95c8 math-accent-flattened-fallback

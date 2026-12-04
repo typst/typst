@@ -108,6 +108,7 @@ b281c11b28f8388d85d835b994db41a5 issue-5615-outline-skip-level
 5a540cb14b36d8718bf3c787f1e17c2e issue-5615-outline-skip-multiple-levels
 325212ec038fa5008495a7ecc678cf79 issue-6090-math-overhang
 8c0b68b8c3a7633f72fb0ccd7afaec3f issue-6170-equation-stroke
+718a73191f2a9315a2952622fa0c3a74 issue-7243-math-accent-dotless-overzealous
 33952b2eeda5761fca8d943d0d8721ef issue-7437-math-accent-text-presentation
 3277fec377f92a3ca4d6d78ad5bccfcc issue-7751-table-cell-show-rules
 42fe3442b2e9fb70eee9e95081864472 issue-8261-string-as-ellipsis
