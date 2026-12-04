@@ -16,6 +16,16 @@ impl Eval for ast::Equation<'_> {
     fn eval(self, vm: &mut Vm) -> SourceResult<Self::Output> {
         let body = self.body().eval(vm)?;
         let block = self.block();
+        if self.has_inconsistent_spacing() {
+            vm.engine.sink.warn(warning!(
+                self.span(),
+                "inconsistent spacing next to opening and closing dollar signs";
+                hint: "a block-level equation requires whitespace both after the \
+                       opening dollar sign and before the closing dollar sign";
+                hint: "an inline equation should not have whitespace on either side";
+                hint: "this is being treated as an inline equation";
+            ));
+        }
         Ok(EquationElem::new(body).with_block(block).pack())
     }
 }
