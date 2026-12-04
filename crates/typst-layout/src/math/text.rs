@@ -4,7 +4,7 @@ use typst_library::diag::SourceResult;
 use typst_library::foundations::StyleChain;
 use typst_library::layout::{Abs, Size};
 use typst_library::math::ir::{GlyphItem, MathProperties, NumberItem, TextItem};
-use typst_library::math::{EquationElem, style_dtls, style_flac};
+use typst_library::math::{EquationElem, style_dtls, style_flac, style_text};
 use typst_library::text::{FontInstance, TextElem};
 use unicode_math_class::MathClass;
 
@@ -23,6 +23,8 @@ pub fn layout_text(
     let text = &item.text;
     let span = props.span;
     let elem = TextElem::packed(text).spanned(span);
+    let text_styles = style_text(styles).unwrap_or_default();
+    let styles = styles.chain(&text_styles);
 
     // There isn't a natural width for a paragraph in a math environment;
     // because it will be placed somewhere probably not at the left margin

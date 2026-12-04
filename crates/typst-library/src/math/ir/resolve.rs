@@ -1206,6 +1206,12 @@ fn resolve_op<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
+    // Operators keep the equation's font, even if text uses another one.
+    let styles = if styles.get_ref(EquationElem::text_style).is_some() {
+        ctx.chain_styles(styles, EquationElem::text_style.set(None).wrap())
+    } else {
+        styles
+    };
     let mut item = ctx.resolve_into_item(&elem.text, styles)?;
     item.set_class(MathClass::Large);
     item.set_limits(if elem.limits.get(styles) {

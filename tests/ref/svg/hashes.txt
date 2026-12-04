@@ -922,6 +922,7 @@ e757b359586c26a3453ab45df86c1591 issue-8261-string-as-non-numeric
 c09d6d3c63dcd6a04c2daea43e75e0cb issue-852-mat-type
 d2c75477a39f501e64b586e9154160c4 issue-8520-script-stylistic-set
 32f5c5d2ec1fa8f20c77ac7552e25131 issue-8648-enum-gap
+081575628caf4bce680166b5bba0a4fe issue-8732-math-equation-text-font-fallback
 da43cee0ff9ba707d843f89147cd6be0 issue-886-args-sink
 740b4fe285259a40f74da27ae44d4e63 issue-8931-justify-trailing-tracking
 ae906477e9af8290976c1e9284d6e09c issue-905-enum-numbering-braced-separators
@@ -1227,6 +1228,9 @@ aa14ba17856e579eb028fbe1367bf96d math-equation-number-align-start
 78fcfe51bef9313a435121dbe3a06780 math-equation-numbering
 8ee6a0376f82c43654f60322459c924c math-equation-show-rule
 1cd6ea0a3966413dcb077a64c8358f89 math-equation-tag-affects-row-height
+c8049471371ad875be8c8bc860d17b2b math-equation-text-font
+bfba99653f18b2a068c46b1accf51c64 math-equation-text-font-custom
+71f3147d07a0eca93c0281054a8796ce math-equation-text-font-nested
 e89023e4417b117cdd2ea2ac3b1cdc3f math-equation-weight-absolute
 871f6c1aca38df159ba65f31c62081ef math-equation-weight-auto
 fcc6209da8cdc4f4995f7c8065b00f7a math-font-covers

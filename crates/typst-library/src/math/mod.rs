@@ -258,7 +258,30 @@ impl Iterator for LeftRightAlternator {
 }
 
 /// Resolve a prioritized iterator over the font families for math.
+///
+/// If the equation has a text font, it comes right after the equation's fonts.
 pub fn families(styles: StyleChain<'_>) -> impl Iterator<Item = &'_ FontFamily> + Clone {
+    let text = styles.get_ref(EquationElem::text_style).iter().flat_map(|t| &t.font);
+    styles
+        .get_ref(TextElem::font)
+        .into_iter()
+        .chain(text)
+        .chain(fallback_families(styles))
+}
+
+/// Resolve a prioritized iterator over the font families that may provide the
+/// math constants.
+///
+/// Unlike [`families`], this excludes the text font.
+pub fn base_families(styles: StyleChain<'_>) -> impl Iterator<Item = &'_ FontFamily> {
+    styles
+        .get_ref(TextElem::font)
+        .into_iter()
+        .chain(fallback_families(styles))
+}
+
+/// The families to fall back to for math, if fallback is enabled.
+fn fallback_families(styles: StyleChain) -> std::slice::Iter<'static, FontFamily> {
     let fallbacks = singleton!(Vec<FontFamily>, {
         [
             "new computer modern math",
@@ -273,6 +296,5 @@ pub fn families(styles: StyleChain<'_>) -> impl Iterator<Item = &'_ FontFamily> 
         .collect()
     });
 
-    let tail = if styles.get(TextElem::fallback) { fallbacks.as_slice() } else { &[] };
-    styles.get_ref(TextElem::font).into_iter().chain(tail.iter())
+    if styles.get(TextElem::fallback) { fallbacks.iter() } else { [].iter() }
 }

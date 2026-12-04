@@ -25,7 +25,7 @@ use typst_library::math::ir::{
     BoxItem, ExternalItem, MathComponent, MathItem, MathKind, MathProperties, MathmlItem,
     resolve_equation,
 };
-use typst_library::math::{EquationElem, families};
+use typst_library::math::{EquationElem, base_families, style_text};
 use typst_library::model::ParElem;
 use typst_library::routines::Arenas;
 use typst_library::text::{
@@ -217,7 +217,14 @@ pub fn layout_equation_block(
         .display_at(engine, elem.location().unwrap(), styles, numbering, span)?
         .spanned(span);
     let mut locator = locator.split();
-    let number = crate::layout_frame(engine, &counter, locator.next(&()), styles, pod)?;
+    let text_styles = style_text(styles).unwrap_or_default();
+    let number = crate::layout_frame(
+        engine,
+        &counter,
+        locator.next(&()),
+        styles.chain(&text_styles),
+        pod,
+    )?;
 
     static NUMBER_GUTTER: Em = Em::new(0.5);
     let full_number_width = number.width() + NUMBER_GUTTER.resolve(styles);
@@ -597,11 +604,12 @@ fn layout_box(
     styles: StyleChain,
     props: &MathProperties,
 ) -> SourceResult<()> {
+    let text_styles = style_text(styles).unwrap_or_default();
     let frame = crate::inline::layout_box(
         item.elem,
         ctx.engine,
         item.locator.relayout(),
-        styles,
+        styles.chain(&text_styles),
         ctx.region.size,
     )?;
     ctx.push(FrameFragment::new(props, styles, frame));
@@ -615,11 +623,12 @@ fn layout_external(
     styles: StyleChain,
     props: &MathProperties,
 ) -> SourceResult<()> {
+    let text_styles = style_text(styles).unwrap_or_default();
     let mut frame = crate::layout_frame(
         ctx.engine,
         item.content,
         item.locator.relayout(),
-        styles,
+        styles.chain(&text_styles),
         ctx.region,
     )?;
     if !frame.has_baseline() {
@@ -657,7 +666,10 @@ fn get_font(
     };
     let is_math = |font: &Font| font.info().flags.contains(FontFlags::MATH);
 
-    let font = match families(styles).filter(|f| f.covers().is_none()).find_map(select) {
+    let font = match base_families(styles)
+        .filter(|f| f.covers().is_none())
+        .find_map(select)
+    {
         Some(font) if !is_math(&font) => styles
             .get_ref(TextElem::font)
             .into_iter()
