@@ -12,9 +12,9 @@ use typst_library::introspection::{Counter, Locator, LocatorLink};
 use typst_library::layout::{
     Abs, AlignElem, Alignment, Axes, BlockBody, BlockElem, BoxElem, Celled, ColumnsElem,
     Em, FixedAlignment, Fr, GridCell, GridChild, GridElem, GridItem, HAlignment, HElem,
-    HideElem, InlineElem, LayoutElem, Length, MoveElem, OuterVAlignment, PadElem,
-    PageElem, PlaceElem, PlacementScope, Ratio, Region, Rel, RepeatElem, RotateElem,
-    ScaleElem, Sides, Size, Sizing, SkewElem, Spacing, StackChild, StackElem,
+    HideElem, InlineElem, LayoutElem, Length, MoveElem, OuterVAlignment, OverlayElem,
+    PadElem, PageElem, PlaceElem, PlacementScope, Ratio, Region, Rel, RepeatElem,
+    RotateElem, ScaleElem, Sides, Size, Sizing, SkewElem, Spacing, StackChild, StackElem,
     TrackSizings, VAlignment, VElem,
 };
 use typst_library::math::EquationElem;
@@ -99,6 +99,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Paged, PAD_RULE);
     rules.register(Paged, COLUMNS_RULE);
     rules.register(Paged, STACK_RULE);
+    rules.register(Paged, OVERLAY_RULE);
     rules.register(Paged, GRID_RULE);
     rules.register(Paged, GRID_CELL_RULE);
     rules.register(Paged, MOVE_RULE);
@@ -1091,6 +1092,10 @@ const COLUMNS_RULE: ShowFn<ColumnsElem> = |elem, _, _| {
 
 const STACK_RULE: ShowFn<StackElem> = |elem, _, _| {
     Ok(BlockElem::multi_layouter(elem.clone(), crate::stack::layout_stack).pack())
+};
+
+const OVERLAY_RULE: ShowFn<OverlayElem> = |elem, _, _| {
+    Ok(BlockElem::single_layouter(elem.clone(), crate::overlay::layout_overlay).pack())
 };
 
 const GRID_RULE: ShowFn<GridElem> = |elem, _, _| {

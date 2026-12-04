@@ -1157,10 +1157,10 @@ f09dafe803c9e32df5f3538fed6c30d2 math-at-line-end
 5e5629d96726a061e47c294b89c366f6 math-at-line-start
 dae2c52db3a4fe4064e7130c60ae627c math-at-par-end
 3f01372cc8030843280933487e42ece2 math-at-par-start
-c06580d28c5f93ab703a6f3f884cdde1 math-attach-align-point
 7a2a2d5f3e83212f3a30444c4ffbc5bc math-atop
 3f978daae725ba76173fa29d4b2528be math-atop-delim
 cb3bdd1f445225ce7ede0fc9941ea82f math-atop-shrink
+c06580d28c5f93ab703a6f3f884cdde1 math-attach-align-point
 fb891b7c9b579bef459818cdd0f129bd math-attach-default-placement
 58cf9c9ebe6e556c8f4b263e99e17aa7 math-attach-descender-collision
 5112fbabe1f0f9fe39032896c733963c math-attach-double-chain
@@ -1589,6 +1589,12 @@ e31bb180bc0a338894fde3a7e9d64359 overhang
 f702ef4e62a5556b89fd563a0300aa2f overhang-dash
 73c3da2049ce106d94f04d98aa48ae8a overhang-label
 ff1586db99d20f8b20c10cb203040d0f overhang-lone
+86ce415f3d4174a64b098cb0f46515e1 overlay-align
+5b6dd800125572d79b6674186da3b4d5 overlay-basic
+c4880dcc1d9014c7544551ae4bfce1fb overlay-block-alignment
+2d90226e43bb1d3e6112d454523f90c7 overlay-empty
+91a533ec0efeb9b0e25508fec50307cf overlay-place
+71d26cdb3192431d0e6542be533be136 overlay-relative
 302283e2c93828531899c613f872e167 overline-background
 6876e7daecaea02757fbaae14938ecbd pad-basic
 a4aad4446bf61e9b41e4ed286e7f7278 pad-expanding-contents
