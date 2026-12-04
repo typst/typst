@@ -1,3 +1,5 @@
+mod marks;
+
 use std::f64::consts::SQRT_2;
 
 use kurbo::{CubicBez, ParamCurveExtrema};
@@ -47,8 +49,16 @@ pub fn layout_line(
     }
 
     let mut frame = Frame::soft(size);
-    let shape = Geometry::Line(delta.to_point()).stroked(stroke);
-    frame.push(start.to_point(), FrameItem::Shape(shape, elem.span()));
+    let marks = elem.marks.get(styles);
+    if marks.is_empty() {
+        let shape = Geometry::Line(delta.to_point()).stroked(stroke);
+        frame.push(start.to_point(), FrameItem::Shape(shape, elem.span()));
+    } else {
+        let mut curve = Curve::new();
+        curve.move_(start.to_point());
+        curve.line((start + delta).to_point());
+        frame.push_multiple(marks::stroke_with_marks(&curve, stroke, marks, elem.span()));
+    }
     Ok(frame)
 }
 
@@ -130,6 +140,23 @@ pub fn layout_curve(
     };
 
     let mut frame = Frame::soft(size);
+    let marks = elem.marks.get(styles);
+    if let Some(stroke) = stroke.clone()
+        && !marks.is_empty()
+    {
+        if fill.is_some() {
+            let shape = Shape {
+                geometry: Geometry::Curve(curve.clone()),
+                stroke: None,
+                fill,
+                fill_rule,
+            };
+            frame.push(Point::zero(), FrameItem::Shape(shape, elem.span()));
+        }
+        frame.push_multiple(marks::stroke_with_marks(&curve, stroke, marks, elem.span()));
+        return Ok(frame);
+    }
+
     let shape = Shape {
         geometry: Geometry::Curve(curve),
         stroke,

@@ -5,7 +5,7 @@ use typst_utils::Numeric;
 use crate::diag::{HintedStrResult, HintedString, bail};
 use crate::foundations::{Content, Packed, Smart, cast, elem};
 use crate::layout::{Abs, Axes, Length, Point, Rect, Rel, Size};
-use crate::visualize::{FillRule, Paint, Stroke};
+use crate::visualize::{FillRule, Marks, Paint, Stroke};
 
 use super::FixedStroke;
 
@@ -85,6 +85,34 @@ pub struct CurveElem {
     /// ```
     #[fold]
     pub stroke: Smart<Option<Stroke>>,
+
+    /// Marks, such as arrow heads, to draw at the ends of the curve.
+    ///
+    /// Takes the same values as the @line.marks[`marks`] of a line. The `start`
+    /// mark sits at the start of the first component and the `end` mark at the
+    /// end of the last one. A component that is closed has no ends, so it gets
+    /// no marks. Marks are drawn with the curve's stroke, so a curve without a
+    /// stroke has no marks.
+    ///
+    /// Arrow heads follow the bend of the curve: They point from where the
+    /// curve enters them to the curve's end point.
+    ///
+    /// ```example
+    /// #curve(
+    ///   marks: (start: "bar", end: "arrow"),
+    ///   curve.move((0pt, 30pt)),
+    ///   curve.cubic(none, (40pt, -20pt), (80pt, 30pt)),
+    /// )
+    /// #curve(
+    ///   stroke: 1.5pt + eastern,
+    ///   marks: (start: "circle", end: "stealth"),
+    ///   curve.move((0pt, 20pt)),
+    ///   curve.line((30pt, 0pt)),
+    ///   curve.line((60pt, 20pt)),
+    ///   curve.quad((80pt, 40pt), (100pt, 0pt)),
+    /// )
+    /// ```
+    pub marks: Marks,
 
     /// The components of the curve, in the form of moves, line and Bézier
     /// segment, and closes.
