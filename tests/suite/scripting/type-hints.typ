@@ -223,6 +223,10 @@
 --- hint-arrow-closure eval ---
 #let add = (x is int, y is int) => x + y
 #test(add(1, 2), 3)
+#let maybe = (x is int | none) => x
+#test(maybe(none), none)
+#let x = 1
+#test((x is int | none), true)
 
 --- hint-placeholder eval ---
 #let f(_ is int) = "ok"
