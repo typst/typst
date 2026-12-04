@@ -22,6 +22,7 @@ typst-eval = { path = "crates/typst-eval", version = "0.15.1" }
 typst-html = { path = "crates/typst-html", version = "0.15.1" }
 typst-kit = { path = "crates/typst-kit", version = "0.15.1", default-features = false }
 typst-layout = { path = "crates/typst-layout", version = "0.15.1" }
+typst-lint = { path = "crates/typst-lint", version = "0.15.1" }
 typst-library = { path = "crates/typst-library", version = "0.15.1" }
 typst-macros = { path = "crates/typst-macros", version = "0.15.1" }
 typst-pdf = { path = "crates/typst-pdf", version = "0.15.1" }

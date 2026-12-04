@@ -3557,6 +3557,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "typst-lint"
+version = "0.15.1"
+dependencies = [
+ "ecow",
+ "rustc-hash",
+ "toml",
+ "typst",
+ "typst-library",
+ "typst-syntax",
+]
+
+[[package]]
 name = "typst-macros"
 version = "0.15.1"
 dependencies = [
