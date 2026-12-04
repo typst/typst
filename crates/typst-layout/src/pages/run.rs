@@ -9,9 +9,9 @@ use typst_library::introspection::{
     SplitLocator,
 };
 use typst_library::layout::{
-    Abs, AlignElem, Alignment, Axes, Binding, ColumnsElem, Dir, Frame, HAlignment,
-    Length, OuterVAlignment, PageElem, Paper, PlaceElem, PlacementScope, Point, Region,
-    Regions, Rel, Sides, Size, VAlignment,
+    Abs, AlignElem, Alignment, Axes, Binding, ColumnsElem, Dir, Frame, FrameParent,
+    HAlignment, Inherit, Length, OuterVAlignment, PageElem, Paper, PlaceElem,
+    PlacementScope, Point, Region, Regions, Rel, Sides, Size, VAlignment,
 };
 use typst_library::model::{ArtifactKind, Numbering};
 use typst_library::routines::Pair;
@@ -315,7 +315,7 @@ fn layout_page_placed(
         // Collection rejects automatic alignment for non-floating placement.
         let align = elem.alignment.get(styles).unwrap_or(Alignment::CENTER);
         let aligned = AlignElem::alignment.set(align).wrap();
-        let frame = layout_and_modify(styles.chain(&aligned), |styles| {
+        let mut frame = layout_and_modify(styles.chain(&aligned), |styles| {
             crate::layout_frame(
                 engine,
                 &elem.body,
@@ -324,6 +324,7 @@ fn layout_page_placed(
                 Region::new(size, Axes::splat(false)),
             )
         })?;
+        frame.set_parent(FrameParent::new(elem.location().unwrap(), Inherit::Yes));
 
         let x = align.x().unwrap_or_default().resolve(styles);
         let y = match align.y() {

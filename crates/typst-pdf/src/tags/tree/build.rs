@@ -29,7 +29,7 @@ use typst_library::foundations::{Content, ContextElem};
 use typst_library::introspection::Location;
 use typst_library::layout::{
     Frame, FrameItem, FrameParent, GridCell, GridElem, GroupItem, HideElem, Inherit,
-    MarginNoteElem, PlaceElem, RepeatElem,
+    MarginNoteElem, PlaceElem, PlacementScope, RepeatElem,
 };
 use typst_library::math::EquationElem;
 use typst_library::model::{
@@ -518,7 +518,7 @@ fn progress_tree_start(tree: &mut TreeBuilder, elem: &Content) -> GroupId {
             no_progress(tree)
         }
     } else if let Some(place) = elem.to_packed::<PlaceElem>() {
-        if place.float.val() {
+        if place.float.val() || place.scope.val() == PlacementScope::Page {
             push_located(tree, elem, GroupKind::LogicalParent(elem.clone()))
         } else {
             no_progress(tree)
