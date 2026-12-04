@@ -103,16 +103,19 @@ impl<'a> Engine<'a> {
 
     /// Performs an introspection on the introspector and returns its result.
     ///
-    /// As a side effect, the introspection is stored in the sink. If the
-    /// document does not converge, the recorded introspections are used to
-    /// determine the cause of non-convergence.
+    /// As a side effect, the introspection is stored in the sink if
+    /// [introspections are traced](Traced::introspections). If the document
+    /// does not converge, the recorded introspections are used to determine
+    /// the cause of non-convergence.
     pub fn introspect<I>(&mut self, introspection: I) -> I::Output
     where
         I: Introspect,
     {
         let introspector = *self.introspector.access("is okay since we're recording it");
         let output = introspection.introspect(self, introspector);
-        self.sink.introspection(Introspection::new(introspection));
+        if self.traced.introspections() {
+            self.sink.introspection(Introspection::new(introspection));
+        }
         output
     }
 
@@ -122,16 +125,35 @@ impl<'a> Engine<'a> {
     }
 }
 
-/// May hold a span that is currently under inspection.
-#[derive(Default)]
-pub struct Traced(Option<Span>);
+/// What to record during compilation beyond the output itself.
+///
+/// May hold a span that is currently under inspection and determines whether
+/// introspections are recorded.
+#[derive(Default, Copy, Clone)]
+pub struct Traced {
+    /// The span under inspection.
+    span: Option<Span>,
+    /// Whether introspections are recorded in the sink.
+    introspections: bool,
+}
 
 impl Traced {
     /// Wraps a to-be-traced `Span`.
     ///
     /// Call `Traced::default()` to trace nothing.
     pub fn new(traced: Span) -> Self {
-        Self(Some(traced))
+        Self { span: Some(traced), introspections: false }
+    }
+
+    /// Additionally records all performed introspections in the sink.
+    ///
+    /// Memoized functions keep their tracked mutations to replay them on a
+    /// cache hit, so each recorded introspection is also stored in the cache
+    /// entry of every memoized function around it. Since the introspections
+    /// are only needed to diagnose non-convergence, the compiler only records
+    /// them in the final iteration.
+    pub fn with_introspections(self) -> Self {
+        Self { introspections: true, ..self }
     }
 }
 
@@ -143,7 +165,15 @@ impl Traced {
     /// We hide the span if it isn't in the given file so that only results for
     /// the file with the traced span are invalidated.
     pub fn get(&self, id: FileId) -> Option<Span> {
-        if self.0.and_then(Span::id) == Some(id) { self.0 } else { None }
+        if self.span.and_then(Span::id) == Some(id) { self.span } else { None }
+    }
+
+    /// Whether introspections are recorded in the sink.
+    ///
+    /// As this is a tracked call, results that were memoized without recording
+    /// are not reused when recording.
+    pub fn introspections(&self) -> bool {
+        self.introspections
     }
 }
 

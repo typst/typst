@@ -77,7 +77,7 @@ where
     T: Output,
 {
     let mut sink = Sink::new();
-    let output = compile_impl::<T>(world.track(), Traced::default().track(), &mut sink)
+    let output = compile_impl::<T>(world.track(), Traced::default(), &mut sink)
         .map_err(deduplicate);
     Warned { output, warnings: sink.warnings() }
 }
@@ -91,7 +91,7 @@ where
 {
     let mut sink = Sink::new();
     let traced = Traced::new(span);
-    compile_impl::<T>(world.track(), traced.track(), &mut sink).ok();
+    compile_impl::<T>(world.track(), traced, &mut sink).ok();
     sink.values()
 }
 
@@ -99,7 +99,7 @@ where
 /// that is also used by `trace`.
 fn compile_impl<T: Output>(
     world: Tracked<dyn World + '_>,
-    traced: Tracked<Traced>,
+    traced: Traced,
     sink: &mut Sink,
 ) -> SourceResult<T> {
     let library = world.library();
@@ -124,7 +124,7 @@ fn compile_impl<T: Output>(
     let content = typst_eval::eval(
         world,
         library,
-        traced,
+        traced.track(),
         sink.track_mut(),
         Route::default().track(),
         &main,
@@ -144,12 +144,17 @@ fn compile_impl<T: Output>(
             .unwrap_or(&empty_introspector);
         let constraint = comemo::Constraint::new();
 
+        // Introspections are only needed to diagnose non-convergence after
+        // the final iteration.
+        let traced =
+            if history.is_full() { traced.with_introspections() } else { traced };
+
         let mut subsink = Sink::new();
         let mut engine = Engine {
             library,
             world,
             introspector: Protected::new(introspector.track_with(&constraint)),
-            traced,
+            traced: traced.track(),
             sink: subsink.track_mut(),
             route: Route::default(),
         };
