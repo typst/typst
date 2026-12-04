@@ -1572,7 +1572,6 @@ dependencies = [
 [[package]]
 name = "krilla"
 version = "0.8.2"
-source = "git+https://github.com/LaurenzV/krilla?rev=09cd8eb1c527f1b4afbe145e40288f8d59b4529c#09cd8eb1c527f1b4afbe145e40288f8d59b4529c"
 dependencies = [
  "base64",
  "bumpalo",
@@ -1604,7 +1603,6 @@ dependencies = [
 [[package]]
 name = "krilla-svg"
 version = "0.8.1"
-source = "git+https://github.com/LaurenzV/krilla?rev=09cd8eb1c527f1b4afbe145e40288f8d59b4529c#09cd8eb1c527f1b4afbe145e40288f8d59b4529c"
 dependencies = [
  "flate2",
  "fontdb",

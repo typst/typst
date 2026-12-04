@@ -391,8 +391,14 @@ fn progress_tree_start(tree: &mut TreeBuilder, elem: &Content) -> GroupId {
         push_group(tree, elem, GroupKind::FormField(None))
     } else if let Some(_) = elem.to_packed::<TitleElem>() {
         push_tag(tree, elem, Tag::Title)
-    } else if let Some(_) = elem.to_packed::<OutlineEntry>() {
-        push_group(tree, elem, GroupKind::OutlineEntry(None))
+    } else if let Some(entry) = elem.to_packed::<OutlineEntry>() {
+        let id = push_group(tree, elem, GroupKind::OutlineEntry(None));
+        if tree.options.strict_tags()
+            && let Some(target) = entry.element.location()
+        {
+            tree.groups.outline_targets.push((id, target));
+        }
+        id
     } else if let Some(_) = elem.to_packed::<ListElem>() {
         // TODO: infer numbering from `list.marker`
         let numbering = ListNumbering::Circle;
@@ -404,7 +410,11 @@ fn progress_tree_start(tree: &mut TreeBuilder, elem: &Content) -> GroupId {
         let id = tree.ctx.lists.push(ListCtx::new());
         push_group(tree, elem, GroupKind::List(id, numbering, None))
     } else if let Some(_) = elem.to_packed::<TermsElem>() {
-        let numbering = ListNumbering::None;
+        let numbering = if tree.options.strict_tags() {
+            ListNumbering::Description
+        } else {
+            ListNumbering::None
+        };
         let id = tree.ctx.lists.push(ListCtx::new());
         push_group(tree, elem, GroupKind::List(id, numbering, None))
     } else if let Some(figure) = elem.to_packed::<FigureElem>() {
@@ -594,6 +604,11 @@ fn push_stack_entry(
     loc: Option<Location>,
     id: GroupId,
 ) -> GroupId {
+    if let Some(loc) = loc
+        && tree.options.strict_tags()
+    {
+        tree.groups.by_element.entry(loc).or_insert(id);
+    }
     let prog_idx = tree.progressions.len() as u32;
     let entry = StackEntry { loc, id, prog_idx };
     tree.stack.push(entry);

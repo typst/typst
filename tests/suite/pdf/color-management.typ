@@ -6,6 +6,27 @@
 #rect(fill: rgb("#c0392b"))
 #text(fill: cmyk(0%, 0%, 0%, 100%))[Black ink]
 
+--- pdf-output-condition pdf ---
+// A registered printing condition names the output intent.
+#set pdf(
+  output-profile: read("/tests/data/synthetic-cmyk.icc", encoding: none),
+  output-condition: "FOGRA39",
+)
+#rect(fill: cmyk(0%, 80%, 80%, 10%))
+
+--- pdf-output-condition-invalid eval ---
+// Error: 28-30 expected string or none, found integer
+#set pdf(output-condition: 39)
+
+--- pdf-output-condition-without-profile pdf ---
+// Error: 2-38 cannot name a printing condition without an output profile
+// Hint: 2-38 set `pdf(output-profile: ..)` to the ICC profile of the printing condition
+#set pdf(output-condition: "FOGRA39")
+
+--- pdf-gradient-conic-luma pdf ---
+// A gray conic gradient has one color component.
+#rect(fill: gradient.conic(luma(0%), luma(100%), space: luma))
+
 --- pdf-output-profile-pdfa pdf ---
 // A CMYK profile makes CMYK colors valid in PDF/A.
 #set pdf(

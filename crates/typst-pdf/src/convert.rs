@@ -12,7 +12,7 @@ use krilla::page::{PageLabel, PageSettings};
 use krilla::pdf::PdfError;
 use krilla::surface::Surface;
 use krilla::tagging::ArtifactType;
-use krilla::{Document, SerializeSettings};
+use krilla::{Document, OutputIntent, SerializeSettings};
 use krilla_svg::render_svg_glyph;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use smallvec::SmallVec;
@@ -57,7 +57,7 @@ pub fn convert(
     let options =
         options.resolve(typst_document.options().get::<PdfFormat>(), warnings)?;
 
-    let tags = tags::init(typst_document, &options)?;
+    let mut tags = tags::init(typst_document, &options)?;
     let colors = ColorSettings::resolve(&options)?;
 
     let settings = SerializeSettings {
@@ -65,7 +65,8 @@ pub fn convert(
         no_device_cs: true,
         ascii_compatible: options.format.pretty.v,
         xmp_metadata: true,
-        cmyk_profile: colors.cmyk_profile,
+        cmyk_profile: colors.output_intent.as_ref().map(|oi| oi.profile.clone()),
+        output_intent: colors.output_intent,
         configuration: options.format.standard.v.config,
         enable_tagging: options.tagged(),
         render_svg_glyph_fn: render_svg_glyph,
@@ -79,6 +80,7 @@ pub fn convert(
         typst_document,
         anchors,
         &page_index_converter,
+        options.strict_tags().then_some(&mut tags),
     );
     let acro_form = AcroForm::collect_from_document(typst_document)?;
 
@@ -372,8 +374,8 @@ impl<'a> GlobalContext<'a> {
 
 /// The color management settings of an export, parsed from the options.
 struct ColorSettings {
-    /// The profile that CMYK colors are written with.
-    cmyk_profile: Option<ICCProfile<4>>,
+    /// The printing condition, whose profile CMYK colors are written with.
+    output_intent: Option<OutputIntent>,
     /// Converts other colors to CMYK, if requested.
     conversion: Option<CmykConversion>,
 }
@@ -389,14 +391,45 @@ impl ColorSettings {
                     hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition"
                 );
             }
-            return Ok(Self { cmyk_profile: None, conversion: None });
+            if format.output_condition.v.is_some() {
+                bail!(
+                    format.output_condition.span,
+                    "cannot name a printing condition without an output profile";
+                    hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition"
+                );
+            }
+            return Ok(Self { output_intent: None, conversion: None });
         };
 
         let span = format.output_profile.span;
         let profile = OutputProfile::new(data.clone()).at(span)?;
+        if let Some(print) = options.validators().print()
+            && !profile.is_output_device()
+        {
+            bail!(
+                span,
+                "{} requires the profile of an output device",
+                print.as_str();
+                hint: "use the ICC profile of the printing condition, like a FOGRA or GRACoL profile"
+            );
+        }
         let cmyk_profile = ICCProfile::new(profile.data())
             .ok_or("failed to read ICC profile header")
             .at(span)?;
+        let description = profile.description().map(Into::into);
+        // A registered condition is looked up in the ICC registry. Any other
+        // profile describes a custom condition.
+        let (condition_identifier, registry_name) = match &format.output_condition.v {
+            Some(name) => (name.as_str().into(), Some("http://www.color.org".into())),
+            None => ("Custom".into(), None),
+        };
+        let output_intent = OutputIntent {
+            profile: cmyk_profile,
+            condition_identifier,
+            condition: description.clone(),
+            registry_name,
+            info: description,
+        };
         let conversion = format
             .convert_colors
             .v
@@ -404,7 +437,7 @@ impl ColorSettings {
             .transpose()
             .at(span)?;
 
-        Ok(Self { cmyk_profile: Some(cmyk_profile), conversion })
+        Ok(Self { output_intent: Some(output_intent), conversion })
     }
 }
 
@@ -671,6 +704,16 @@ fn convert_validation_error(
             to_span(*loc),
             "{prefix} the PDF contains PostScript code";
             hint: "conic gradients are not supported in this PDF standard";
+        ),
+        ValidationError::MissingOutputIntent => error!(
+            Span::detached(),
+            "{prefix} the PDF is missing an output intent";
+            hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition";
+        ),
+        ValidationError::Annotation(loc) => error!(
+            to_span(*loc),
+            "{prefix} the PDF contains an interactive element";
+            hint: "form fields cannot be used in this PDF standard";
         ),
         ValidationError::MissingCMYKProfile => error!(
             Span::detached(),
@@ -978,6 +1021,7 @@ fn collect_named_destinations(
     typst_document: &PagedDocument,
     anchors: &[(Location, EcoString)],
     pic: &PageIndexConverter,
+    mut structure_targets: Option<&mut Tags>,
 ) -> FxHashMap<Location, NamedDestination> {
     let mut locs_to_names = FxHashMap::default();
 
@@ -1002,7 +1046,10 @@ fn collect_named_destinations(
             .introspector()
             .position(loc)
             .unwrap_or(PagedPosition::ORIGIN);
-        if let Some(dest) = crate::link::pos_to_xyz(pic, pos) {
+        if let Some(mut dest) = crate::link::pos_to_xyz(pic, pos) {
+            if let Some(tags) = &mut structure_targets {
+                dest = dest.with_structure_target(tags.target_id(loc));
+            }
             let named = NamedDestination::new(name, dest);
             // The option is `None` if the destination is a duplicate which
             // should not happen because we filtered them on a set insert above,

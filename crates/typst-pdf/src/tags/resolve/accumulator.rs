@@ -4,6 +4,9 @@ use crate::tags::resolve::{ElementKind, element_kind};
 
 pub struct Accumulator {
     pub nesting: ElementKind,
+    /// Whether to wrap loose marked content in a `P` rather than a `Span`,
+    /// because ISO/TS 32005 forbids `Span` in many grouping elements.
+    strict: bool,
     buf: Vec<Node>,
     // An intermediate `Span` node to collect marked content sequences.
     // Grouping elements may not contain marked content sequences directly, so
@@ -13,26 +16,35 @@ pub struct Accumulator {
 
 impl Accumulator {
     /// Create a new accumulator.
-    fn new(nesting: ElementKind) -> Self {
-        Self { nesting, buf: Vec::new(), grouping_span: None }
+    fn new(nesting: ElementKind, strict: bool) -> Self {
+        Self {
+            nesting,
+            strict,
+            buf: Vec::new(),
+            grouping_span: None,
+        }
     }
 
     /// Create a new accumulator.
-    pub fn root() -> Self {
-        Self::new(ElementKind::Grouping)
+    pub fn root(strict: bool) -> Self {
+        Self::new(ElementKind::Grouping, strict)
     }
 
     /// Create a new nested accumulator. This will flush any intermediate
     /// grouping span, to ensure correct ordering of nested groups.
     pub fn nest(&mut self, nesting: ElementKind) -> Self {
         self.flush_grouping_span();
-        Self::new(nesting)
+        Self::new(nesting, self.strict)
     }
 
     /// Flush any intermediate grouping span into the nodes array.
     fn flush_grouping_span(&mut self) {
         if let Some(span_nodes) = self.grouping_span.take() {
-            let tag = Tag::Span.with_placement(Some(kt::Placement::Block));
+            let tag: kt::TagKind = if self.strict {
+                Tag::P.into()
+            } else {
+                Tag::Span.with_placement(Some(kt::Placement::Block)).into()
+            };
             let group = TagGroup::with_children(tag, span_nodes);
             self.buf.push(group.into());
         }

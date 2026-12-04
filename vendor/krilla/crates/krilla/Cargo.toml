@@ -1,0 +1,62 @@
+[package]
+name = "krilla"
+description = "A high-level crate for creating PDF files."
+categories = ["graphics", "multimedia"]
+keywords = ["pdf"]
+version = "0.8.2"
+authors = { workspace = true }
+edition = { workspace = true }
+repository = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+exclude = ["src/tests"]
+
+
+[features]
+default = ["raster-images", "simple-text"]
+
+# Enable global caching of certain objects
+"comemo" = ["dep:comemo"]
+# Allow for multi-threaded PDF creation.
+"rayon" = ["dep:rayon"]
+# Allow for rendering simple text without having to shape it yourself.
+"simple-text" = ["dep:harfrust"]
+# Allow for adding raster images to your document.
+"raster-images" = ["dep:png", "dep:zune-jpeg", "dep:gif", "dep:image-webp", "dep:imagesize", "dep:crc32fast"]
+# Allow embedding pages from other PDF documents.
+"pdf" = ["dep:hayro-write"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies]
+base64 = { workspace = true }
+bumpalo = { workspace = true }
+comemo = { workspace = true, optional = true }
+crc32fast = { workspace = true, optional = true }
+flate2 = { workspace = true }
+float-cmp = { workspace = true }
+gif = { workspace = true, optional = true }
+hayro-write = { workspace = true, optional = true }
+image-webp = { workspace = true, optional = true }
+imagesize = { workspace = true, optional = true }
+indexmap = { workspace = true }
+pdf-writer = { workspace = true }
+rayon = { workspace = true, optional = true }
+rustc-hash =  { workspace = true }
+harfrust = { workspace = true, optional = true }
+siphasher = { workspace = true }
+subsetter = { workspace = true }
+skrifa = { workspace = true }
+smallvec = { workspace = true }
+tiny-skia-path = { workspace = true }
+xmlwriter = { workspace = true }
+xmp-writer = { workspace = true }
+yoke = { workspace = true }
+png = { workspace = true, optional = true }
+zune-jpeg = { workspace = true, optional = true }
+
+[dev-dependencies]
+parley = { workspace = true }
+pretty_assertions = { workspace = true }

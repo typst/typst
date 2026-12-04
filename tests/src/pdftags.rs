@@ -353,6 +353,15 @@ fn format_tag_attrs(f: &mut Formatter, tag: &Dict) -> StrResult<()> {
     if let Some(val) = tag.get::<Object>(keys::T) {
         format_attr(f, "T", val, format_str)?;
     }
+    if let Some(val) = tag.get::<Object>(b"Ref".as_slice()) {
+        // Structure elements are referenced by object, show their `ID`.
+        format_attr(f, "Ref", val, |f, val| {
+            format_array(f, val, |f, val| {
+                let Object::Dict(elem) = val else { return Err(()) };
+                format_byte_str(f, &elem.get::<Object>(keys::ID).ok_or(())?)
+            })
+        })?;
+    }
 
     if let Some(attrs_array) = tag.get::<Array>(keys::A) {
         for attrs in attrs_array.iter::<Dict>() {

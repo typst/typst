@@ -33,6 +33,12 @@ impl GroupId {
 #[derive(Debug)]
 pub struct Groups {
     pub locations: FxHashMap<Location, LocatedGroup>,
+    /// The first group of each element, recorded only when the tags may be
+    /// targets of structure destinations (see `PdfOptions::strict_tags`).
+    pub by_element: FxHashMap<Location, GroupId>,
+    /// The elements that outline entries refer to, also only recorded for
+    /// strict tags.
+    pub outline_targets: Vec<(GroupId, Location)>,
     pub list: IdVec<Group>,
     pub tags: TagStorage,
 }
@@ -41,6 +47,8 @@ impl Groups {
     pub fn new() -> Self {
         Self {
             locations: FxHashMap::default(),
+            by_element: FxHashMap::default(),
+            outline_targets: Vec::new(),
             list: IdVec::new(),
             tags: TagStorage::new(),
         }

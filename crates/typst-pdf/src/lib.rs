@@ -26,7 +26,7 @@ use std::hash::Hash;
 
 use comemo::Tracked;
 use ecow::{EcoString, EcoVec};
-use krilla::configure::{PdfVersion, Validators};
+use krilla::configure::{Accessibility, PdfVersion, Validators};
 use typst_layout::PagedDocument;
 use typst_library::diag::{SourceDiagnostic, SourceResult, Warned, bail};
 use typst_library::format::{Complete, Fields, Partial};
@@ -118,11 +118,12 @@ impl PdfOptions {
             }
         }
 
-        const ACCESSIBLE: [(PdfStandard, &str); 4] = [
+        const ACCESSIBLE: [(PdfStandard, &str); 5] = [
             (PdfStandard::A_1a, "PDF/A-1a"),
             (PdfStandard::A_2a, "PDF/A-2a"),
             (PdfStandard::A_3a, "PDF/A-3a"),
             (PdfStandard::UA_1, "PDF/UA-1"),
+            (PdfStandard::UA_2, "PDF/UA-2"),
         ];
         for (standard, name) in ACCESSIBLE {
             if format.standard.v.standards().any(|s| s == standard) {
@@ -164,9 +165,16 @@ impl PdfOptions<Complete> {
         self.format.pages.v.is_none() && self.format.tagged.v.unwrap_or(true)
     }
 
-    /// Returns the accessibility validator. Returns `Some` for PDF/UA-1, and in
-    /// the future maybe PDF/UA-2.
+    /// Returns the validators. The accessibility validator is `Some` for
+    /// PDF/UA-1 and PDF/UA-2.
     pub(crate) fn validators(&self) -> Validators {
         self.format.standard.v.config.validators()
+    }
+
+    /// Whether tags must follow the containment rules of ISO/TS 32005 and
+    /// links must be structure destinations, as PDF/UA-2 requires. Other PDF
+    /// 2.0 documents keep their previous tags and destinations.
+    pub(crate) fn strict_tags(&self) -> bool {
+        self.validators().accessibility() == Some(Accessibility::UA2)
     }
 }

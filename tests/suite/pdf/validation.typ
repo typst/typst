@@ -38,6 +38,19 @@ Hello
 // Hint: select a version between PDF 1.5 and PDF 1.7
 https://typst.app/
 
+--- pdf-validation-ua2 pdf ---
+#set pdf(standard: ("a-4", "ua-2"))
+#set document(date: datetime(year: 1970, month: 1, day: 1))
+#set heading(numbering: "1.")
+= Introduction <intro>
+See @intro.#footnote[A note.]
+
+--- pdf-validation-ua2-version-incompatible eval ---
+// Error: 20-35 PDF 1.7 is not compatible with PDF/UA-2
+// Hint: 20-35 PDF/UA-2 requires version PDF 2.0
+#set pdf(standard: ("1.7", "ua-2"))
+Hello
+
 --- pdf-validation-page-range-and-tagged pdf ---
 // Error: 2-33 cannot enable tagged PDF and export a page range
 #set pdf(pages: 1, tagged: true)

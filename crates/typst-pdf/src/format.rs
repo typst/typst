@@ -5,7 +5,7 @@ use std::hash::Hash;
 use std::num::NonZeroU32;
 
 use ecow::{EcoString, eco_format};
-use krilla::configure::{Accessibility, Archival, PdfVersion, Validator};
+use krilla::configure::{Accessibility, Archival, PdfVersion, Print, Validator};
 use serde::{Deserialize, Serialize};
 use typst_library::World;
 use typst_library::diag::{
@@ -143,8 +143,8 @@ pub struct PdfFormat {
     /// viewers are compatible with this PDF version.
     ///
     /// Some features of Typst may not be available depending on the PDF
-    /// standard you choose. You can combine compatible PDF/A and PDF/UA
-    /// standards. Notably, PDF/UA-1 and PDF/A-4 are mutually incompatible since
+    /// standard you choose. You can combine compatible PDF/A, PDF/UA, and
+    /// PDF/X standards. Notably, PDF/UA-1 and PDF/A-4 are mutually incompatible since
     /// the former requires PDF 1.7 or earlier and the latter requires PDF 2.0.
     ///
     /// = PDF versions <pdf-versions>
@@ -199,17 +199,31 @@ pub struct PdfFormat {
     /// - Do not use images of text. Instead, insert the text directly into your
     ///   markup.
     ///
-    /// Typst currently only supports part one (PDF/UA-1) which is based on PDF
-    /// 1.7 (2006). When exporting to PDF/UA-1, be aware that you will need to
-    /// manually provide @math:accessibility[alternative descriptions of
+    /// Typst supports both parts of PDF/UA. Part one (PDF/UA-1) is based on
+    /// PDF 1.7 (2006). Part two (PDF/UA-2) is based on PDF 2.0 (2017) and can
+    /// be combined with PDF/A-4. With either part, be aware that you will need
+    /// to manually provide @math:accessibility[alternative descriptions of
     /// mathematics] in natural language.
     ///
-    /// New accessibility features were added to PDF 2.0 (2017). When set to PDF
-    /// 2.0 export, Typst will leverage some of these features. PDF 2.0 and
-    /// PDF/UA-1, however, are mutually incompatible. For accessible documents,
-    /// we currently recommend exporting to PDF/UA-1 instead of PDF 2.0 for the
-    /// additional checks and greater compatibility. The second part of PDF/UA
-    /// is designed for PDF 2.0, but not yet supported by Typst.
+    /// New accessibility features were added to PDF 2.0. When set to PDF 2.0
+    /// export, Typst will leverage some of these features. PDF 2.0 and
+    /// PDF/UA-1, however, are mutually incompatible. When exporting to
+    /// PDF/UA-2, Typst additionally follows the rules of ISO/TS 32005 for
+    /// nesting tags, uses PDF 2.0 tags for notes and term lists, and makes
+    /// links within the document point to the tag of their target. This means
+    /// that such links must lead to an element with a tag, such as a heading,
+    /// figure, table, footnote, or equation. Links to a plain position or to a
+    /// label on plain text are an error. For the greatest compatibility with
+    /// existing PDF readers, PDF/UA-1 remains a good choice.
+    ///
+    /// ```example
+    /// #set pdf(standard: "ua-2")
+    /// #set heading(numbering: "1.")
+    ///
+    /// = Introduction <intro>
+    /// As @intro explains, links
+    /// lead to tagged elements.
+    /// ```
     ///
     /// = PDF/A <pdf-a>
     /// Typst optionally supports emitting PDF/A-conformant files. PDF/A files
@@ -279,8 +293,7 @@ pub struct PdfFormat {
     ///   PDF/A is based on PDF 2.0 (2017) and results in self-contained,
     ///   archivable PDF files. PDF/A-4 has no parts relating to accessibility.
     ///   Instead, the topic has been elaborated on more in the dedicated PDF/UA
-    ///   standard. PDF/A-4 files can conform to PDF/UA-2 (currently not
-    ///   supported in Typst).
+    ///   standard. PDF/A-4 files can also conform to PDF/UA-2.
     ///
     /// - *PDF/A-4f:* The _embedded files_ conformance level that builds on the
     ///   basic level A-4. Files conforming to this level can contain arbitrary
@@ -330,6 +343,43 @@ pub struct PdfFormat {
     /// When choosing between exporting PDF/A and regular PDF, keep in mind that
     /// PDF/A files contain additional metadata, and that some readers will
     /// prevent the user from modifying a PDF/A file.
+    ///
+    /// = PDF/X <pdf-x>
+    /// PDF/X files are meant for print production. Many print shops and print
+    /// on demand services ask for them, because they can process them without
+    /// surprises: All fonts are embedded, all colors are defined for a known
+    /// printing condition, and the trimmed size of each page is marked.
+    /// Typst supports this PDF/X conformance level:
+    ///
+    /// - *PDF/X-4:* ISO 15930-7, based on PDF 1.6 (2004). It allows
+    ///   transparency and colors in RGB as well as in CMYK. The print shop
+    ///   converts all colors to the printing condition with their ICC profiles,
+    ///   so you do not need to convert them yourself.
+    ///
+    /// A PDF/X file must state the printing condition it was prepared for. Set
+    /// @pdf.output-profile[`output-profile`] to the ICC profile your print
+    /// shop names, and @pdf.output-condition[`output-condition`] to the name
+    /// of the condition if it has a registered one. The document also needs a
+    /// @document.title[title].
+    ///
+    /// ```typ
+    /// #set page(bleed: 3mm)
+    /// #set pdf(
+    ///   standard: "x-4",
+    ///   output-profile: read("ISOcoated_v2.icc", encoding: none),
+    ///   output-condition: "FOGRA39",
+    /// )
+    /// #set document(title: [Flyer])
+    /// ```
+    ///
+    /// Each page is marked with a trim box. If the page has a
+    /// @page.bleed[bleed], the trim box excludes it. PDF/X forbids interactive
+    /// elements: Links, including those of references and footnotes, are left
+    /// out of the file, and @form[form fields] are an error.
+    ///
+    /// Some print shops still ask for the older PDF/X-1a or PDF/X-3 standards,
+    /// which forbid transparency. Typst does not support them, but most
+    /// shops that ask for them also accept PDF/X-4.
     #[default]
     pub standard: PdfStandards,
 
@@ -349,8 +399,18 @@ pub struct PdfFormat {
     /// readers how to display them and is required for using CMYK colors in
     /// PDF/A documents. Ask your print shop which profile they expect.
     ///
+    /// The profile is also written as the _output intent_ of the document. It
+    /// tells printing software which printing condition the document was
+    /// prepared for, and lets viewers like Adobe Acrobat simulate the print
+    /// on screen. Use @pdf.output-condition[`output-condition`] to name the
+    /// condition.
+    ///
     /// The profile must describe a CMYK device. Other colors are not affected
     /// unless you also enable @pdf.convert-colors[`convert-colors`].
+    ///
+    /// @pdf.standard[PDF/X] requires an output profile, and the profile must
+    /// characterize an output device, like a printing press, rather than an
+    /// abstract color space. The profiles that print shops hand out do.
     ///
     /// ```typ
     /// #set pdf(output-profile: read("ISOcoated_v2.icc", encoding: none))
@@ -358,6 +418,28 @@ pub struct PdfFormat {
     /// ```
     #[default]
     pub output_profile: Option<Bytes>,
+
+    /// The name of the printing condition that the
+    /// @pdf.output-profile[output profile] characterizes, as registered in
+    /// the #link("https://www.color.org/registry/")[ICC characterization
+    /// registry].
+    ///
+    /// Print shops refer to printing conditions by such names, for example
+    /// `{"FOGRA39"}` for offset printing on coated paper in Europe or
+    /// `{"CGATS TR 006"}` for web offset printing in the US. When set, the
+    /// output intent of the document refers to the registered condition. When
+    /// `{none}`, the output intent describes a custom condition, which is
+    /// fully defined by the profile embedded in the document. Both are valid
+    /// for all PDF standards.
+    ///
+    /// ```typ
+    /// #set pdf(
+    ///   output-profile: read("ISOcoated_v2.icc", encoding: none),
+    ///   output-condition: "FOGRA39",
+    /// )
+    /// ```
+    #[default]
+    pub output_condition: Option<EcoString>,
 
     /// Whether to convert all colors that are not CMYK colors to the CMYK
     /// space of the @pdf.output-profile[output profile].
@@ -367,9 +449,7 @@ pub struct PdfFormat {
     /// profile with the configured @pdf.rendering-intent[rendering intent].
     /// Gray colors, like the default text color, are printed with black ink
     /// only. Colors that are already in CMYK and images stay unchanged. Spot
-    /// colors keep their colorant, but their fallback is converted. Conic
-    /// gradients also keep their colors because they cannot yet be written
-    /// with CMYK colors.
+    /// colors keep their colorant, but their fallback is converted.
     ///
     /// Scripts are not affected: The conversion happens during export, so
     /// @color.cmyk[`color.cmyk()`] keeps returning the same components.
@@ -637,7 +717,8 @@ impl PdfStandards {
         list: impl IntoIterator<Item = T>,
     ) -> HintedStrResult<Self> {
         use krilla::configure::{
-            Accessibility, Archival, ConfigurationBuilder, ConfigurationError, PdfVersion,
+            Accessibility, Archival, ConfigurationBuilder, ConfigurationError,
+            PdfVersion, Print,
         };
 
         use crate::util::ValidatorsExt;
@@ -673,6 +754,15 @@ impl PdfStandards {
             Ok(())
         };
 
+        let mut print_validator = None;
+        let mut set_print_validator = |x: Print| -> StrResult<()> {
+            if print_validator.is_some() {
+                bail!("choose at most one PDF/X standard");
+            }
+            print_validator = Some(x);
+            Ok(())
+        };
+
         for standard in list {
             match standard.into() {
                 PdfStandard::V_1_4 => set_version(PdfVersion::Pdf14)?,
@@ -692,6 +782,8 @@ impl PdfStandards {
                 PdfStandard::A_4f => set_archival_validator(Archival::A4F)?,
                 PdfStandard::A_4e => set_archival_validator(Archival::A4E)?,
                 PdfStandard::UA_1 => set_accessibility_validator(Accessibility::UA1)?,
+                PdfStandard::UA_2 => set_accessibility_validator(Accessibility::UA2)?,
+                PdfStandard::X_4 => set_print_validator(Print::X4)?,
             }
         }
 
@@ -707,6 +799,10 @@ impl PdfStandards {
 
         if let Some(accessibility_validator) = accessibility_validator {
             builder = builder.with_accessibility_validator(accessibility_validator);
+        }
+
+        if let Some(print_validator) = print_validator {
+            builder = builder.with_print_validator(print_validator);
         }
 
         let config = builder.finish().map_err(|e| {
@@ -856,6 +952,14 @@ pub enum PdfStandard {
     #[string("ua-1")]
     #[serde(rename = "ua-1")]
     UA_1,
+    /// PDF/UA-2.
+    #[string("ua-2")]
+    #[serde(rename = "ua-2")]
+    UA_2,
+    /// PDF/X-4.
+    #[string("x-4")]
+    #[serde(rename = "x-4")]
+    X_4,
 }
 
 impl From<PdfVersion> for PdfStandard {
@@ -888,6 +992,10 @@ impl From<Validator> for PdfStandard {
             },
             Validator::Ua(accessibility) => match accessibility {
                 Accessibility::UA1 => PdfStandard::UA_1,
+                Accessibility::UA2 => PdfStandard::UA_2,
+            },
+            Validator::X(print) => match print {
+                Print::X4 => PdfStandard::X_4,
             },
         }
     }
@@ -908,6 +1016,8 @@ pub struct PdfFormatOptions<F: Fields = Complete> {
     pub tagged: F::Value<PdfFormat, { PdfFormat::tagged.index() }>,
     /// The ICC profile of the CMYK output device.
     pub output_profile: F::Value<PdfFormat, { PdfFormat::output_profile.index() }>,
+    /// The registered name of the printing condition of the output profile.
+    pub output_condition: F::Value<PdfFormat, { PdfFormat::output_condition.index() }>,
     /// Whether to convert non-CMYK colors to CMYK through the output profile.
     pub convert_colors: F::Value<PdfFormat, { PdfFormat::convert_colors.index() }>,
     /// How out-of-gamut colors are mapped when converting colors.
@@ -923,6 +1033,7 @@ impl Populate for PdfFormatOptions {
         self.standard.populate(styles);
         self.tagged.populate(styles);
         self.output_profile.populate(styles);
+        self.output_condition.populate(styles);
         self.convert_colors.populate(styles);
         self.rendering_intent.populate(styles);
         self.pretty.populate(styles);
@@ -939,6 +1050,10 @@ impl PdfFormatOptions<Partial> {
             output_profile: Partial::resolve_cloned(
                 &self.output_profile,
                 &default.output_profile,
+            ),
+            output_condition: Partial::resolve_cloned(
+                &self.output_condition,
+                &default.output_condition,
             ),
             convert_colors: Partial::resolve(self.convert_colors, default.convert_colors),
             rendering_intent: Partial::resolve(

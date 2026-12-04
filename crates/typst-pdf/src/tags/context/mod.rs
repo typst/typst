@@ -3,6 +3,8 @@ use std::cell::OnceCell;
 use ecow::EcoString;
 use krilla::geom as kg;
 use krilla::tagging::{BBox, Identifier, Node, TagKind};
+use rustc_hash::FxHashMap;
+use typst_library::introspection::Location;
 use typst_library::layout::{Abs, Point, Rect};
 use typst_syntax::Span;
 
@@ -38,6 +40,11 @@ pub struct Tags {
     pub tree: Tree,
     /// A list of placeholders for annotations in the tag tree.
     pub annotations: Annotations,
+    /// The locations that links point to as structure destinations, with the
+    /// span of the first such link.
+    pub link_targets: FxHashMap<Location, Span>,
+    /// The identifiers of the tags that structure destinations point at.
+    pub target_ids: FxHashMap<Location, krilla::tagging::TagId>,
 }
 
 impl Tags {
@@ -47,7 +54,22 @@ impl Tags {
             in_tiling: false,
             tree,
             annotations: Annotations::new(),
+            link_targets: FxHashMap::default(),
+            target_ids: FxHashMap::default(),
         }
+    }
+
+    /// The identifier of the tag of the element at `loc`, for a structure
+    /// destination that points at it. Identifiers are numbered in the order
+    /// they are first requested, so that they are the same in every export.
+    pub fn target_id(&mut self, loc: Location) -> krilla::tagging::TagId {
+        let next = self.target_ids.len() + 1;
+        self.target_ids
+            .entry(loc)
+            .or_insert_with(|| {
+                krilla::tagging::TagId::from(format!("T{next}").into_bytes())
+            })
+            .clone()
     }
 
     pub fn push_leaf(&mut self, id: Identifier) {
