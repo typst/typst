@@ -149,11 +149,43 @@ Each arm has the form `{pattern => body}`, and arms are separated by commas. A p
 - an identifier, which fits any value and binds it to that name,
 - the placeholder `{_}`, which fits any value without binding it,
 - an array or dictionary pattern with the same syntax as in @reference:scripting:bindings[destructuring], whose parts are again patterns,
+- an identifier or `{_}` followed by `{is}` and a @reference:scripting:type-hints[type pattern], such as `{n is int}`, which fits if the value matches the type pattern,
 - several patterns joined with `|`, which fits if any of them fits. All alternatives must bind the same names.
 
 An identifier in a pattern always introduces a new binding, even if a variable of that name already exists. To compare against a variable, use a guard: an arm can have an `{if}` condition after its pattern, which must also hold for the arm to be chosen. The guard can use the bindings of its pattern.
 
 Bindings from an arm are only visible in that arm's guard and body.
+
+= Type hints <type-hints>
+A parameter or `{let}` binding can say which values it accepts by following its name with `{is}` and a type pattern.
+
+```example
+#let scale(x is float, by is length: 1pt) = x * by
+#let size is length = scale(2)
+
+#scale(1, by: 3pt) \
+#size
+```
+
+A type pattern can be
+
+- a type such as `{int}` or `{content}`, which matches values of that type,
+- an element function such as `{heading}`, a selector such as `{heading.where(level: 1)}`, or a label, which matches content that the selector would match,
+- any other value, such as `{"left"}`, which matches values equal to it,
+- several type patterns joined with `|`, such as `{int | none}`, which matches a value if any of them does.
+
+Type hints are evaluated once, when the function is defined. A default value must already match. When the function is called, each argument is converted the way a built-in function's argument of the same type would be. For example, an integer is accepted for a `{float}` and a string for `{content}`. An argument that doesn't match is an error at that argument. For an argument sink such as `{..nums is int}`, the hint applies to each collected argument.
+
+The `{is}` operator tests whether a value matches a type pattern exactly, without converting it. `{is not}` negates the test.
+
+```example
+#(5 is int) \
+#(5 is float) \
+#("a" is not int | none) \
+#(heading[A] is heading)
+```
+
+In a `{match}` arm, `{n is int}` fits only values that match exactly. Because `|` separates the arm's alternatives, a union in a match arm needs parentheses: `{n is (int | float)}`.
 
 = Loops <loops>
 With loops, you can repeat content or compute something iteratively. Typst supports two types of loops: `{for}` and `{while}` loops. The former iterate over a specified collection whereas the latter iterate as long as a condition stays fulfilled. Just like blocks, loops _join_ the results from each iteration into one value.
