@@ -151,8 +151,13 @@ impl RegularColor {
         sc: &mut SerializeContext,
         prefer_device: bool,
     ) -> RegularColorSpace {
+        // Device RGB colors are only allowed with an RGB output intent, so
+        // they are not preferred with a CMYK one.
+        let prefer_device_rgb = prefer_device && !sc.serialize_settings().has_cmyk_output_intent();
         match self {
-            Self::Rgb(r) => r.color_space(!prefer_device && sc.serialize_settings().no_device_cs),
+            Self::Rgb(r) => {
+                r.color_space(!prefer_device_rgb && sc.serialize_settings().no_device_cs)
+            }
             Self::Luma(_) => {
                 luma::color_space(!prefer_device && sc.serialize_settings().no_device_cs)
             }

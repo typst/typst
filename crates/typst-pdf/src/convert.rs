@@ -66,6 +66,7 @@ pub fn convert(
         ascii_compatible: options.format.pretty.v,
         xmp_metadata: true,
         cmyk_profile: colors.cmyk_profile,
+        output_intent: None,
         configuration: options.format.standard.v.config,
         enable_tagging: options.tagged(),
         render_svg_glyph_fn: render_svg_glyph,

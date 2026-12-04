@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use pdf_writer::types::{StructRole, StructRole2};
-use pdf_writer::writers::{OutputIntent, StructTreeRoot};
+use pdf_writer::types::{OutputIntentSubtype, StructRole, StructRole2};
+use pdf_writer::writers::{OutputIntent as OutputIntentWriter, StructTreeRoot};
 use pdf_writer::{Chunk, Content, Finish, Limits, Name, Obj, Pdf, Ref, Settings, Str, TextStr};
 
 use crate::chunk_container::ChunkContainer;
@@ -131,6 +131,15 @@ pub struct SerializeSettings {
     /// This is usually not required, but it is for example required when exporting
     /// to PDF/A and using a CMYK color, since they have to be device-independent.
     pub cmyk_profile: Option<ICCProfile<4>>,
+    /// The printing condition the document is prepared for.
+    ///
+    /// When set, krilla writes it as the output intent of the document, which
+    /// tells a printer and soft-proofing viewers how the colors of the
+    /// document are meant to be reproduced. Validators that require an output
+    /// intent of their own, like PDF/A, share its profile.
+    ///
+    /// This is required by print standards like PDF/X.
+    pub output_intent: Option<OutputIntent>,
     /// A validator and PDF version used for export.
     ///
     /// When using [`Document::finish`], validation errors cause export to fail.
@@ -172,6 +181,23 @@ pub struct SerializeSettings {
     pub render_svg_glyph_fn: RenderSvgGlyphFn,
 }
 
+/// A printing condition, written as the output intent of a document.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OutputIntent {
+    /// The ICC profile that characterizes the CMYK printing condition.
+    pub profile: ICCProfile<4>,
+    /// The identifier of the printing condition, like `FOGRA39` for a
+    /// condition from the ICC characterization registry, or `Custom` for one
+    /// that is only described by the profile.
+    pub condition_identifier: String,
+    /// A human-readable name of the printing condition.
+    pub condition: Option<String>,
+    /// The registry the identifier refers to, like `http://www.color.org`.
+    pub registry_name: Option<String>,
+    /// Additional information about the printing condition.
+    pub info: Option<String>,
+}
+
 pub type RenderSvgGlyphFn = fn(&[u8], rgb::Color, GlyphId, (f32, f32), &mut Surface) -> Option<()>;
 
 impl SerializeSettings {
@@ -181,6 +207,15 @@ impl SerializeSettings {
 
     pub(crate) fn validators(&self) -> Validators {
         self.configuration.validators()
+    }
+
+    /// Whether the output intent of the document describes a CMYK device
+    /// instead of the default sRGB one.
+    ///
+    /// Device-dependent RGB colors are only allowed by PDF/A and PDF/X if the
+    /// output intent describes an RGB device.
+    pub(crate) fn has_cmyk_output_intent(&self) -> bool {
+        self.output_intent.is_some()
     }
 
     /// Whether the `/AF` key is supported, accounting for the PDF version and active standards.
@@ -199,6 +234,7 @@ impl Default for SerializeSettings {
             no_device_cs: false,
             xmp_metadata: true,
             cmyk_profile: None,
+            output_intent: None,
             configuration: Configuration::default(),
             enable_tagging: true,
             render_svg_glyph_fn: |_, _, _, _, _| None,
@@ -774,41 +810,71 @@ impl SerializeContext {
 /// All methods are supposed to only be called once in `SerializeContext::finish`!
 impl SerializeContext {
     fn serialize_destination_profiles(&mut self, chunk_container: &mut ChunkContainer) {
-        let validators = self.serialize_settings.validators();
-        chunk_container.non_stream.destination_profiles =
-            validators.output_intent().map(|subtype| {
-                let root_ref = self.new_ref();
-                let mut chunk = self.new_chunk();
+        let settings = self.serialize_settings.clone();
+        let validators = settings.validators();
+        let custom = settings.output_intent.as_ref();
 
-                let oi_ref = self.new_ref();
-                let mut oi = chunk.indirect(oi_ref).start::<OutputIntent>();
-                let icc_profile = self.serialize_settings.pdf_version().rgb_icc();
+        // A custom output intent describes a printing condition, which PDF
+        // marks with the PDF/X subtype. PDF/A additionally requires one of its
+        // own.
+        let subtypes: Vec<_> = custom
+            .map(|_| OutputIntentSubtype::PDFX)
+            .into_iter()
+            .chain(validators.output_intent())
+            .collect();
+        if subtypes.is_empty() {
+            return;
+        }
 
-                // NOTE: when support for CMYK or custom RBG output intents is added, revisit
-                // `ContentBuilder::get_color_space`.
-                oi.dest_output_profile(
-                    self.register_cacheable(chunk_container, icc_profile.clone()),
+        let root_ref = self.new_ref();
+        let mut chunk = self.new_chunk();
+        let oi_refs: Vec<_> = subtypes.iter().map(|_| self.new_ref()).collect();
+
+        // All output intents must share the same profile object.
+        let (profile_ref, condition_identifier, condition, registry_name, info) = match custom {
+            Some(oi) => (
+                self.register_cacheable(chunk_container, oi.profile.clone()),
+                oi.condition_identifier.clone(),
+                oi.condition.clone(),
+                oi.registry_name.clone(),
+                oi.info.clone(),
+            ),
+            None => {
+                let icc_profile = settings.pdf_version().rgb_icc();
+                let metadata = icc_profile.metadata();
+                let info = format!("sRGB v{}.{}", metadata.major, metadata.minor);
+                (
+                    self.register_cacheable(chunk_container, icc_profile),
+                    "Custom".into(),
+                    Some("sRGB".into()),
+                    Some(String::new()),
+                    Some(info),
                 )
+            }
+        };
+
+        for (subtype, &oi_ref) in subtypes.into_iter().zip(&oi_refs) {
+            let mut oi = chunk.indirect(oi_ref).start::<OutputIntentWriter>();
+            oi.dest_output_profile(profile_ref)
                 .subtype(subtype)
-                .output_condition_identifier(TextStr("Custom"))
-                .output_condition(TextStr("sRGB"))
-                .registry_name(TextStr(""))
-                .info(TextStr(
-                    format!(
-                        "sRGB v{}.{}",
-                        icc_profile.metadata().major,
-                        icc_profile.metadata().minor
-                    )
-                    .as_str(),
-                ));
-                oi.finish();
+                .output_condition_identifier(TextStr(&condition_identifier));
+            if let Some(condition) = &condition {
+                oi.output_condition(TextStr(condition));
+            }
+            if let Some(registry_name) = &registry_name {
+                oi.registry_name(TextStr(registry_name));
+            }
+            if let Some(info) = &info {
+                oi.info(TextStr(info));
+            }
+            oi.finish();
+        }
 
-                let mut array = chunk.indirect(root_ref).array();
-                array.item(oi_ref);
-                array.finish();
+        let mut array = chunk.indirect(root_ref).array();
+        array.items(oi_refs);
+        array.finish();
 
-                (root_ref, chunk)
-            });
+        chunk_container.non_stream.destination_profiles = Some((root_ref, chunk));
     }
 
     fn serialize_page_label_tree(&mut self, chunk_container: &mut ChunkContainer) {

@@ -496,13 +496,22 @@ fn serialize_sweep_postscript(
         properties.domain.bottom(),
     ]);
 
-    if use_opacities {
-        postscript_function.range([0.0, 1.0]);
-    } else {
-        postscript_function.range([0.0, 1.0, 0.0, 1.0, 0.0, 1.0]);
-    }
+    postscript_function.range(postscript_range(&properties.stops, use_opacities));
 
     root_ref
+}
+
+/// The output range of a PostScript function that computes the color or
+/// opacity of a gradient, with one `[0 1]` interval per color component.
+fn postscript_range(stops: &[Stop], use_opacities: bool) -> Vec<f32> {
+    let components = if use_opacities {
+        1
+    } else {
+        stops
+            .first()
+            .map_or(3, |stop| stop.color.to_pdf_color().len())
+    };
+    [0.0, 1.0].repeat(components)
 }
 
 const MAX_POSTSCRIPT_STOPS: usize = 97;
@@ -562,11 +571,7 @@ fn serialize_linear_postscript(
         properties.domain.bottom(),
     ]);
 
-    if use_opacities {
-        postscript_function.range([0.0, 1.0]);
-    } else {
-        postscript_function.range([0.0, 1.0, 0.0, 1.0, 0.0, 1.0]);
-    }
+    postscript_function.range(postscript_range(&properties.stops, use_opacities));
 
     root_ref
 }

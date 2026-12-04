@@ -1320,8 +1320,8 @@ impl ContentBuilder {
         // In read-only/print mode, non-device color spaces are rendered correctly.
         // Therefore, we provide a best-effort workaround by preferring device color spaces
         // even when no_device_cs is true in `SerializeSettings`.
-        // This is still PDF/A compliant due to the sRGB OutputIntent.
-        // NOTE: this needs to be revisited once CMYK or custom RBG output intents are supported.
+        // This is still PDF/A compliant due to the sRGB OutputIntent. With a CMYK
+        // output intent, RGB colors keep their ICC profile.
         if self.active_variable_text {
             color.color_space_prefer_device(sc)
         } else {
