@@ -13,7 +13,7 @@ use typst_library::math::ir::{
     MathmlItem, MultilineBaseline, MultilineItem, NumberItem, PRIME_CHAR, Position,
     PrimesItem, RadicalItem, ScriptsItem, Stretch, TableItem, TextItem,
 };
-use typst_library::math::{FRAC_PADDING, LeftRightAlternator, MathSize};
+use typst_library::math::{EquationElem, FRAC_PADDING, LeftRightAlternator, MathSize};
 use typst_library::text::TextElem;
 use typst_syntax::Span;
 use typst_utils::Numeric;
@@ -589,7 +589,9 @@ fn handle_realized(
                 MathKind::Number(item) => Some(handle_number(item, ctx, props, styles)?),
                 MathKind::Fenced(item) => Some(handle_fenced(item, ctx, props)?),
                 MathKind::Group(_) => Some(ctx.handle_into_node(item)?),
-                MathKind::Multiline(item) => Some(handle_multiline(item, ctx, props)?),
+                MathKind::Multiline(item) => {
+                    Some(handle_multiline(item, ctx, props, styles)?)
+                }
                 MathKind::Mathml(item) => Some(handle_mathml(item, ctx, props)?),
 
                 // Polyfill required for MathML Core.
@@ -655,15 +657,23 @@ fn handle_multiline(
     item: &MultilineItem,
     ctx: &mut MathContext,
     _props: &MathProperties,
+    styles: StyleChain,
 ) -> SourceResult<Content> {
+    // Separate pairs of (right-aligned, left-aligned) columns.
+    let gap = styles.get(EquationElem::column_gap);
+    let gap = (!gap.is_zero()).then(|| eco_format!("padding-left: {}", gap.to_css(())));
+
     let cells = item
         .rows
         .iter()
         .map(|row| {
             let cell_nodes = row
                 .iter()
-                .map(|cell| {
+                .enumerate()
+                .map(|(c, cell)| {
+                    let style = gap.clone().filter(|_| c >= 2 && c.is_multiple_of(2));
                     Ok(HtmlElem::new(tag::mtd)
+                        .with_optional_attr(crate::attr::style, style)
                         .with_body(Some(Content::sequence(ctx.handle_into_nodes(cell)?)))
                         .pack())
                 })

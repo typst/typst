@@ -52,3 +52,20 @@ $         a &= b + c \
 
 #show math.equation: set align(end)
 #equations
+
+--- math-align-column-gap paged html ---
+// The column gap separates pairs of aligned columns.
+#show: it => context {
+  set page(width: auto) if target() == "paged"
+  it
+}
+$ a &= b + c & d &= e \
+  x + y &= z & w &= 1 $
+#set math.equation(column-gap: 2em)
+$ a &= b + c & d &= e & f &= g \
+  x + y &= z & w &= 1 & v &= 2 $
+
+--- math-align-column-gap-group paged html ---
+// The column gap also applies to groups.
+#set math.equation(column-gap: 1em)
+$ f = group(a &= 1 & b &= 2, c &= 3 & d &= 4) $

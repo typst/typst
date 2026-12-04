@@ -46,6 +46,12 @@ pub fn layout_multiline(
         rows.push(cells);
     }
 
+    // Separate pairs of (right-aligned, left-aligned) columns.
+    let gap = styles.resolve(EquationElem::column_gap);
+    for width in col_widths.iter_mut().skip(2).step_by(2) {
+        *width += gap;
+    }
+
     let leading = if styles.get(EquationElem::size) >= MathSize::Text {
         styles.resolve(ParElem::leading)
     } else {

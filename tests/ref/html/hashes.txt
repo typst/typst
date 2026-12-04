@@ -155,6 +155,8 @@ d72ebe9e1d6977cfd40eea253b80cf20 math-accent-superscript
 d17cfe6ce8f30ff1b59929679d31ed0f math-align-aligned-in-source
 8ab1ccf304ddc82e3ffd7299eb67893c math-align-basic
 22cef15c68f4a0312b1d68c210955c24 math-align-cases
+8adb61c9e92a2d26ffdeb09a9258ad11 math-align-column-gap
+a4f9811cc3639437e056b0f4a88a2608 math-align-column-gap-group
 4eaddc6008720300cc5a390cfc372e6c math-align-implicit
 14cf23976a206e598f6b7245a0969353 math-align-lines-mixed
 46152db10acd83aa59ebdb648c6a81b8 math-align-post-fix

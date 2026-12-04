@@ -1136,6 +1136,8 @@ c48780be68a5bf9d2a3c122c0b5ee413 math-accent-show-rule-3
 a55d2b38d4d6f072af627a8ceb6e7907 math-align-aligned-in-source
 8a514cb24b729949cccf86348ed01ec0 math-align-basic
 681c231c0796f596a0a896826856f894 math-align-cases
+fecee4de9eae5b396afe9bd27025d131 math-align-column-gap
+78ce79284e8a56d8990df2cfc16a4728 math-align-column-gap-group
 e9d60f99bce0a8553d90b3c319ccb1ae math-align-implicit
 bb68a882e08ea54ad5d419eb67c8d6a3 math-align-lines-mixed
 d6bdc9432322e87dd8f88cb143291d80 math-align-post-fix
