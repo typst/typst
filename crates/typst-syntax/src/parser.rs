@@ -252,11 +252,34 @@ fn math_exprs(p: &mut Parser, stop_set: SyntaxSet) -> usize {
         if p.at_set(set::MATH_EXPR) {
             math_expr(p);
         } else {
-            p.unexpected();
+            math_unexpected(p);
         }
         count += 1;
     }
     count
+}
+
+/// Consumes a token that cannot start a math expression and hints at how to
+/// display it instead.
+fn math_unexpected(p: &mut Parser) {
+    let kind = p.current();
+    let text = p.current_text();
+    p.unexpected();
+    let hint = match kind {
+        // Dollar signs can only occur here due to `parse_math`, such as from
+        // `#eval("$", mode: "math")`.
+        SyntaxKind::Dollar => {
+            p.hint("dollar signs should be removed when evaluating math");
+            p.hint("or display them by escaping with a backslash: `\\$`");
+            return;
+        }
+        SyntaxKind::Underscore => "a subscript needs a base to its left",
+        SyntaxKind::Hat => "a superscript needs a base to its left",
+        SyntaxKind::Slash => "a fraction needs a numerator to its left",
+        _ => return,
+    };
+    p.hint(hint);
+    p.hint(&eco_format!("to display the operator as text, escape it: `\\{text}`"));
 }
 
 /// Parses a single math expression: This includes math elements like

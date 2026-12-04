@@ -186,12 +186,24 @@ $args(#..range(1, 5).chunks(2))$
 // space and no one would actually write this.
 $
   // Error: 9-10 unexpected slash
+  // Hint: 9-10 a fraction needs a numerator to its left
+  // Hint: 9-10 to display the operator as text, escape it: `\/`
   // Error: 19-20 unexpected hat
+  // Hint: 19-20 a superscript needs a base to its left
+  // Hint: 19-20 to display the operator as text, escape it: `\^`
   // Error: 29-30 unexpected underscore
+  // Hint: 29-30 a subscript needs a base to its left
+  // Hint: 29-30 to display the operator as text, escape it: `\_`
   vec(../.) vec(..^.) vec(.._.)
   // Error: 9-10 unexpected slash
+  // Hint: 9-10 a fraction needs a numerator to its left
+  // Hint: 9-10 to display the operator as text, escape it: `\/`
   // Error: 19-20 unexpected hat
+  // Hint: 19-20 a superscript needs a base to its left
+  // Hint: 19-20 to display the operator as text, escape it: `\^`
   // Error: 29-30 unexpected underscore
+  // Hint: 29-30 a subscript needs a base to its left
+  // Hint: 29-30 to display the operator as text, escape it: `\_`
   vec(../)  vec(..^)  vec(.._)
 $
 

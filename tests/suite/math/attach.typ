@@ -232,6 +232,8 @@ $ a_#1 b^#"x" c_(#2) $
 --- math-attach-missing-sides eval ---
 // Test attachments that are missing a side.
 // Error: 23-24 unexpected underscore
+// Hint: 23-24 a subscript needs a base to its left
+// Hint: 23-24 to display the operator as text, escape it: `\_`
 $ a _ b (d _) (d'_ ) (_ c) $
 
 --- math-attach-double-chain paged html ---
