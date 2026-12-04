@@ -24,7 +24,8 @@ $bird "or" 🐦‍⬛$
 #show math.equation: set text(font: "Noto Color Emoji")
 #bird or 🐦‍⬛
 // Warning: 1-16 font family is not designed for math: Noto Color Emoji
-// Hint: 1-16 rendering may be poor
+// Hint: 1-16 the math layout constants are taken from the first font in the list without `covers`
+// Hint: 1-16 rendering may be poor, add a math font such as New Computer Modern Math to the font list
 $bird "or" 🐦‍⬛$
 
 --- math-text-styled-num paged html ---
@@ -61,7 +62,8 @@ $ cal(P)_i (X) * cal(C)_1 $
 --- math-font-warning paged ---
 #show math.equation: set text(font: "Libertinus Serif")
 // Warning: 1-14 font family is not designed for math: Libertinus Serif
-// Hint: 1-14 rendering may be poor
+// Hint: 1-14 the math layout constants are taken from the first font in the list without `covers`
+// Hint: 1-14 rendering may be poor, add a math font such as New Computer Modern Math to the font list
 $ x + y = z $
 
 --- math-font-error paged ---
@@ -159,3 +161,16 @@ $ "1..1" ".1.1" "1.1." "1..1..1" "1.1.1" ".." $
 // Warning: 15-18 no font could render "ሞ" (U+121E)
 // Hint: 15-18 add a font that covers these characters to the font list
 $ ዲ + ዲ ሞ_ዲ + "ሞ" + 1 $
+
+--- issue-6737-math-font-constants paged ---
+// Test that a math font provides the math constants if the first font without
+// `covers` is not designed for math.
+#show math.equation: set text(font: (
+  (name: "New Computer Modern Math", covers: regex("[^文]")),
+  "Noto Serif CJK SC",
+))
+$ f := cases(x, y) quad x^2_i/2 = 文 $
+#show math.equation: set text(
+  font: ("Libertinus Serif", "New Computer Modern Math"),
+)
+$ f := cases(x, y) quad x^2_i/2 $

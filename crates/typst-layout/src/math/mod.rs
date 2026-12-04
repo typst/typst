@@ -29,7 +29,7 @@ use typst_library::math::{EquationElem, families};
 use typst_library::model::ParElem;
 use typst_library::routines::Arenas;
 use typst_library::text::{
-    Font, FontFlags, FontInstance, TextEdgeBounds, TextElem, variant,
+    Font, FontFamily, FontFlags, FontInstance, TextEdgeBounds, TextElem, variant,
 };
 use typst_syntax::Span;
 use typst_utils::{LazyHash, Numeric};
@@ -640,26 +640,36 @@ fn style_for_script_scale(font: &FontInstance) -> LazyHash<Style> {
         .wrap()
 }
 
-/// Get the current base font.
+/// Get the current base font, which provides the math constants.
+///
+/// This is the first font in the list without `covers`. If that font is not
+/// designed for math, the first math font in the list is used instead, even if
+/// it has `covers`.
 fn get_font(
     world: Tracked<dyn World + '_>,
     styles: StyleChain,
     span: Span,
 ) -> SourceResult<FontInstance> {
     let variant = variant(styles);
+    let select = |family: &FontFamily| {
+        let id = world.book().select(family.as_str(), variant)?;
+        world.font(id)
+    };
+    let is_math = |font: &Font| font.info().flags.contains(FontFlags::MATH);
+
+    let font = match families(styles).filter(|f| f.covers().is_none()).find_map(select) {
+        Some(font) if !is_math(&font) => styles
+            .get_ref(TextElem::font)
+            .into_iter()
+            .filter_map(select)
+            .find(is_math)
+            .unwrap_or(font),
+        font => font.ok_or("no font could be found").at(span)?,
+    };
+
     let size = styles.resolve(TextElem::size);
     let variations = styles.get_cloned(TextElem::variations);
-    families(styles)
-        .find_map(|family| {
-            world
-                .book()
-                .select(family.as_str(), variant)
-                .and_then(|id| world.font(id))
-                .filter(|_| family.covers().is_none())
-                .map(|font| font.instantiate(variant, size, &variations))
-        })
-        .ok_or("no font could be found")
-        .at(span)
+    Ok(font.instantiate(variant, size, &variations))
 }
 
 /// Check if the top-level base font has a MATH table.
@@ -669,7 +679,10 @@ fn warn_non_math_font(font: &Font, engine: &mut Engine, span: Span) {
             span,
             "font family is not designed for math: {}",
             font.info().family;
-            hint: "rendering may be poor";
+            hint: "the math layout constants are taken from the first font \
+                   in the list without `covers`";
+            hint: "rendering may be poor, add a math font such as \
+                   New Computer Modern Math to the font list";
         ));
     }
 }

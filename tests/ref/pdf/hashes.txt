@@ -891,6 +891,7 @@ de845772cf04bffc2f8ba0aec2f6db61 issue-6597-gradient-angle-negative-size
 07ff61d50afb4da90820f989b34aa1a3 issue-6666-auto-hlines-around-footer
 af22d5fc2f254af2d1da6f744486bb04 issue-6666-auto-hlines-around-header
 bac66fff2934de82b3293f20761469eb issue-6680-gradient-linear-with-aspect-correction
+65f9b81957ee94978e8e02ffa371b533 issue-6737-math-font-constants
 c9cfc5017cbb9b286a640fde5b5e9047 issue-6822-layout-expand
 e472b0fb3026dc254ce132ff6c5fff82 issue-6822-layout-multiple
 3169443db4fb98ae209af9c9af2f563d issue-6869-image-zero-sized
