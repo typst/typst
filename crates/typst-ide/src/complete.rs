@@ -965,6 +965,12 @@ fn code_completions(ctx: &mut CompletionContext, hash: bool) {
     );
 
     ctx.snippet_completion(
+        "match expression",
+        "match ${value} {\n\t${pattern} => ${},\n\t_ => ${},\n}",
+        "Computes or inserts something based on which pattern a value matches.",
+    );
+
+    ctx.snippet_completion(
         "while loop",
         "while ${1 < 2} {\n\t${}\n}",
         "Computes or inserts something while a condition is met.",
@@ -1658,7 +1664,7 @@ mod tests {
 
     #[test]
     fn test_autocomplete_hash_expr() {
-        test("#", -1).must_include(["int", "if conditional"]);
+        test("#", -1).must_include(["int", "if conditional", "match expression"]);
         test("#i", -1).must_include(["int", "if conditional"]);
         test("$#$", -2).must_include(["int", "if conditional"]);
         test("$#i$", -2).must_include(["int", "if conditional"]);

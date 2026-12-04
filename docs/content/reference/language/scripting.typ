@@ -125,6 +125,36 @@ Each branch can have a code or content block as its body.
 - `{if condition [..] else {..}}`
 - `{if condition [..] else if condition {..} else [..]}`
 
+= Matching <matching>
+A `{match}` expression compares a value against a list of patterns and yields the body of the first arm whose pattern fits. If no arm fits, it yields `{none}`.
+
+```example
+#let describe(x) = match x {
+  0 => [zero],
+  1 | 2 | 3 => [small],
+  (a, b) => [a pair of #a and #b],
+  n if n < 0 => [negative],
+  _ => [large],
+}
+
+#describe(2) \
+#describe((1, 2)) \
+#describe(-4) \
+#describe(100)
+```
+
+Each arm has the form `{pattern => body}`, and arms are separated by commas. A pattern can be
+
+- a literal such as `{1}`, `{-2.5}`, `{"text"}`, `{1em}`, `{true}`, `{none}`, or `{auto}`, which fits a value equal to it under `{==}`,
+- an identifier, which fits any value and binds it to that name,
+- the placeholder `{_}`, which fits any value without binding it,
+- an array or dictionary pattern with the same syntax as in @reference:scripting:bindings[destructuring], whose parts are again patterns,
+- several patterns joined with `|`, which fits if any of them fits. All alternatives must bind the same names.
+
+An identifier in a pattern always introduces a new binding, even if a variable of that name already exists. To compare against a variable, use a guard: an arm can have an `{if}` condition after its pattern, which must also hold for the arm to be chosen. The guard can use the bindings of its pattern.
+
+Bindings from an arm are only visible in that arm's guard and body.
+
 = Loops <loops>
 With loops, you can repeat content or compute something iteratively. Typst supports two types of loops: `{for}` and `{while}` loops. The former iterate over a specified collection whereas the latter iterate as long as a condition stays fulfilled. Just like blocks, loops _join_ the results from each iteration into one value.
 

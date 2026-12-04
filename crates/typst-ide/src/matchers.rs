@@ -145,6 +145,16 @@ pub fn named_items<T>(
                 }
             }
 
+            if let Some(v) = parent.cast::<ast::MatchArm>()
+                && v.pattern().span() != node.span()
+            {
+                for ident in v.pattern().bindings() {
+                    if let Some(res) = recv(NamedItem::Var(ident)) {
+                        return Some(res);
+                    }
+                }
+            }
+
             if let Some(v) = parent.cast::<ast::Closure>().filter(|v| {
                 // Check if the node is in the body of the closure.
                 let body = parent.find(v.body().span());
@@ -372,6 +382,14 @@ mod tests {
 
         let named = "#let f(a: b) = 1;#let b = 2;";
         test(named, 15).must_include(["a", "f"]).must_exclude(["b"]);
+    }
+
+    #[test]
+    fn test_named_items_match_arm() {
+        let s = "#match 1 { (a, b) if a > 0 => a + b, c => c }";
+        test(s, 21).must_include(["a", "b"]).must_exclude(["c"]);
+        test(s, 34).must_include(["a", "b"]).must_exclude(["c"]);
+        test(s, 42).must_include(["c"]).must_exclude(["a", "b"]);
     }
 
     #[test]
