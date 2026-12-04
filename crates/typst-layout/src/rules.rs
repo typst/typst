@@ -21,12 +21,13 @@ use typst_library::math::EquationElem;
 use typst_library::model::{
     ArtifactElem, ArtifactKind, Attribution, BibliographyElem, ChoiceOptions, CiteElem,
     CiteGroup, CslIndentElem, CslLightElem, Destination, DirectLinkElem, DividerElem,
-    EmphElem, EnumElem, FigureCaption, FigureElem, FootnoteElem, FootnoteEntry,
-    FormButton, FormCheckbox, FormChoice, FormElem, FormLabel, FormRadioButton,
-    FormRadioGroup, FormSignature, FormTextbox, FormWidget, HeadingElem, LinkElem,
-    LinkMarker, ListElem, OutlineElem, OutlineEntry, OutlineNode, ParElem, ParbreakElem,
-    PdfMarkerTag, QuoteElem, RefElem, StrongElem, TableCell, TableElem, TermsElem,
-    TextboxKind, TitleElem, Works, assert_not_inside_form_field,
+    EmphElem, EndnoteElem, EndnoteEntry, EndnotesElem, EnumElem, FigureCaption,
+    FigureElem, FootnoteElem, FootnoteEntry, FormButton, FormCheckbox, FormChoice,
+    FormElem, FormLabel, FormRadioButton, FormRadioGroup, FormSignature, FormTextbox,
+    FormWidget, HeadingElem, LinkElem, LinkMarker, ListElem, OutlineElem, OutlineEntry,
+    OutlineNode, ParElem, ParbreakElem, PdfMarkerTag, QuoteElem, RefElem, StrongElem,
+    TableCell, TableElem, TermsElem, TextboxKind, TitleElem, Works,
+    assert_not_inside_form_field,
 };
 use typst_library::text::{
     DecoLine, Decoration, HighlightElem, ItalicToggle, LinebreakElem, LocalName,
@@ -62,6 +63,9 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Paged, QUOTE_RULE);
     rules.register(Paged, FOOTNOTE_RULE);
     rules.register(Paged, FOOTNOTE_ENTRY_RULE);
+    rules.register(Paged, ENDNOTE_RULE);
+    rules.register(Paged, ENDNOTE_ENTRY_RULE);
+    rules.register(Paged, ENDNOTES_RULE);
     rules.register(Paged, OUTLINE_RULE);
     rules.register(Paged, OUTLINE_ENTRY_RULE);
     rules.register(Paged, REF_RULE);
@@ -423,6 +427,31 @@ const FOOTNOTE_ENTRY_RULE: ShowFn<FootnoteEntry> = |elem, engine, styles| {
         HElem::new(number_gap.into()).with_weak(true).pack(),
         body,
     ]))
+};
+
+const ENDNOTE_RULE: ShowFn<EndnoteElem> = |elem, engine, styles| {
+    let link = elem.realize(engine, styles)?;
+    let sup = SuperElem::new(link).pack().spanned(elem.span());
+    Ok(HElem::hole().clone() + sup)
+};
+
+const ENDNOTE_ENTRY_RULE: ShowFn<EndnoteEntry> = |elem, engine, styles| {
+    let number_gap = Em::new(0.05);
+    let (sup, body) = elem.realize(engine, styles)?;
+    Ok(BlockElem::packed(Content::sequence([
+        HElem::new(elem.indent.get(styles).into()).pack(),
+        PdfMarkerTag::Label(sup),
+        HElem::new(number_gap.into()).with_weak(true).pack(),
+        body,
+    ])))
+};
+
+const ENDNOTES_RULE: ShowFn<EndnotesElem> = |elem, engine, styles| {
+    let entries = elem.entries(engine);
+    if entries.is_empty() {
+        return Ok(Content::empty());
+    }
+    Ok(Content::sequence(elem.realize_title(styles).into_iter().chain(entries)))
 };
 
 const OUTLINE_RULE: ShowFn<OutlineElem> = |elem, engine, styles| {

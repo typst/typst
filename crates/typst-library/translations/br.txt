@@ -7,5 +7,7 @@ outline = Taolenn
 # raw =
 page = Pajenn
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

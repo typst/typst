@@ -7,5 +7,7 @@ outline = Turinys
 raw = Kodo fragmentas
 page = Psl.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

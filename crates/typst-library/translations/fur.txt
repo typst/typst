@@ -7,5 +7,7 @@ outline = Tabele gjenerâl
 # raw =
 page = Pagjine
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = Бажалыктар
 # raw =
 # page =
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

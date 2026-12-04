@@ -7,5 +7,7 @@ outline = Enhavo
 raw = Listado
 page = Paĝo
 footnote = Piednoto
+# endnote =
+# endnotes =
 email = Retpoŝto
 telephone = Telefono

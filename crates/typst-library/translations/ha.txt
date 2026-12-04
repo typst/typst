@@ -7,5 +7,7 @@ outline = Abin da ke ciki
 # raw =
 page = Shafi
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

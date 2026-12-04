@@ -7,5 +7,7 @@ outline = نێوەڕۆک
 # raw =
 page = لاپەڕە
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

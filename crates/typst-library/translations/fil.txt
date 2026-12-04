@@ -7,5 +7,7 @@ outline = Talalamanan
 # raw =
 page = Pahina
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = Sisällys
 raw = Listaus
 page = sivu
 footnote = Alaviite
+# endnote =
+# endnotes =
 email = Sähköposti
 telephone = Puhelin

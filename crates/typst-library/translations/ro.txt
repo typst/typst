@@ -8,5 +8,7 @@ outline = Cuprins
 raw = Listă
 page = pagina
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

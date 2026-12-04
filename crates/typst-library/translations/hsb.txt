@@ -7,5 +7,7 @@ outline = Wobsah
 # raw =
 page = Strona
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

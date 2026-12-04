@@ -7,5 +7,7 @@ outline = Clàr-obrach
 # raw =
 page = t.d.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

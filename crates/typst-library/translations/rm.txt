@@ -7,5 +7,7 @@ outline = Tavla dal cuntegn
 # raw =
 page = pagina
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

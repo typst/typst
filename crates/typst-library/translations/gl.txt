@@ -7,5 +7,7 @@ outline = Índice
 raw = Listaxe
 page = páxina
 footnote = Nota a pé de páxina
+# endnote =
+# endnotes =
 email = Correo electrónico
 telephone = Teléfono

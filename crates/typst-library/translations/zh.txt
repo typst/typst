@@ -7,5 +7,7 @@ outline = 目录
 raw = 代码
 page = 页
 footnote = 脚注
+# endnote =
+# endnotes =
 email = 电子邮件
 telephone = 电话

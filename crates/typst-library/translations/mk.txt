@@ -7,5 +7,7 @@ outline = Содржина
 # raw =
 page = стр.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

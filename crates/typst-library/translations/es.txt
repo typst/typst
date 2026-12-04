@@ -7,5 +7,7 @@ outline = Índice
 raw = Listado
 page = página
 footnote = Nota al pie
+endnote = Nota final
+endnotes = Notas
 email = Correo electrónico
 telephone = Teléfono

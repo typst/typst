@@ -7,5 +7,7 @@ outline = সূচীপত্র
 # raw =
 page = পৃষ্ঠা
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = Mazmuny
 # raw =
 page = Sahypa
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

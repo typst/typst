@@ -6,6 +6,7 @@ mod cite;
 mod divider;
 mod document;
 mod emph;
+mod endnote;
 #[path = "enum.rs"]
 mod enum_;
 mod figure;
@@ -31,6 +32,7 @@ pub use self::cite::*;
 pub use self::divider::*;
 pub use self::document::*;
 pub use self::emph::*;
+pub use self::endnote::*;
 pub use self::enum_::*;
 pub use self::figure::*;
 pub use self::footnote::*;
@@ -68,6 +70,8 @@ pub fn define(global: &mut Scope) {
     global.define_elem::<FigureElem>();
     global.define_elem::<QuoteElem>();
     global.define_elem::<FootnoteElem>();
+    global.define_elem::<EndnoteElem>();
+    global.define_elem::<EndnotesElem>();
     global.define_elem::<OutlineElem>();
     global.define_elem::<RefElem>();
     global.define_elem::<CiteElem>();

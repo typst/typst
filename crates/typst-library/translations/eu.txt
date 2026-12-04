@@ -7,5 +7,7 @@ outline = Aurkibidea
 raw = Kodea
 page = orria
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

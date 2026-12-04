@@ -7,5 +7,7 @@ table = ટેબલ
 # raw =
 page = પાનુ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

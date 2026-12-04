@@ -7,5 +7,7 @@ outline = Садржај
 raw = Програм
 page = страна
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

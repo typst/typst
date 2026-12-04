@@ -7,5 +7,7 @@ outline = Inhoudsopgave
 raw = Listing
 page = pagina
 footnote = Voetnoot
+endnote = Eindnoot
+endnotes = Noten
 email = e-mail
 telephone = Telefoon

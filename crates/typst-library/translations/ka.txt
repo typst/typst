@@ -7,5 +7,7 @@ outline = შინაარსი
 # raw =
 page = გვ.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

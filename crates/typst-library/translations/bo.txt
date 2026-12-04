@@ -7,5 +7,7 @@ outline = དཀར་ཆག།
 # raw =
 page = ཤོག་
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = Kandungan
 # raw =
 page = Halaman
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

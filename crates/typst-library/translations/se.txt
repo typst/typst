@@ -7,5 +7,7 @@ outline = Sisdoallu
 # raw =
 page = Siidu
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

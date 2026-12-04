@@ -7,5 +7,7 @@ outline = உள்ளே
 # raw =
 # page =
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

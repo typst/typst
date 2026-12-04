@@ -7,5 +7,7 @@ outline = Cynnwys
 raw = Sampl cod
 page = tudalen
 footnote = Troednodyn
+# endnote =
+# endnotes =
 email = E-bost
 telephone = Ffôn

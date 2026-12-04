@@ -7,5 +7,7 @@ outline = Contents
 raw = Listing
 page = page
 footnote = Footnote
+endnote = Endnote
+endnotes = Notes
 email = Email
 telephone = Telephone

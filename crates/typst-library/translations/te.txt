@@ -7,5 +7,7 @@ outline = విషయాలు
 # raw =
 page = పేజి
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

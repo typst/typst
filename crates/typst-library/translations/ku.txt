@@ -7,5 +7,7 @@ outline = Navêrok
 # raw =
 page = Rûpelê
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

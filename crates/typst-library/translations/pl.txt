@@ -7,5 +7,7 @@ outline = Spis treści
 raw = Listing
 page = strona
 footnote = Przypis
+# endnote =
+# endnotes =
 email = Adres mailowy
 telephone = Telefon

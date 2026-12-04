@@ -7,5 +7,7 @@ outline = Obsah
 raw = Výpis
 page = strana
 footnote = Poznámka
+# endnote =
+# endnotes =
 email = E-mail
 telephone = Telefón

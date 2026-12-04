@@ -7,5 +7,7 @@ outline = Innehåll
 raw = Kodlistning
 page = sida
 footnote = Fotnot
+# endnote =
+# endnotes =
 email = E-post
 telephone = Telefon

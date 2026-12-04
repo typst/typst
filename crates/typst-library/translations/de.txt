@@ -7,5 +7,7 @@ outline = Inhaltsverzeichnis
 raw = Listing
 page = Seite
 footnote = Fußnote
+endnote = Endnote
+endnotes = Anmerkungen
 email = E-Mail
 telephone = Telefon

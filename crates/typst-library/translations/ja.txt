@@ -7,5 +7,7 @@ outline = 目次
 raw = リスト
 page = ページ
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

@@ -7,5 +7,7 @@ outline = مۇندەرىجە
 # raw =
 page = بەت
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =

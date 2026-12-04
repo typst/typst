@@ -7,5 +7,7 @@ outline = Зміст
 raw = Лістинг
 page = c.
 # footnote =
+# endnote =
+# endnotes =
 # email =
 # telephone =
