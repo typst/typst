@@ -189,6 +189,7 @@ c79cac6cb40e9288dd34b01f5b9c1c56 math-attach-subscript-multiline
 ae8bea5f28d06133f5c83b806b228f1b math-attach-to-group
 8666ad6356c54986728ba9b0ab19009b math-binom
 8cacd29e0f2f82997e8020921895e221 math-binom-multiple
+27edfa6a6f2766bd8edaef03fe1342d2 math-binom-shrink
 938f945f9aa1af0ed6ab5bc02a5f33bd math-call-non-func
 790f0505b17eecf2fba5e8e6d8b5e9b6 math-call-non-func-2d
 d432ddc35910dc8c019b264f155e0cf5 math-call-non-func-empty-args
@@ -247,6 +248,8 @@ ea5e9f4420ab775368dfec9519fef558 math-frac-horizontal-nonparen-brackets
 e5c6e8790f998b379aaeff6e36af8c64 math-frac-line-fill-stroke
 6a172d16d338ec32808d938bd7bb1001 math-frac-paren-removal
 95d4acda5a0ec0959f29972f27318bf8 math-frac-precedence
+2bb9f01e2b1614fef96b6688b5db9e74 math-frac-shrink
+2fe49a2e34e7598cb22a642f155e18bc math-frac-shrink-inline
 7ad4a4df0b1883cfe0dfbe6911bbc066 math-frac-tan-sin-cos
 122f879080823703b0deea6f6df97539 math-glyph-show-rule
 6c801ff06403ce544285d0e6f2de5079 math-linebreaking-empty

@@ -1168,6 +1168,7 @@ bc98c776592ae2a188bc2c26e2512137 math-attach-show-limit
 03cfd83208d21403a8f51490580bf2b7 math-attach-to-group
 8a809379e60ca1bb6ec435193beb62b3 math-binom
 b9f92108009e133306c815e2e30fc017 math-binom-multiple
+ab73eb15e2e38e6946e02e4e373a6ce6 math-binom-shrink
 d37c74584d1cb577a479f4b9492a0ac3 math-box-with-baseline
 f635ba623a4696c85560eb760a8100e0 math-box-without-baseline
 82b3a2ca9fbc254cdebecba8f2d7e6cf math-call-non-func
@@ -1243,6 +1244,9 @@ b21d06c62d5522259973757062ce98fd math-frac-horizontal-nonparen-brackets
 896f2790aa87aaca11e2c0a79905b3a5 math-frac-line-fill-stroke
 ceb250274654168b12f0533e84da1a51 math-frac-paren-removal
 1f76491b56918183c3720345e69d686f math-frac-precedence
+5d7a039d5258d9e5c48ac6245f415113 math-frac-shrink
+759cb0edd26c3d2e69a69e2eb650bbc6 math-frac-shrink-inline
+5dc45fbbebde0484d352dc3569168256 math-frac-shrink-skewed
 7cd5f3a473a23adfd73eff3ea01d9de0 math-frac-skewed
 3326585733d71bc147a40b3723b63c4f math-frac-styles-inline
 69cfff9677413c12ca81b1a87c275e96 math-frac-tan-sin-cos

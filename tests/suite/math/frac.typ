@@ -130,3 +130,23 @@ $a/(b+c), frac(a, b+c, style: "skewed"), frac(a, b+c, style: "vertical")$
 // Test that the horizontal stroke is also decorated like text glyphs
 #text(size: 20pt, fill: yellow, stroke: red + .5pt)[$1/Delta$]
 #text(size: 25pt, stroke: red)[$1/Delta$]
+
+--- math-frac-shrink paged html ---
+// Test that unshrunk fractions keep the size of their parts.
+$ 1/(1 + 1/(1 + 1/x)) $
+#set math.frac(shrink: false)
+$ 1/(1 + 1/(1 + 1/x)) $
+
+--- math-frac-shrink-inline paged html ---
+// Test unshrunk fractions in inline math.
+$a/b$, $frac(a, b, shrink: #false)$, and
+$display(frac(a, b, shrink: #false))$.
+
+--- math-frac-shrink-skewed paged ---
+// Test that skewed fractions also respect `shrink`.
+#set math.frac(style: "skewed")
+$a/b$ and $frac(a, b, shrink: #false)$
+
+--- math-binom-shrink paged html ---
+// Test unshrunk binomials.
+$ binom(n, binom(k, 2)) quad binom(n, binom(k, 2), shrink: #false) $

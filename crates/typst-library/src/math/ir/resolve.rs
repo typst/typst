@@ -692,9 +692,14 @@ fn resolve_frac<'a>(
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
     match elem.style.get(styles) {
-        FracStyle::Skewed => {
-            resolve_skewed_frac(ctx, styles, &elem.num, &elem.denom, elem.span())
-        }
+        FracStyle::Skewed => resolve_skewed_frac(
+            ctx,
+            styles,
+            &elem.num,
+            &elem.denom,
+            elem.shrink.get(styles),
+            elem.span(),
+        ),
         FracStyle::Horizontal => resolve_horizontal_frac(
             ctx,
             styles,
@@ -710,6 +715,7 @@ fn resolve_frac<'a>(
             &elem.num,
             std::slice::from_ref(&elem.denom),
             false,
+            elem.shrink.get(styles),
             elem.span(),
         ),
     }
@@ -721,7 +727,15 @@ fn resolve_binom<'a>(
     ctx: &mut MathResolver<'a, '_, '_>,
     styles: StyleChain<'a>,
 ) -> SourceResult<()> {
-    resolve_vertical_frac_like(ctx, styles, &elem.upper, &elem.lower, true, elem.span())
+    resolve_vertical_frac_like(
+        ctx,
+        styles,
+        &elem.upper,
+        &elem.lower,
+        true,
+        elem.shrink.get(styles),
+        elem.span(),
+    )
 }
 
 /// Resolve a vertical fraction or binomial.
@@ -731,13 +745,11 @@ fn resolve_vertical_frac_like<'a>(
     num: &'a Content,
     denom: &[Content],
     binom: bool,
+    shrink: bool,
     span: Span,
 ) -> SourceResult<()> {
-    let num_style = ctx.store_styles(style_for_numerator(styles));
-    let denom_style = ctx.store_styles(style_for_denominator(styles));
-    let bumped_styles = ctx.store_chain(styles);
-
-    let numerator = ctx.resolve_into_item(num, bumped_styles.chain(num_style))?;
+    let (num_styles, denom_styles) = frac_part_styles(ctx, styles, shrink);
+    let numerator = ctx.resolve_into_item(num, num_styles)?;
 
     let denominator = ctx.resolve_into_item(
         ctx.store(Content::sequence(
@@ -747,7 +759,7 @@ fn resolve_vertical_frac_like<'a>(
                 .flat_map(|a| [SymbolElem::packed(',').spanned(span), a.clone()])
                 .skip(1),
         )),
-        bumped_styles.chain(denom_style),
+        denom_styles,
     )?;
 
     let frac =
@@ -772,6 +784,24 @@ fn resolve_vertical_frac_like<'a>(
     }
 
     Ok(())
+}
+
+/// Returns the styles for the upper and lower part of a fraction-like
+/// element.
+///
+/// Both parts are set one size smaller than the element itself if `shrink` is
+/// true. The lower part is cramped either way.
+fn frac_part_styles<'a>(
+    ctx: &MathResolver<'a, '_, '_>,
+    styles: StyleChain<'a>,
+    shrink: bool,
+) -> (StyleChain<'a>, StyleChain<'a>) {
+    let (upper, lower): (Styles, Styles) = if shrink {
+        (style_for_numerator(styles).into(), style_for_denominator(styles).into())
+    } else {
+        (Styles::new(), style_cramped().into())
+    };
+    (ctx.chain_styles(styles, upper), ctx.chain_styles(styles, lower))
 }
 
 // Resolve a horizontal (inline) fraction.
@@ -830,14 +860,12 @@ fn resolve_skewed_frac<'a>(
     styles: StyleChain<'a>,
     num: &'a Content,
     denom: &'a Content,
+    shrink: bool,
     span: Span,
 ) -> SourceResult<()> {
-    let num_style = ctx.store_styles(style_for_numerator(styles));
-    let denom_style = ctx.store_styles(style_for_denominator(styles));
-    let bumped_styles = ctx.store_chain(styles);
-
-    let numerator = ctx.resolve_into_item(num, bumped_styles.chain(num_style))?;
-    let denominator = ctx.resolve_into_item(denom, bumped_styles.chain(denom_style))?;
+    let (num_styles, denom_styles) = frac_part_styles(ctx, styles, shrink);
+    let numerator = ctx.resolve_into_item(num, num_styles)?;
+    let denominator = ctx.resolve_into_item(denom, denom_styles)?;
 
     let slash = ctx.resolve_into_item(
         ctx.store(SymbolElem::packed('\u{2044}').spanned(span)),

@@ -95,6 +95,40 @@ pub struct FracElem {
     #[default(FracStyle::Vertical)]
     pub style: FracStyle,
 
+    /// Whether the numerator and denominator are set one size smaller than the
+    /// fraction itself.
+    ///
+    /// By default, the parts of a fraction shrink: In a block equation they
+    /// are set at the size of inline math, in inline math at script size, and
+    /// so on. When this is `{false}`, they keep the size of the fraction. This
+    /// keeps the levels of a continued fraction equally large and, together
+    /// with @math.display, makes a fraction in running text as large as in a
+    /// block equation. The denominator is cramped either way.
+    ///
+    /// Horizontal fractions never shrink their parts, so this has no effect
+    /// on them.
+    ///
+    /// #example(
+    ///   title: "Continued fraction",
+    ///   ```
+    ///   $ 1/(1 + 1/(1 + 1/(1 + x))) $
+    ///
+    ///   #set math.frac(shrink: false)
+    ///   $ 1/(1 + 1/(1 + 1/(1 + x))) $
+    ///   ```
+    /// )
+    ///
+    /// #example(
+    ///   title: "Large fraction in running text",
+    ///   ```
+    ///   The mean is
+    ///   $display(frac(sum_i x_i, n, shrink: #false))$
+    ///   for all samples.
+    ///   ```
+    /// )
+    #[default(true)]
+    pub shrink: bool,
+
     /// Whether the numerator was originally surrounded by parentheses that were
     /// stripped by the parser.
     #[internal]
@@ -148,4 +182,16 @@ pub struct BinomElem {
         values.into_iter().map(|spanned| spanned.v.display()).collect()
     )]
     pub lower: Vec<Content>,
+
+    /// Whether the upper and lower indices are set one size smaller than the
+    /// binomial itself.
+    ///
+    /// Works like the @math.frac.shrink[`shrink` parameter of fractions].
+    ///
+    /// ```example
+    /// $ binom(n, binom(k, 2)) quad
+    ///   binom(n, binom(k, 2), shrink: #false) $
+    /// ```
+    #[default(true)]
+    pub shrink: bool,
 }
