@@ -9,7 +9,7 @@ use typst::foundations::{
 };
 use typst::syntax::{LinkedNode, Span, SyntaxKind};
 
-use crate::comment::{CommentStyle, DocComment, split_types};
+use crate::comment::{CommentStyle, DocComment, Example, split_types};
 
 /// The documentation of a module.
 #[derive(Debug, Clone)]
@@ -75,6 +75,22 @@ pub enum ParamKind {
     Named(Value),
     /// An argument sink that collects the remaining arguments.
     Variadic,
+}
+
+impl ModuleDocs {
+    /// All `example` blocks in the module's doc comments.
+    pub fn examples(&self) -> impl Iterator<Item = &Example> {
+        let items = self.items.iter().flat_map(|item| {
+            let params = match &item.kind {
+                ItemKind::Function(params) => params.as_slice(),
+                ItemKind::Value(_) => &[],
+            };
+            item.docs
+                .iter()
+                .chain(params.iter().filter_map(|param| param.docs.as_ref()))
+        });
+        self.docs.iter().chain(items).flat_map(|docs| &docs.examples)
+    }
 }
 
 /// Extracts the documentation of an evaluated module.

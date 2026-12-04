@@ -2,6 +2,7 @@ mod args;
 mod compile;
 mod completions;
 mod deps;
+mod doc;
 mod download;
 mod eval;
 mod fonts;
@@ -73,6 +74,7 @@ fn dispatch() -> HintedStrResult<()> {
         Command::Init(command) => crate::init::init(command)?,
         Command::Query(command) => crate::query::query(command)?,
         Command::Eval(command) => crate::eval::eval(command)?,
+        Command::Doc(command) => crate::doc::doc(command)?,
         Command::Fonts(command) => crate::fonts::fonts(command),
         Command::Update(command) => crate::update::update(command)?,
         Command::Completions(command) => crate::completions::completions(command),

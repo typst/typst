@@ -21,7 +21,7 @@
 use std::ops::Range;
 
 use ecow::EcoString;
-use typst::syntax::{LinkedNode, SyntaxKind, ast};
+use typst::syntax::{FileId, LinkedNode, SyntaxKind, ast};
 
 /// Which comments before a definition count as its documentation.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
@@ -91,7 +91,7 @@ impl DocComment {
         }
 
         lines.reverse();
-        Some(Self::parse(lines))
+        Some(Self::parse(lines, node.span().id()))
     }
 
     /// Collects the doc comment at the start of a file that describes the
@@ -114,11 +114,12 @@ impl DocComment {
                 _ => return None,
             }
         }
-        (!lines.is_empty()).then(|| Self::parse(lines))
+        (!lines.is_empty()).then(|| Self::parse(lines, root.span().id()))
     }
 
-    /// Parses the lines of a doc comment, without the comment markers.
-    fn parse(mut lines: Vec<Line>) -> Self {
+    /// Parses the lines of a doc comment, without the comment markers, from
+    /// the file with the given id.
+    fn parse(mut lines: Vec<Line>, file: Option<FileId>) -> Self {
         trim_trailing_blank(&mut lines);
         let ty = lines.last_mut().and_then(Line::split_type);
         trim_trailing_blank(&mut lines);
@@ -131,7 +132,7 @@ impl DocComment {
             body.push_str(line.text);
         }
 
-        Self { body, ty, examples: find_examples(&lines) }
+        Self { body, ty, examples: find_examples(&lines, file) }
     }
 
     /// The type after `->`, split into its alternatives: `int` and `float`
@@ -146,6 +147,8 @@ impl DocComment {
 pub struct Example {
     /// The Typst markup in the block.
     pub code: EcoString,
+    /// The file that contains the doc comment.
+    pub file: Option<FileId>,
     /// The ranges in the source file whose concatenation is `code`, one per
     /// line. Use them to map diagnostics in the example back to the comment.
     pub segments: Vec<Range<usize>>,
@@ -221,7 +224,7 @@ pub(crate) fn split_types(text: &str) -> Vec<EcoString> {
 }
 
 /// Finds the fenced code blocks with the `example` language.
-fn find_examples(lines: &[Line]) -> Vec<Example> {
+fn find_examples(lines: &[Line], file: Option<FileId>) -> Vec<Example> {
     let mut examples = Vec::new();
     let mut iter = lines.iter();
     while let Some(line) = iter.next() {
@@ -246,7 +249,7 @@ fn find_examples(lines: &[Line]) -> Vec<Example> {
             code.push_str(line.text);
             segments.push(line.start..line.start + line.text.len());
         }
-        examples.push(Example { code, segments });
+        examples.push(Example { code, file, segments });
     }
     examples
 }

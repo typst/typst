@@ -3282,6 +3282,7 @@ dependencies = [
  "typst",
  "typst-bundle",
  "typst-dev-assets",
+ "typst-doc",
  "typst-eval",
  "typst-html",
  "typst-kit",
