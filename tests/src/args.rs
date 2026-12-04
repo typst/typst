@@ -29,6 +29,13 @@ pub struct CliArguments {
     /// Updates the reference output of non-passing tests.
     #[arg(short, long, group = "action")]
     pub update: bool,
+    /// Formats each test with `typst fmt` before running it.
+    ///
+    /// The output must still match the unchanged references, which checks that
+    /// formatting does not change how documents render. Annotations are not
+    /// checked because formatting moves the ranges they refer to.
+    #[arg(long, conflicts_with = "update")]
+    pub fmt: bool,
     /// Specify which test targets/outputs to run.
     ///
     /// This is useful to only update specific reference outputs of a test.

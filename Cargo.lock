@@ -3772,6 +3772,7 @@ dependencies = [
  "typst-svg",
  "typst-syntax",
  "typst-utils",
+ "typstyle-core",
  "unscanny",
  "walkdir",
 ]

@@ -26,6 +26,7 @@ typst-render = { workspace = true }
 typst-svg = { workspace = true }
 typst-syntax = { workspace = true }
 typst-utils = { workspace = true, features = ["full"] }
+typstyle-core = { workspace = true }
 base64 = { workspace = true }
 bitflags = { workspace = true }
 clap = { workspace = true }
