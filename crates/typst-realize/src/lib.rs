@@ -55,7 +55,7 @@ pub fn realize<'a>(
         locator,
         arenas,
         rules: match kind {
-            RealizationKind::Bundle => BUNDLE_RULES,
+            RealizationKind::Bundle { .. } => BUNDLE_RULES,
             RealizationKind::Document { .. } => FLOW_RULES,
             RealizationKind::Fragment { .. } => FLOW_RULES,
             RealizationKind::Par => PAR_RULES,
@@ -274,6 +274,14 @@ fn visit<'a>(
 
     // Recurse into styled elements.
     if let Some(styled) = content.to_packed::<StyledElem>() {
+        // Bundle metadata comes from set rules only. Styles that a document
+        // applies to itself through show-set rules describe that document,
+        // not the bundle.
+        if let RealizationKind::Bundle { info } = &mut s.kind {
+            let full = styled.styles.chain(&styles);
+            info.populate(full);
+            info.populate_locale(full);
+        }
         return visit_styled(s, &styled.child, Cow::Borrowed(&styled.styles), styles);
     }
 
@@ -615,14 +623,14 @@ fn visit_styled<'a>(
                     info.populate(full);
                     populated_document_info = true;
                 }
-            } else if !matches!(s.kind, RealizationKind::Bundle) {
+            } else if !matches!(s.kind, RealizationKind::Bundle { .. }) {
                 bail!(
                     style.span(),
                     "document set rules are not allowed inside of containers",
                 );
             }
             if local.has(DocumentElem::format)
-                && !matches!(s.kind, RealizationKind::Bundle)
+                && !matches!(s.kind, RealizationKind::Bundle { .. })
             {
                 bail!(
                     style.span(),
@@ -636,7 +644,7 @@ fn visit_styled<'a>(
             }
         } else if elem == PageElem::ELEM {
             match s.kind {
-                RealizationKind::Bundle => {}
+                RealizationKind::Bundle { .. } => {}
                 RealizationKind::Document { .. } => match outer.get(TargetElem::target) {
                     Target::Paged => {
                         // When there are page styles, we "break free" from our show
@@ -663,7 +671,7 @@ fn visit_styled<'a>(
                     options.populate(Spanned::new(full, style.span()));
                     populated_format_options = true;
                 }
-            } else if !matches!(s.kind, RealizationKind::Bundle) {
+            } else if !matches!(s.kind, RealizationKind::Bundle { .. }) {
                 bail!(
                     style.span(),
                     "format set rules are not allowed inside of containers",

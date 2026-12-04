@@ -151,8 +151,9 @@ pub enum SpanMode<'a> {
 /// Defines what kind of realization we are performing.
 pub enum RealizationKind<'a> {
     /// The realization for bundles. The content is realized into documents and
-    /// assets.
-    Bundle,
+    /// assets. Requires a mutable reference to bundle metadata that will be
+    /// filled from top-level `set document` and `set text` rules.
+    Bundle { info: &'a mut DocumentInfo },
     /// This the root realization for a document. Requires a mutable reference
     /// to document metadata that will be filled from `set document` rules.
     Document { info: &'a mut DocumentInfo, options: &'a mut DocumentFormatOptions },
