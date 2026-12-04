@@ -13,6 +13,7 @@ f7a648bc4a4d1c53f39d8eb14290dee6 baseline-grid-blocks
 9699c5a6914063405d7bff1f4969bf7a baseline-grid-breakable
 66d10dd0e3a5695b2258455ef6ce3e42 baseline-grid-columns
 e7f81327df0d9a92bdd698aec55fb227 baseline-grid-disabled
+e2984bd6bbc3a6247ee484306940c55f baseline-grid-drop-cap
 0ee9e65a19094a2e08bb5e97aa626dc0 baseline-grid-float
 b13dda1910c9e3044f9da9b1ca9791bc baseline-grid-footnote
 0db97d83d9d8b50191eafef69d85a8b3 baseline-grid-fr

@@ -1,6 +1,6 @@
 use typst_library::foundations::Styles;
 use typst_library::introspection::Locator;
-use typst_library::layout::{Axes, Frame, Ratio, Region, Transform};
+use typst_library::layout::{Axes, Frame, PageElem, Ratio, Region, Transform};
 use typst_library::text::{
     BottomEdge, BottomEdgeMetric, DropCapElem, TextEdgeBounds, TopEdge, TopEdgeMetric,
     variant,
@@ -41,7 +41,13 @@ impl DropCap {
         // The drop cap reaches from the top edge of the first line down to the
         // baseline of the last line it spans.
         let (top, bottom) = text_edges(engine, par);
-        let pitch = top + bottom + par.resolve(ParElem::leading);
+        let mut pitch = top + bottom + par.resolve(ParElem::leading);
+        // On a baseline grid, each line moves down to the next grid line.
+        if let Some(step) = par.resolve(PageElem::baseline_grid)
+            && step > Abs::zero()
+        {
+            pitch = step * (pitch / step).ceil();
+        }
         let height = top + pitch * (lines - 1) as f64;
 
         // Measured between the cap height and the baseline, the body's height

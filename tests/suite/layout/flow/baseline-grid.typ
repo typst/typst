@@ -244,3 +244,8 @@ Text after it.
 // A grid step that is not positive disables the grid.
 #set page(width: 120pt, height: 40pt, baseline-grid: 0pt)
 Text
+
+--- baseline-grid-drop-cap paged ---
+// A drop cap spans the grid's line pitch, not the paragraph's natural one.
+#set page(width: 120pt, height: auto, baseline-grid: 16pt)
+#drop-cap(lines: 3)[L]orem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod.
