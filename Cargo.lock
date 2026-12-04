@@ -3330,6 +3330,7 @@ dependencies = [
  "serde_yaml",
  "shell-escape",
  "sigpipe",
+ "similar 3.1.0",
  "tar",
  "tempfile",
  "toml",
@@ -3346,6 +3347,7 @@ dependencies = [
  "typst-svg",
  "typst-timing",
  "typst-utils",
+ "typstyle-core",
  "xz2",
  "zip",
 ]
