@@ -54,6 +54,10 @@ pub struct Bundle {
     /// to each document iterating separately). They can introspect each other
     /// and all contribute to this one introspector.
     pub introspector: Arc<BundleIntrospector>,
+    /// Metadata for the bundle as a whole, from the `document` set rules that
+    /// apply to the first document. Formats that package the whole bundle into
+    /// one file, like EPUB, describe it with this.
+    pub info: DocumentInfo,
 }
 
 impl Output for Bundle {
@@ -186,6 +190,15 @@ fn bundle_impl(
 
     let children = collect(&children, &mut engine, &mut locator)?;
 
+    let mut info = DocumentInfo::default();
+    if let Some(styles) = children.iter().find_map(|child| match child {
+        Child::Document(_, styles, _) => Some(*styles),
+        _ => None,
+    }) {
+        info.populate(styles);
+        info.populate_locale(styles);
+    }
+
     let mut items = engine
         .parallelize(children, |engine, child| -> SourceResult<_> {
             Ok(match child {
@@ -225,6 +238,7 @@ fn bundle_impl(
     Ok(Bundle {
         files: Arc::new(files),
         introspector: Arc::new(introspector),
+        info,
     })
 }
 

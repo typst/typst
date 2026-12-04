@@ -18,12 +18,18 @@ use crate::{
 pub struct HtmlOptions<F: Fields = Partial> {
     /// Format options that override the defaults set by the document.
     pub format: HtmlFormatOptions<F>,
+    /// Whether to serialize with the XML syntax of HTML (XHTML) instead of the
+    /// HTML syntax, as EPUB requires for its content documents.
+    pub xhtml: bool,
 }
 
 impl HtmlOptions {
     /// Resolves the final options given those set by the document.
     pub fn resolve(&self, doc: &HtmlFormatOptions) -> HtmlOptions<Complete> {
-        HtmlOptions { format: self.format.resolve(doc) }
+        HtmlOptions {
+            format: self.format.resolve(doc),
+            xhtml: self.xhtml,
+        }
     }
 }
 
@@ -31,7 +37,7 @@ impl HtmlOptions {
 pub fn html(document: &HtmlDocument, options: &HtmlOptions) -> SourceResult<String> {
     let options = options.resolve(document.options().get::<HtmlFormat>());
     let link_resolver = LateLinkResolver::new(None, document.introspector().as_ref());
-    let w = Writer::new(link_resolver.track(), options.format.pretty.v);
+    let w = Writer::new(link_resolver.track(), options.format.pretty.v, options.xhtml);
     html_impl(w, document.root())
 }
 
@@ -44,12 +50,15 @@ pub fn html_in_bundle(
     options: &HtmlOptions<Complete>,
     link_resolver: Tracked<LateLinkResolver>,
 ) -> SourceResult<String> {
-    let w = Writer::new(link_resolver, options.format.pretty.v);
+    let w = Writer::new(link_resolver, options.format.pretty.v, options.xhtml);
     html_impl(w, root)
 }
 
 /// The shared implementation of [`html`] and [`html_in_bundle`].
 fn html_impl(mut w: Writer, root: &HtmlElement) -> SourceResult<String> {
+    if w.xhtml {
+        w.buf.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    }
     w.buf.push_str("<!DOCTYPE html>");
     write_indent(&mut w);
     write_element(&mut w, root)?;
@@ -70,16 +79,23 @@ struct Writer<'a> {
     link_resolver: Tracked<'a, LateLinkResolver<'a>>,
     /// Whether pretty printing is enabled.
     pretty: bool,
+    /// Whether to use the XML syntax.
+    xhtml: bool,
 }
 
 impl<'a> Writer<'a> {
     /// Creates a new writer.
-    fn new(link_resolver: Tracked<'a, LateLinkResolver<'a>>, pretty: bool) -> Self {
+    fn new(
+        link_resolver: Tracked<'a, LateLinkResolver<'a>>,
+        pretty: bool,
+        xhtml: bool,
+    ) -> Self {
         Self {
             buf: String::new(),
             level: 0,
             link_resolver,
             pretty,
+            xhtml,
         }
     }
 }
@@ -122,27 +138,16 @@ fn write_element(w: &mut Writer, element: &HtmlElement) -> SourceResult<()> {
     w.buf.push('<');
     w.buf.push_str(&element.tag.resolve());
 
-    for (attr, value) in &element.attrs.0 {
-        w.buf.push(' ');
-        w.buf.push_str(&attr.resolve());
-
-        // If the string is empty, we can use shorthand syntax.
-        // `<elem attr="">..</div` is equivalent to `<elem attr>..</div>`
-        if !value.is_empty() {
-            w.buf.push('=');
-            w.buf.push('"');
-            for c in value.chars() {
-                if charsets::is_valid_in_attribute_value(c) {
-                    w.buf.push(c);
-                } else {
-                    write_escape(w, c).at(element.span)?;
-                }
-            }
-            w.buf.push('"');
-        }
+    if w.xhtml {
+        write_xml_namespace(w, element)?;
     }
 
-    if tag::is_foreign_self_closing(element.tag) {
+    for (attr, value) in &element.attrs.0 {
+        write_attr(w, &attr.resolve(), value, element.span)?;
+    }
+
+    if tag::is_foreign_self_closing(element.tag) || (w.xhtml && tag::is_void(element.tag))
+    {
         w.buf.push('/');
     }
 
@@ -155,12 +160,18 @@ fn write_element(w: &mut Writer, element: &HtmlElement) -> SourceResult<()> {
         return Ok(());
     }
 
-    // See HTML spec § 13.1.2.5.
-    if matches!(element.tag, tag::pre | tag::textarea) && starts_with_newline(element) {
+    // See HTML spec § 13.1.2.5. The XML syntax keeps a leading newline.
+    if !w.xhtml
+        && matches!(element.tag, tag::pre | tag::textarea)
+        && starts_with_newline(element)
+    {
         w.buf.push('\n');
     }
 
-    if tag::is_raw(element.tag) {
+    // The XML syntax has no raw text elements. Their text is escaped instead.
+    if w.xhtml && (tag::is_raw(element.tag) || tag::is_escapable_raw(element.tag)) {
+        walk_raw_text(element, |piece, span| write_text(w, piece, span, false))?;
+    } else if tag::is_raw(element.tag) {
         write_raw(w, element)?;
     } else if tag::is_escapable_raw(element.tag) {
         write_escapable_raw(w, element)?;
@@ -171,6 +182,53 @@ fn write_element(w: &mut Writer, element: &HtmlElement) -> SourceResult<()> {
     w.buf.push_str("</");
     w.buf.push_str(&element.tag.resolve());
     w.buf.push('>');
+
+    Ok(())
+}
+
+/// Encodes an attribute.
+fn write_attr(w: &mut Writer, name: &str, value: &str, span: Span) -> SourceResult<()> {
+    w.buf.push(' ');
+    w.buf.push_str(name);
+
+    // If the string is empty, we can use shorthand syntax.
+    // `<elem attr="">..</div` is equivalent to `<elem attr>..</div>`. The XML
+    // syntax always needs a value.
+    if !value.is_empty() || w.xhtml {
+        w.buf.push('=');
+        w.buf.push('"');
+        for c in value.chars() {
+            if charsets::is_valid_in_attribute_value(c) && !(w.xhtml && c == '<') {
+                w.buf.push(c);
+            } else {
+                write_escape(w, c).at(span)?;
+            }
+        }
+        w.buf.push('"');
+    }
+
+    Ok(())
+}
+
+/// Writes the namespace declarations that the XML syntax needs and the HTML
+/// syntax implies.
+fn write_xml_namespace(w: &mut Writer, element: &HtmlElement) -> SourceResult<()> {
+    let namespace = match element.tag {
+        tag::html => "http://www.w3.org/1999/xhtml",
+        tag::mathml::math => "http://www.w3.org/1998/Math/MathML",
+        _ => return Ok(()),
+    };
+
+    if element.attrs.0.iter().all(|(attr, _)| &*attr.resolve() != "xmlns") {
+        write_attr(w, "xmlns", namespace, element.span)?;
+    }
+
+    // In XML, the language is given by `xml:lang`. Readers honor both.
+    if element.tag == tag::html
+        && let Some(lang) = element.attrs.get(attr::lang)
+    {
+        write_attr(w, "xml:lang", lang, element.span)?;
+    }
 
     Ok(())
 }

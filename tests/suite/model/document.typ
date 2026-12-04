@@ -54,6 +54,18 @@ Hello
 #document("normal.pdf")[A PDF]
 #document("weird.oops", format: "pdf")[A PDF]
 
+--- document-xhtml bundle ---
+// A `.xhtml` path selects HTML written in its XML syntax.
+#set text(lang: "de")
+#document("chapter.xhtml")[
+  = Kapitel
+  Line \ break, a #link("https://typst.app")[link] & $x^2$.
+  #html.input(type: "checkbox", checked: true)
+  #html.script("if (1 < 2) {}")
+  #html.pre("\nkept")
+  #rect()
+]
+
 --- document-unknown-format-inferred bundle ---
 // Error: 2-21 unknown document format
 // Hint: 2-21 try specifying the `format` explicitly

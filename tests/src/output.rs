@@ -467,7 +467,10 @@ impl OutputType for Html {
     }
 
     fn make_live(doc: &Self::Doc) -> Warned<SourceResult<Self::Live>> {
-        let options = HtmlOptions { format: HtmlFormatOptions { pretty: Some(true) } };
+        let options = HtmlOptions {
+            format: HtmlFormatOptions { pretty: Some(true) },
+            ..Default::default()
+        };
         typst_html::html(doc, &options).into()
     }
 
@@ -506,7 +509,10 @@ impl OutputType for Bundle {
 
     fn make_live(doc: &Self::Doc) -> Warned<SourceResult<Self::Live>> {
         let options = BundleOptions {
-            html: HtmlOptions { format: HtmlFormatOptions { pretty: Some(true) } },
+            html: HtmlOptions {
+                format: HtmlFormatOptions { pretty: Some(true) },
+                ..Default::default()
+            },
             pdf: pdf_options(None),
             png: RenderOptions {
                 format: PngFormatOptions { ppi: Some(Scalar::new(72.0)) },

@@ -686,6 +686,7 @@ mod output_template {
 fn html_options(config: &CompileConfig) -> HtmlOptions {
     HtmlOptions {
         format: HtmlFormatOptions { pretty: config.pretty },
+        ..Default::default()
     }
 }
 

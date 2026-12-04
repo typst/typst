@@ -157,7 +157,9 @@ pub struct DocumentElem {
     /// Which format to export in.
     ///
     /// If `{auto}`, Typst attempts to infer the export format from the
-    /// @document.path[`path`'s] file extension.
+    /// @document.path[`path`'s] file extension. A path ending in `.xhtml`
+    /// selects the HTML format written in its XML syntax (XHTML), which EPUB
+    /// e-books require.
     ///
     /// This property is only supported in the @format.bundle[bundle] target.
     pub format: Smart<DocumentFormat>,
@@ -232,7 +234,7 @@ fn determine_format_from_path(path: &VirtualPath) -> Option<DocumentFormat> {
         "pdf" => Some(PagedFormat::Pdf.into()),
         "svg" => Some(PagedFormat::Svg.into()),
         "png" => Some(PagedFormat::Png.into()),
-        "html" => Some(DocumentFormat::Html),
+        "html" | "xhtml" => Some(DocumentFormat::Html),
         _ => None,
     }
 }
