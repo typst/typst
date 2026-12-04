@@ -402,6 +402,16 @@ impl ColorSettings {
 
         let span = format.output_profile.span;
         let profile = OutputProfile::new(data.clone()).at(span)?;
+        if let Some(print) = options.validators().print()
+            && !profile.is_output_device()
+        {
+            bail!(
+                span,
+                "{} requires the profile of an output device",
+                print.as_str();
+                hint: "use the ICC profile of the printing condition, like a FOGRA or GRACoL profile"
+            );
+        }
         let cmyk_profile = ICCProfile::new(profile.data())
             .ok_or("failed to read ICC profile header")
             .at(span)?;
@@ -693,6 +703,16 @@ fn convert_validation_error(
             to_span(*loc),
             "{prefix} the PDF contains PostScript code";
             hint: "conic gradients are not supported in this PDF standard";
+        ),
+        ValidationError::MissingOutputIntent => error!(
+            Span::detached(),
+            "{prefix} the PDF is missing an output intent";
+            hint: "set `pdf(output-profile: ..)` to the ICC profile of the printing condition";
+        ),
+        ValidationError::Annotation(loc) => error!(
+            to_span(*loc),
+            "{prefix} the PDF contains an interactive element";
+            hint: "form fields cannot be used in this PDF standard";
         ),
         ValidationError::MissingCMYKProfile => error!(
             Span::detached(),

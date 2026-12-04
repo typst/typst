@@ -814,6 +814,10 @@ impl SerializeContext {
         let validators = settings.validators();
         let custom = settings.output_intent.as_ref();
 
+        if custom.is_none() && validators.print().is_some() {
+            self.register_validation_error(ValidationError::MissingOutputIntent);
+        }
+
         // A custom output intent describes a printing condition, which PDF
         // marks with the PDF/X subtype. PDF/A additionally requires one of its
         // own.

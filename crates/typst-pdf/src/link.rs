@@ -33,6 +33,13 @@ pub(crate) fn handle_link(
     link: &Linkage,
     size: Size,
 ) -> SourceResult<()> {
+    // PDF/X forbids annotations. Print shops expect links, including those
+    // of references and footnotes, to disappear rather than to fail the
+    // export, so they are left out.
+    if gc.options.validators().print().is_some() {
+        return Ok(());
+    }
+
     let target = match &link.dest {
         Destination::Url(u) => {
             Target::Action(Action::Link(LinkAction::new(u.to_string())))

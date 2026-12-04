@@ -5,7 +5,7 @@ use std::hash::Hash;
 use std::num::NonZeroU32;
 
 use ecow::{EcoString, eco_format};
-use krilla::configure::{Accessibility, Archival, PdfVersion, Validator};
+use krilla::configure::{Accessibility, Archival, PdfVersion, Print, Validator};
 use serde::{Deserialize, Serialize};
 use typst_library::World;
 use typst_library::diag::{
@@ -143,8 +143,8 @@ pub struct PdfFormat {
     /// viewers are compatible with this PDF version.
     ///
     /// Some features of Typst may not be available depending on the PDF
-    /// standard you choose. You can combine compatible PDF/A and PDF/UA
-    /// standards. Notably, PDF/UA-1 and PDF/A-4 are mutually incompatible since
+    /// standard you choose. You can combine compatible PDF/A, PDF/UA, and
+    /// PDF/X standards. Notably, PDF/UA-1 and PDF/A-4 are mutually incompatible since
     /// the former requires PDF 1.7 or earlier and the latter requires PDF 2.0.
     ///
     /// = PDF versions <pdf-versions>
@@ -330,6 +330,43 @@ pub struct PdfFormat {
     /// When choosing between exporting PDF/A and regular PDF, keep in mind that
     /// PDF/A files contain additional metadata, and that some readers will
     /// prevent the user from modifying a PDF/A file.
+    ///
+    /// = PDF/X <pdf-x>
+    /// PDF/X files are meant for print production. Many print shops and print
+    /// on demand services ask for them, because they can process them without
+    /// surprises: All fonts are embedded, all colors are defined for a known
+    /// printing condition, and the trimmed size of each page is marked.
+    /// Typst supports this PDF/X conformance level:
+    ///
+    /// - *PDF/X-4:* ISO 15930-7, based on PDF 1.6 (2004). It allows
+    ///   transparency and colors in RGB as well as in CMYK. The print shop
+    ///   converts all colors to the printing condition with their ICC profiles,
+    ///   so you do not need to convert them yourself.
+    ///
+    /// A PDF/X file must state the printing condition it was prepared for. Set
+    /// @pdf.output-profile[`output-profile`] to the ICC profile your print
+    /// shop names, and @pdf.output-condition[`output-condition`] to the name
+    /// of the condition if it has a registered one. The document also needs a
+    /// @document.title[title].
+    ///
+    /// ```typ
+    /// #set page(bleed: 3mm)
+    /// #set pdf(
+    ///   standard: "x-4",
+    ///   output-profile: read("ISOcoated_v2.icc", encoding: none),
+    ///   output-condition: "FOGRA39",
+    /// )
+    /// #set document(title: [Flyer])
+    /// ```
+    ///
+    /// Each page is marked with a trim box. If the page has a
+    /// @page.bleed[bleed], the trim box excludes it. PDF/X forbids interactive
+    /// elements: Links, including those of references and footnotes, are left
+    /// out of the file, and @form[form fields] are an error.
+    ///
+    /// Some print shops still ask for the older PDF/X-1a or PDF/X-3 standards,
+    /// which forbid transparency. Typst does not support them, but most
+    /// shops that ask for them also accept PDF/X-4.
     #[default]
     pub standard: PdfStandards,
 
@@ -357,6 +394,10 @@ pub struct PdfFormat {
     ///
     /// The profile must describe a CMYK device. Other colors are not affected
     /// unless you also enable @pdf.convert-colors[`convert-colors`].
+    ///
+    /// @pdf.standard[PDF/X] requires an output profile, and the profile must
+    /// characterize an output device, like a printing press, rather than an
+    /// abstract color space. The profiles that print shops hand out do.
     ///
     /// ```typ
     /// #set pdf(output-profile: read("ISOcoated_v2.icc", encoding: none))
@@ -663,7 +704,8 @@ impl PdfStandards {
         list: impl IntoIterator<Item = T>,
     ) -> HintedStrResult<Self> {
         use krilla::configure::{
-            Accessibility, Archival, ConfigurationBuilder, ConfigurationError, PdfVersion,
+            Accessibility, Archival, ConfigurationBuilder, ConfigurationError,
+            PdfVersion, Print,
         };
 
         use crate::util::ValidatorsExt;
@@ -699,6 +741,15 @@ impl PdfStandards {
             Ok(())
         };
 
+        let mut print_validator = None;
+        let mut set_print_validator = |x: Print| -> StrResult<()> {
+            if print_validator.is_some() {
+                bail!("choose at most one PDF/X standard");
+            }
+            print_validator = Some(x);
+            Ok(())
+        };
+
         for standard in list {
             match standard.into() {
                 PdfStandard::V_1_4 => set_version(PdfVersion::Pdf14)?,
@@ -718,6 +769,7 @@ impl PdfStandards {
                 PdfStandard::A_4f => set_archival_validator(Archival::A4F)?,
                 PdfStandard::A_4e => set_archival_validator(Archival::A4E)?,
                 PdfStandard::UA_1 => set_accessibility_validator(Accessibility::UA1)?,
+                PdfStandard::X_4 => set_print_validator(Print::X4)?,
             }
         }
 
@@ -733,6 +785,10 @@ impl PdfStandards {
 
         if let Some(accessibility_validator) = accessibility_validator {
             builder = builder.with_accessibility_validator(accessibility_validator);
+        }
+
+        if let Some(print_validator) = print_validator {
+            builder = builder.with_print_validator(print_validator);
         }
 
         let config = builder.finish().map_err(|e| {
@@ -882,6 +938,10 @@ pub enum PdfStandard {
     #[string("ua-1")]
     #[serde(rename = "ua-1")]
     UA_1,
+    /// PDF/X-4.
+    #[string("x-4")]
+    #[serde(rename = "x-4")]
+    X_4,
 }
 
 impl From<PdfVersion> for PdfStandard {
@@ -914,6 +974,9 @@ impl From<Validator> for PdfStandard {
             },
             Validator::Ua(accessibility) => match accessibility {
                 Accessibility::UA1 => PdfStandard::UA_1,
+            },
+            Validator::X(print) => match print {
+                Print::X4 => PdfStandard::X_4,
             },
         }
     }

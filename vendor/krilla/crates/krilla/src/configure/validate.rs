@@ -173,6 +173,16 @@ pub enum ValidationError {
         /// The name of the offending property or field.
         property_name: String,
     },
+    /// No output intent was provided, even though the standard requires one.
+    ///
+    /// Occurs if a print standard like PDF/X is selected without setting
+    /// [`SerializeSettings::output_intent`].
+    ///
+    /// [`SerializeSettings::output_intent`]: crate::SerializeSettings::output_intent
+    MissingOutputIntent,
+    /// The PDF contains an annotation, like a link or a form field, which is
+    /// forbidden by some standards (e.g. PDF/X-4).
+    Annotation(Option<Location>),
 }
 
 /// Features that may require a later PDF version than the current one.
@@ -202,6 +212,7 @@ impl VersionedFeature {
 pub struct Validators {
     a: Option<Archival>,
     ua: Option<Accessibility>,
+    x: Option<Print>,
 }
 
 /// Validation errors and the validators that prohibit them.
@@ -213,19 +224,20 @@ impl Validators {
     pub fn prohibits(self, error: &ValidationError) -> Option<Self> {
         let a = self.a.filter(|v| v.prohibits(error));
         let ua = self.ua.filter(|v| v.prohibits(error));
+        let x = self.x.filter(|v| v.prohibits(error));
 
-        let any = a.is_some() || ua.is_some();
-        any.then_some(Self { a, ua })
+        let any = a.is_some() || ua.is_some() || x.is_some();
+        any.then_some(Self { a, ua, x })
     }
 
     /// Returns `true` if no validators are set.
     pub fn is_empty(self) -> bool {
-        self.a.is_none() && self.ua.is_none()
+        self.a.is_none() && self.ua.is_none() && self.x.is_none()
     }
 
     /// Returns the number of set validators.
     pub fn len(self) -> usize {
-        (if self.a.is_some() { 1 } else { 0 }) + (if self.ua.is_some() { 1 } else { 0 })
+        self.into_iter().count()
     }
 
     /// Returns the PDF/A validator, if set.
@@ -238,6 +250,11 @@ impl Validators {
         self.ua
     }
 
+    /// Returns the PDF/X print validator, if set.
+    pub fn print(self) -> Option<Print> {
+        self.x
+    }
+
     pub(crate) fn remove(&mut self, other: Self) {
         if other.a.is_some() {
             self.a = None;
@@ -245,6 +262,10 @@ impl Validators {
 
         if other.ua.is_some() {
             self.ua = None;
+        }
+
+        if other.x.is_some() {
+            self.x = None;
         }
     }
 
@@ -262,7 +283,7 @@ impl Validators {
 
     /// Force sRGB profiles for `DeviceGray` and `DeviceRgb` colorspaces.
     pub(crate) fn requires_no_device_cs(self) -> bool {
-        self.a.is_some_and(Archival::requires_no_device_cs)
+        self.a.is_some_and(Archival::requires_no_device_cs) || self.x.is_some()
     }
 
     /// Force the `Print` flag set and the `Hidden`, `Invisible`,
@@ -338,6 +359,24 @@ impl Validators {
         self.a.map(Archival::output_intent)
     }
 
+    /// Whether every page needs a `TrimBox` or `ArtBox`.
+    pub(crate) fn requires_trim_box(self) -> bool {
+        self.x.is_some()
+    }
+
+    /// Whether the `Trapped` key must be `True` or `False` instead of
+    /// `Unknown`.
+    pub(crate) fn requires_trapped(self) -> bool {
+        self.x.is_some()
+    }
+
+    /// Whether the XMP metadata must state the version of the document
+    /// (`xmpMM:VersionID`) and mark it as the master rendition
+    /// (`xmpMM:RenditionClass`).
+    pub(crate) fn requires_version_metadata(self) -> bool {
+        self.x.is_some()
+    }
+
     /// Whether the XMP metadata should be described by a RELAX NG schema in
     /// an associated file.
     pub(crate) fn recommends_xmp_relax_ng_schema(self) -> bool {
@@ -354,6 +393,9 @@ impl Validators {
             }
             if let Some(ua) = self.ua {
                 schemas.extend(ua.extension_schemas());
+            }
+            if let Some(x) = self.x {
+                schemas.extend(x.extension_schemas());
             }
         }
 
@@ -376,31 +418,38 @@ impl Validators {
         if let Some(ua) = self.ua {
             ua.write_xmp(xmp);
         }
+
+        if let Some(x) = self.x {
+            x.write_xmp(xmp);
+        }
     }
 
     /// Returns the maximum PDF version allowed by all active validators.
     pub fn max(self) -> PdfVersion {
-        self.a
-            .map_or(PdfVersion::MAX, |v| v.max())
-            .min(self.ua.map_or(PdfVersion::MAX, |v| v.max()))
+        self.into_iter()
+            .map(Validator::max)
+            .min()
+            .unwrap_or(PdfVersion::MAX)
     }
 
     /// Returns the minimum PDF version required by all active validators, if any.
     pub fn min(self) -> Option<PdfVersion> {
-        self.a
-            .and_then(|v| v.min())
-            .max(self.ua.and_then(|v| v.min()))
+        self.into_iter().filter_map(Validator::min).max()
     }
 }
 
 impl IntoIterator for Validators {
     type Item = Validator;
-    type IntoIter = std::iter::Flatten<std::array::IntoIter<Option<Validator>, 2>>;
+    type IntoIter = std::iter::Flatten<std::array::IntoIter<Option<Validator>, 3>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        [self.a.map(Validator::A), self.ua.map(Validator::Ua)]
-            .into_iter()
-            .flatten()
+        [
+            self.a.map(Validator::A),
+            self.ua.map(Validator::Ua),
+            self.x.map(Validator::X),
+        ]
+        .into_iter()
+        .flatten()
     }
 }
 
@@ -414,6 +463,7 @@ impl ValidatorsBuilder {
         match validator {
             Validator::A(a) => self.with_archival_validator(a),
             Validator::Ua(ua) => self.with_accessibility_validator(ua),
+            Validator::X(x) => self.with_print_validator(x),
         }
     }
 
@@ -426,6 +476,12 @@ impl ValidatorsBuilder {
     /// Set the PDF/UA accessibility validator, overwriting the current one if already set.
     pub fn with_accessibility_validator(mut self, accessibility: Accessibility) -> Self {
         self.0.ua = Some(accessibility);
+        self
+    }
+
+    /// Set the PDF/X print validator, overwriting the current one if already set.
+    pub fn with_print_validator(mut self, print: Print) -> Self {
+        self.0.x = Some(print);
         self
     }
 
@@ -448,6 +504,8 @@ pub enum Validator {
     A(Archival),
     /// A PDF/UA accessibility validator.
     Ua(Accessibility),
+    /// A PDF/X print validator.
+    X(Print),
 }
 
 impl Validator {
@@ -455,6 +513,7 @@ impl Validator {
         match self {
             Self::A(a) => a.requires_codepoint_mappings(),
             Self::Ua(ua) => ua.requires_codepoint_mappings(),
+            Self::X(x) => x.requires_codepoint_mappings(),
         }
     }
 
@@ -462,6 +521,7 @@ impl Validator {
         match self {
             Self::A(a) => a.requires_tagging(),
             Self::Ua(ua) => ua.requires_tagging(),
+            Self::X(x) => x.requires_tagging(),
         }
     }
 
@@ -469,6 +529,7 @@ impl Validator {
         match self {
             Self::A(a) => a.requires_xmp_metadata(),
             Self::Ua(ua) => ua.requires_xmp_metadata(),
+            Self::X(x) => x.requires_xmp_metadata(),
         }
     }
 
@@ -477,6 +538,7 @@ impl Validator {
         match self {
             Self::A(a) => a.min(),
             Self::Ua(ua) => ua.min(),
+            Self::X(x) => x.min(),
         }
     }
 
@@ -485,6 +547,7 @@ impl Validator {
         match self {
             Self::A(a) => a.max(),
             Self::Ua(ua) => ua.max(),
+            Self::X(x) => x.max(),
         }
     }
 
@@ -493,6 +556,7 @@ impl Validator {
         match self {
             Self::A(a) => a.as_str(),
             Self::Ua(ua) => ua.as_str(),
+            Self::X(x) => x.as_str(),
         }
     }
 }
@@ -506,6 +570,12 @@ impl From<Archival> for Validator {
 impl From<Accessibility> for Validator {
     fn from(ua: Accessibility) -> Self {
         Self::Ua(ua)
+    }
+}
+
+impl From<Print> for Validator {
+    fn from(x: Print) -> Self {
+        Self::X(x)
     }
 }
 
@@ -787,6 +857,7 @@ impl Archival {
                 ValidationError::MissingXmpPropertyDescription { .. }
                 | ValidationError::UnsupportedXmpValueType { .. },
             ) => self.requires_xmp_metadata_extension_schema(),
+            (_, ValidationError::MissingOutputIntent | ValidationError::Annotation(_)) => false,
         }
     }
 
@@ -1289,7 +1360,9 @@ impl Accessibility {
                 | ValidationError::ContainsAdditionalActions(_)
                 | ValidationError::MissingDocumentDate
                 | ValidationError::MissingXmpPropertyDescription { .. }
-                | ValidationError::UnsupportedXmpValueType { .. },
+                | ValidationError::UnsupportedXmpValueType { .. }
+                | ValidationError::MissingOutputIntent
+                | ValidationError::Annotation(_),
             ) => false,
         }
     }
@@ -1356,6 +1429,137 @@ impl Accessibility {
         match self {
             // PDF/UA-1 is specified against PDF 1.7.
             Self::UA1 => PdfVersion::Pdf17,
+        }
+    }
+}
+
+/// A PDF/X conformance level for print production.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[allow(non_camel_case_types)]
+pub enum Print {
+    /// The validator for the PDF/X-4 standard (ISO 15930-7:2010).
+    ///
+    /// **Requirements**:
+    /// - You need to set [`SerializeSettings::output_intent`] to the
+    ///   characterization of the printing condition the document is
+    ///   prepared for.
+    /// - You need to set a title and a creation date in the metadata.
+    /// - The document must not contain annotations, like links or form fields.
+    /// - Separation colors must not be used for colorants that are
+    ///   process colors of the output intent.
+    /// - If you set the `Trapped` key, its value must be correct. krilla
+    ///   writes `False` otherwise.
+    ///
+    /// krilla writes a `TrimBox` equal to the `MediaBox` for every page without
+    /// a `TrimBox` or `ArtBox`, the `GTS_PDFX` output intent, and the PDF/X
+    /// identification and version metadata in XMP.
+    ///
+    /// [`SerializeSettings::output_intent`]: crate::SerializeSettings::output_intent
+    X4,
+}
+
+impl Print {
+    fn prohibits(self, error: &ValidationError) -> bool {
+        match (self, error) {
+            (
+                Self::X4,
+                ValidationError::MissingOutputIntent
+                | ValidationError::InconsistentSeparationFallback(_)
+                | ValidationError::ContainsNotDefGlyph(_, _, _)
+                | ValidationError::NoDocumentTitle
+                | ValidationError::MissingDocumentDate
+                | ValidationError::EmbeddedFile(EmbedError::Existence, _)
+                | ValidationError::ContainsMutatingAction(_)
+                | ValidationError::ContainsAdditionalActions(_)
+                | ValidationError::EmbeddedPDF(_)
+                | ValidationError::Annotation(_),
+            ) => true,
+            (
+                Self::X4,
+                ValidationError::TooLongString
+                | ValidationError::TooLongName
+                | ValidationError::TooLongArray
+                | ValidationError::TooLongDictionary
+                | ValidationError::TooLargeFloat
+                | ValidationError::TooManyIndirectObjects
+                | ValidationError::TooHighQNestingLevel
+                | ValidationError::ContainsPostScript(_)
+                | ValidationError::MissingCMYKProfile
+                | ValidationError::NoCodepointMapping(_, _, _)
+                | ValidationError::InvalidCodepointMapping(_, _, _, _)
+                | ValidationError::UnicodePrivateArea(_, _, _, _)
+                | ValidationError::RestrictedLicense(_)
+                | ValidationError::NoDocumentLanguage
+                | ValidationError::MissingAltText(_)
+                | ValidationError::MissingHeadingTitle
+                | ValidationError::MissingDocumentOutline
+                | ValidationError::MissingAnnotationAltText(_)
+                | ValidationError::MissingFieldAltName(_)
+                | ValidationError::Transparency(_)
+                | ValidationError::ImageInterpolation(_)
+                | ValidationError::EmbeddedFile(
+                    EmbedError::MissingDate
+                    | EmbedError::MissingDescription
+                    | EmbedError::MissingMimeType,
+                    _,
+                )
+                | ValidationError::MissingTagging
+                | ValidationError::AnnotationHasConditionalAppearance(_)
+                | ValidationError::RequiresNewerPdfVersion(_, _)
+                | ValidationError::MissingXmpPropertyDescription { .. }
+                | ValidationError::UnsupportedXmpValueType { .. },
+            ) => false,
+        }
+    }
+
+    fn requires_codepoint_mappings(self) -> bool {
+        false
+    }
+
+    fn requires_tagging(self) -> bool {
+        false
+    }
+
+    fn requires_xmp_metadata(self) -> bool {
+        true
+    }
+
+    fn write_xmp(self, xmp: &mut XmpWriter) {
+        match self {
+            Self::X4 => {
+                xmp.pdfx_version("PDF/X-4");
+            }
+        }
+    }
+
+    fn extension_schemas(self) -> Vec<Schema> {
+        // Needs to be updated if [`Self::write_xmp`] gains more properties.
+        vec![builtin_schema(XmpNamespace::PdfXId).property(
+            PropertyDescription::new("GTS_PDFXVersion", SimpleType::Text, "ID of PDF/X standard")
+                .internal(),
+        )]
+    }
+
+    /// Returns a human-readable string representation of the conformance level.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::X4 => "PDF/X-4",
+        }
+    }
+
+    /// Minimum PDF version required to use this standard, if any.
+    pub const fn min(self) -> Option<PdfVersion> {
+        match self {
+            // PDF/X-4 requires XMP `/Metadata` streams, which require PDF 1.4.
+            Self::X4 => Some(PdfVersion::Pdf14),
+        }
+    }
+
+    /// Maximum PDF version this standard can be used with.
+    pub const fn max(self) -> PdfVersion {
+        match self {
+            // PDF/X-4 is specified against PDF 1.6.
+            Self::X4 => PdfVersion::Pdf16,
         }
     }
 }

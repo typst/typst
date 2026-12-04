@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use ecow::{EcoString, eco_format};
 use moxcms::{
-    CmsError, ColorProfile, DataColorSpace, Layout, ProfileText, TransformF32Executor,
-    TransformOptions,
+    CmsError, ColorProfile, DataColorSpace, Layout, ProfileClass, ProfileText,
+    TransformF32Executor, TransformOptions,
 };
 
 use crate::diag::StrResult;
@@ -78,6 +78,12 @@ impl OutputProfile {
         };
         let text = text.trim_end_matches('\0').trim();
         (!text.is_empty()).then(|| text.into())
+    }
+
+    /// Whether the profile characterizes an output device like a printing
+    /// press, as opposed to a display or an abstract color space.
+    pub fn is_output_device(&self) -> bool {
+        self.profile.profile_class == ProfileClass::OutputDevice
     }
 
     /// Creates a transform from or to this profile, falling back to the

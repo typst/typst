@@ -4,7 +4,7 @@ pub mod validate;
 mod version;
 
 pub use validate::{
-    Accessibility, Archival, ValidationError, ValidationReport, Validator, Validators,
+    Accessibility, Archival, Print, ValidationError, ValidationReport, Validator, Validators,
 };
 pub use version::PdfVersion;
 
@@ -63,6 +63,12 @@ impl ConfigurationBuilder {
     /// Set the PDF/UA accessibility validator, overwriting the current one if already set.
     pub fn with_accessibility_validator(mut self, ua: Accessibility) -> Self {
         self.validators = self.validators.with_accessibility_validator(ua);
+        self
+    }
+
+    /// Set the PDF/X print validator, overwriting the current one if already set.
+    pub fn with_print_validator(mut self, print: Print) -> Self {
+        self.validators = self.validators.with_print_validator(print);
         self
     }
 

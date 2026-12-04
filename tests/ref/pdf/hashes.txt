@@ -1783,6 +1783,8 @@ de6d1e989d0dfd929dfd6e9a740d56d4 par-spacing-and-first-line-indent
 d26a9bc3ebefbc73f3787f91667b73d6 pdf-output-profile-cmyk
 835f88fc97449e7c7b3c9f59557f76c3 pdf-output-profile-pdfa
 a77db52709b974d645848165ad004d64 pdf-validation-multiple-standards
+b495e98fb30fbaab5368154a992ef1b6 pdf-x4
+ebce3bb4dd9ae1cff17b0edd75974b70 pdf-x4-with-pdfa
 df3ba77e21a8209c2726abcf9f77f54d place-basic
 0cb624098f6672aad88d22499e6e98f5 place-block-spacing
 acd368e14846d28b8345cdecc558a815 place-bottom-in-box

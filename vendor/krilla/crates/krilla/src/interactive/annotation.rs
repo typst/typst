@@ -87,6 +87,8 @@ impl Annotation {
             sc.register_validation_error(ValidationError::MissingAnnotationAltText(self.location));
         }
 
+        sc.register_validation_error(ValidationError::Annotation(self.location));
+
         let mut annotation = self.annotation_type.serialize_type(
             sc,
             chunk_container,

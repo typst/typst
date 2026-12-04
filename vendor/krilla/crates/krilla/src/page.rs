@@ -461,6 +461,10 @@ impl InternalPage {
         if let Some(trim_box) = self.page_settings.trim_box() {
             let trim_box = transform_rect(trim_box);
             page.trim_box(trim_box.to_pdf_rect());
+        } else if self.page_settings.art_box().is_none()
+            && sc.serialize_settings().validators().requires_trim_box()
+        {
+            page.trim_box(media_box.to_pdf_rect());
         }
 
         if let Some(art_box) = self.page_settings.art_box() {

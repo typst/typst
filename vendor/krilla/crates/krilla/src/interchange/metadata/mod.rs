@@ -200,6 +200,13 @@ impl Metadata {
         Some(self)
     }
 
+    /// The value of the `Trapped` key, which defaults to `False` if a
+    /// standard requires a known value. krilla never traps a document.
+    fn trapped_or_default(&self, validators: Validators) -> Option<bool> {
+        self.trapped
+            .or_else(|| validators.requires_trapped().then_some(false))
+    }
+
     pub(crate) fn has_document_info(&self) -> bool {
         self.title.is_some()
             || self.producer.is_some()
@@ -271,15 +278,18 @@ impl Metadata {
             xmp.producer(producer);
         }
 
+        let validators = sc.serialize_settings().validators();
         if let Some(version_id) = &self.version_id {
             xmp.version_id(version_id);
+        } else if validators.requires_version_metadata() {
+            xmp.version_id("1");
         }
 
         if let Some(lang) = &self.language {
             xmp.language([LangId(lang)]);
         }
 
-        if let Some(trapped) = self.trapped {
+        if let Some(trapped) = self.trapped_or_default(validators) {
             xmp.trapped(trapped);
         }
 
@@ -422,7 +432,7 @@ impl Metadata {
                     document_info.producer(TextStr(producer));
                 }
 
-                if let Some(trapped) = self.trapped {
+                if let Some(trapped) = self.trapped_or_default(config.validators()) {
                     document_info.trapped(if trapped {
                         TrappingStatus::Trapped
                     } else {

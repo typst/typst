@@ -823,6 +823,9 @@ pub enum PdfStandard {
     /// PDF/UA-1.
     #[value(name = "ua-1")]
     UA_1,
+    /// PDF/X-4.
+    #[value(name = "x-4")]
+    X_4,
 }
 
 display_possible_values!(PdfStandard);

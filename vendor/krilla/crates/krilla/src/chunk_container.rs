@@ -349,7 +349,11 @@ impl ChunkContainer {
             xmp.format("application/pdf");
             xmp.instance_id(&instance_id);
             xmp.document_id(&document_id);
-            xmp.rendition_class(RenditionClass::Proof);
+            xmp.rendition_class(if validators.requires_version_metadata() {
+                RenditionClass::Default
+            } else {
+                RenditionClass::Proof
+            });
             sc.serialize_settings().pdf_version().write_xmp(&mut xmp);
 
             let xmp_buf = xmp.finish(None);

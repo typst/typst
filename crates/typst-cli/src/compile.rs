@@ -899,6 +899,7 @@ impl From<args::PdfStandard> for typst_pdf::PdfStandard {
             args::PdfStandard::A_4f => typst_pdf::PdfStandard::A_4f,
             args::PdfStandard::A_4e => typst_pdf::PdfStandard::A_4e,
             args::PdfStandard::UA_1 => typst_pdf::PdfStandard::UA_1,
+            args::PdfStandard::X_4 => typst_pdf::PdfStandard::X_4,
         }
     }
 }
