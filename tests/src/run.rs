@@ -389,12 +389,12 @@ impl<'a> Runner<'a> {
 
         let Warned { output, warnings } = &evaluated;
         for warning in warnings {
-            self.check_diagnostic(NoteKind::Warning, warning, TestEval);
+            self.check_diagnostic(warning, TestEval);
         }
 
         if let Err(errors) = output {
             for error in errors {
-                self.check_diagnostic(NoteKind::Error, error, TestEval);
+                self.check_diagnostic(error, TestEval);
             }
         }
 
@@ -416,7 +416,7 @@ impl<'a> Runner<'a> {
 
         let warnings = eval::deduplicate_with(warnings, &evaluated.warnings);
         for warning in &warnings {
-            self.check_diagnostic(NoteKind::Warning, warning, target);
+            self.check_diagnostic(warning, target);
         }
 
         match output {
@@ -428,7 +428,7 @@ impl<'a> Runner<'a> {
                 let errors = eval::deduplicate_with(errors, eval_errors);
 
                 for error in &errors {
-                    self.check_diagnostic(NoteKind::Error, error, target);
+                    self.check_diagnostic(error, target);
                 }
 
                 None
@@ -481,12 +481,12 @@ impl<'a> Runner<'a> {
             }
 
             for error in errors {
-                self.check_diagnostic(NoteKind::Error, error, T::OUTPUT);
+                self.check_diagnostic(error, T::OUTPUT);
             }
         }
 
         for warning in &warnings {
-            self.check_diagnostic(NoteKind::Warning, warning, T::OUTPUT);
+            self.check_diagnostic(warning, T::OUTPUT);
         }
 
         output.ok()
@@ -763,14 +763,8 @@ impl<'a> Runner<'a> {
         }
     }
 
-    /// Compare a subset of notes with a given kind against diagnostics of
-    /// that same kind.
-    fn check_diagnostic(
-        &mut self,
-        kind: NoteKind,
-        diag: &SourceDiagnostic,
-        stage: impl TestStage,
-    ) {
+    /// Compare a subset of notes against a diagnostic of the matching kind.
+    fn check_diagnostic(&mut self, diag: &SourceDiagnostic, stage: impl TestStage) {
         // TODO: remove this once HTML export is stable
         if diag.message == "html export is under active development and incomplete"
             || diag.message == "bundle export is experimental"
@@ -779,8 +773,13 @@ impl<'a> Runner<'a> {
         }
         let stage = stage.into();
 
-        let emitted_diag =
-            Note::emitted(kind, stage, &diag.message, diag.span, &self.world);
+        let emitted_diag = Note::emitted(
+            diag.severity.into(),
+            stage,
+            &diag.message,
+            diag.span,
+            &self.world,
+        );
         self.test.body.mark_seen_or_update(emitted_diag);
 
         // Check hints.

@@ -452,6 +452,8 @@ pub enum Severity {
     Error,
     /// A non-fatal warning.
     Warning,
+    /// Purely informational output, such as a message from `log`.
+    Info,
 }
 
 impl SourceDiagnostic {
@@ -470,6 +472,17 @@ impl SourceDiagnostic {
     pub fn warning(span: impl Into<DiagSpan>, message: impl Into<EcoString>) -> Self {
         Self {
             severity: Severity::Warning,
+            span: span.into(),
+            trace: eco_vec![],
+            message: message.into(),
+            hints: eco_vec![],
+        }
+    }
+
+    /// Create a new, bare informational diagnostic.
+    pub fn info(span: impl Into<DiagSpan>, message: impl Into<EcoString>) -> Self {
+        Self {
+            severity: Severity::Info,
             span: span.into(),
             trace: eco_vec![],
             message: message.into(),

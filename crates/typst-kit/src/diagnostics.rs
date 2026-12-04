@@ -55,6 +55,7 @@ pub fn emit<'a>(
         let diag = match diagnostic.severity {
             Severity::Error => Diagnostic::error(),
             Severity::Warning => Diagnostic::warning(),
+            Severity::Info => Diagnostic::note(),
         }
         .with_message(diagnostic.message.clone())
         .with_notes(

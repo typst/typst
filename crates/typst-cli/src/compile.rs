@@ -6,8 +6,8 @@ use ecow::eco_format;
 use parking_lot::RwLock;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use typst::diag::{
-    At, HintedStrResult, HintedString, SourceDiagnostic, SourceResult, StrResult, Warned,
-    bail,
+    At, HintedStrResult, HintedString, Severity, SourceDiagnostic, SourceResult,
+    StrResult, Warned, bail,
 };
 use typst::foundations::{Datetime, Smart};
 use typst::layout::{PageRange, PageRanges};
@@ -306,7 +306,7 @@ pub fn compile_once(
         Ok(_) => {
             let duration = start.elapsed();
             if config.watching {
-                if warnings.is_empty() {
+                if !warnings.iter().any(|diag| diag.severity == Severity::Warning) {
                     Status::Success(duration).print(config).unwrap();
                 } else {
                     Status::PartialSuccess(duration).print(config).unwrap();

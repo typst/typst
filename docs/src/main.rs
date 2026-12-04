@@ -12,7 +12,7 @@ use std::sync::{Arc, LazyLock};
 
 use clap::Parser;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use typst::diag::{At, SourceResult, Warned};
+use typst::diag::{At, Severity, SourceResult, Warned};
 use typst::foundations::Bytes;
 use typst::syntax::Span;
 use typst_bundle::{Bundle, BundleFile, BundleOptions, VirtualFs};
@@ -57,7 +57,12 @@ fn compile(command: &CompileCommand) -> ExitCode {
     report.print(&world);
 
     if report.0.output.is_err()
-        || (command.deny_warnings && !report.0.warnings.is_empty())
+        || (command.deny_warnings
+            && report
+                .0
+                .warnings
+                .iter()
+                .any(|diag| diag.severity == Severity::Warning))
     {
         return ExitCode::FAILURE;
     }

@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
-use typst::diag::{StrResult, bail};
+use typst::diag::{Severity, StrResult, bail};
 use typst::foundations::Bytes;
 use typst::{World, WorldExt as _};
 use typst_kit::files::FileLoader as _;
@@ -194,8 +194,19 @@ pub enum NoteStatus {
 pub enum NoteKind {
     Error,
     Warning,
+    Info,
     Hint,
     Trace,
+}
+
+impl From<Severity> for NoteKind {
+    fn from(severity: Severity) -> Self {
+        match severity {
+            Severity::Error => Self::Error,
+            Severity::Warning => Self::Warning,
+            Severity::Info => Self::Info,
+        }
+    }
 }
 
 impl Display for NoteKind {
@@ -203,6 +214,7 @@ impl Display for NoteKind {
         f.pad(match self {
             Self::Error => "Error",
             Self::Warning => "Warning",
+            Self::Info => "Info",
             Self::Hint => "Hint",
             Self::Trace => "Trace",
         })
@@ -478,6 +490,7 @@ fn parse_note_start(s: &mut Scanner) -> Option<NoteKind> {
     for (pattern, kind) in [
         ("// Error:", NoteKind::Error),
         ("// Warning:", NoteKind::Warning),
+        ("// Info:", NoteKind::Info),
         ("// Hint:", NoteKind::Hint),
         ("// Trace:", NoteKind::Trace),
     ] {

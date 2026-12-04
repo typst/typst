@@ -223,7 +223,7 @@ impl Sink {
         self.delayed.extend(errors);
     }
 
-    /// Add a warning.
+    /// Add a non-fatal diagnostic, i.e. a warning or an info.
     pub fn warn(&mut self, warning: SourceDiagnostic) {
         // Check if warning is a duplicate.
         let hash = typst_utils::hash128(&(&warning.span, &warning.message));
