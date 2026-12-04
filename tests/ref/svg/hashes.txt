@@ -1216,10 +1216,14 @@ d5f4144f495fe4675e537608e3c3ee4d math-equation-number-align-left
 7de2c7641be01cd53874bc919742b843 math-equation-number-align-multiline
 50f2db2250971bd5be9fe4e6f5b45654 math-equation-number-align-multiline-bottom
 ff48b102d4dd361236d2e08bd368145c math-equation-number-align-multiline-expand
-1e5608454c72ee19801c635a3644f39b math-equation-number-align-multiline-no-expand
+2dbc4a31ad5da428f19daec85a1c7830 math-equation-number-align-multiline-no-expand
 1c388d98453090f9e4258bc8c3efeb58 math-equation-number-align-multiline-top-start
 636027ec7386bf037ed1b97f6831fc6f math-equation-number-align-right
 aa14ba17856e579eb028fbe1367bf96d math-equation-number-align-start
+5c61d49ff63f7fb98d7625ed1e43be21 math-equation-number-collision-detach
+0a84054c7cdceae3e51425f3e33277d0 math-equation-number-collision-overflow
+ce551d71651e6d77255ef7d74ec7cc8e math-equation-number-collision-rows
+f68fe04613abae238c0fd803753e3b09 math-equation-number-collision-shift
 70283fcdc74cdf116020b42325e8c5b9 math-equation-number-empty
 78fcfe51bef9313a435121dbe3a06780 math-equation-numbering
 8ee6a0376f82c43654f60322459c924c math-equation-show-rule

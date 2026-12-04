@@ -216,9 +216,8 @@ pub fn layout_equation_block(
     let mut locator = locator.split();
     let number = crate::layout_frame(engine, &counter, locator.next(&()), styles, pod)?;
 
-    static NUMBER_GUTTER: Em = Em::new(0.5);
-    let full_number_width = number.width() + NUMBER_GUTTER.resolve(styles);
-
+    let gutter = NUMBER_GUTTER.resolve(styles);
+    let leading = styles.resolve(ParElem::leading);
     let number_align = match elem.number_align.get(styles) {
         SpecificAlignment::H(h) => SpecificAlignment::Both(h, VAlignment::Horizon),
         SpecificAlignment::V(v) => SpecificAlignment::Both(OuterHAlignment::End, v),
@@ -240,7 +239,8 @@ pub fn layout_equation_block(
                 number_align.resolve(styles),
                 styles.get(AlignElem::alignment).resolve(styles).x,
                 regions.size.x,
-                full_number_width,
+                gutter,
+                leading,
             )
         })
         .collect();
@@ -248,13 +248,17 @@ pub fn layout_equation_block(
     Ok(Fragment::frames(frames))
 }
 
+/// The minimum horizontal distance between an equation and its number.
+const NUMBER_GUTTER: Em = Em::new(0.5);
+
 fn add_equation_number(
     equation_builder: MathRunFrameBuilder,
     number: Frame,
     number_align: Axes<FixedAlignment>,
     equation_align: FixedAlignment,
     region_size_x: Abs,
-    full_number_width: Abs,
+    gutter: Abs,
+    leading: Abs,
 ) -> Frame {
     let first =
         equation_builder.frames.first().map_or(
@@ -267,15 +271,57 @@ fn add_equation_number(
             |(frame, pos)| (frame.size(), *pos, frame.baseline()),
         );
     let line_count = equation_builder.frames.len();
-    let mut equation = equation_builder.build_aligned();
+    let is_multiline = line_count >= 2;
 
+    let full_number_width = number.width() + gutter;
     let width = if region_size_x.is_finite() {
         region_size_x
     } else {
-        equation.width() + 2.0 * full_number_width
+        equation_builder.size.x + 2.0 * full_number_width
     };
 
-    let is_multiline = line_count >= 2;
+    let side_offset = match (equation_align, number_align.x) {
+        (FixedAlignment::Start, FixedAlignment::Start) => full_number_width,
+        (FixedAlignment::End, FixedAlignment::End) => -full_number_width,
+        _ => Abs::zero(),
+    };
+    let equation_x =
+        equation_align.position(width - equation_builder.size.x) + side_offset;
+    let number_top = {
+        let beside =
+            |(_, pos, baseline): (_, Point, Abs)| pos.y + baseline - number.baseline();
+        match number_align.y {
+            FixedAlignment::Start => beside(first),
+            FixedAlignment::Center if !is_multiline => beside(first),
+            FixedAlignment::Center => (equation_builder.size.y - number.height()) / 2.0,
+            FixedAlignment::End => beside(last),
+        }
+    };
+
+    let shift = match clearance(
+        &equation_builder.frames,
+        equation_x,
+        width,
+        &number,
+        number_align.x,
+        number_top,
+        gutter,
+    ) {
+        Clearance::Free => Abs::zero(),
+        Clearance::Shift(shift) => shift,
+        Clearance::Blocked => {
+            return detach_number(
+                equation_builder,
+                number,
+                number_align,
+                equation_x,
+                width,
+                leading,
+            );
+        }
+    };
+
+    let mut equation = equation_builder.build_aligned();
     let resizing_offset = resize_equation(
         &mut equation,
         &number,
@@ -285,11 +331,7 @@ fn add_equation_number(
         is_multiline,
         [first, last],
     );
-    equation.translate(Point::with_x(match (equation_align, number_align.x) {
-        (FixedAlignment::Start, FixedAlignment::Start) => full_number_width,
-        (FixedAlignment::End, FixedAlignment::End) => -full_number_width,
-        _ => Abs::zero(),
-    }));
+    equation.translate(Point::with_x(side_offset + away_from(number_align.x, shift)));
 
     let x = match number_align.x {
         FixedAlignment::Start => Abs::zero(),
@@ -358,6 +400,96 @@ fn resize_equation(
     );
     equation.translate(Point::with_y(excess_above));
     resizing_offset + Point::with_y(excess_above)
+}
+
+/// Whether an equation number has room next to the rows it sits beside.
+enum Clearance {
+    /// The number keeps the gutter to the equation.
+    Free,
+    /// The equation must move this far away from the number.
+    Shift(Abs),
+    /// Even moving the equation to the far edge of the region leaves no room,
+    /// so the number needs a line of its own.
+    Blocked,
+}
+
+/// Determines whether the number collides with the rows it vertically
+/// overlaps when the equation starts at `equation_x` within `width`.
+fn clearance(
+    rows: &[(Frame, Point)],
+    equation_x: Abs,
+    width: Abs,
+    number: &Frame,
+    side: FixedAlignment,
+    number_top: Abs,
+    gutter: Abs,
+) -> Clearance {
+    let number_x = side.position(width - number.width());
+    let extent = |(frame, pos): &(Frame, Point)| {
+        (equation_x + pos.x, equation_x + pos.x + frame.width())
+    };
+    let beside = rows
+        .iter()
+        .filter(|(frame, pos)| {
+            pos.y < number_top + number.height() && number_top < pos.y + frame.height()
+        })
+        .map(extent);
+    let needed = match side {
+        FixedAlignment::End => beside.map(|(_, right)| right + gutter - number_x).max(),
+        _ => beside
+            .map(|(left, _)| number_x + number.width() + gutter - left)
+            .max(),
+    };
+    let Some(needed) = needed.filter(|&needed| !Abs::zero().fits(needed)) else {
+        return Clearance::Free;
+    };
+
+    let room = match side {
+        FixedAlignment::End => rows.iter().map(|row| extent(row).0).min(),
+        _ => rows.iter().map(|row| width - extent(row).1).min(),
+    };
+    if room.is_some_and(|room| room.fits(needed)) {
+        Clearance::Shift(needed)
+    } else {
+        Clearance::Blocked
+    }
+}
+
+/// Signs a distance so that it points away from a number on the given side.
+fn away_from(side: FixedAlignment, distance: Abs) -> Abs {
+    match side {
+        FixedAlignment::End => -distance,
+        _ => distance,
+    }
+}
+
+/// Places the number on a line of its own. It goes above the equation if it
+/// is aligned to the top, or to the start and the vertical center, and below
+/// the equation otherwise.
+fn detach_number(
+    equation_builder: MathRunFrameBuilder,
+    number: Frame,
+    number_align: Axes<FixedAlignment>,
+    equation_x: Abs,
+    width: Abs,
+    leading: Abs,
+) -> Frame {
+    let above = match number_align.y {
+        FixedAlignment::Start => true,
+        FixedAlignment::Center => number_align.x == FixedAlignment::Start,
+        FixedAlignment::End => false,
+    };
+    let height = equation_builder.size.y;
+    let gap = number.height() + leading;
+    let (equation_y, number_y) =
+        if above { (gap, Abs::zero()) } else { (Abs::zero(), height + leading) };
+
+    let mut equation = equation_builder.build_aligned();
+    equation.translate(Point::new(equation_x, equation_y));
+    equation.set_size(Size::new(width, height + gap));
+    let number_x = number_align.x.position(width - number.width());
+    equation.push_frame(Point::new(number_x, number_y), number);
+    equation
 }
 
 /// The context for math layout.
