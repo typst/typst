@@ -86,11 +86,14 @@ impl SVGRenderer<'_> {
                     Ratio::new(size.y.to_pt()),
                 )
                 .post_concat(Transform::translate(offset.x, offset.y)),
-                RelativeTo::Parent => Transform::scale(
-                    Ratio::new(state.size.x.to_pt()),
-                    Ratio::new(state.size.y.to_pt()),
-                )
-                .post_concat(state.transform.invert().unwrap()),
+                RelativeTo::Parent => {
+                    let size = state.parent_gradient_size();
+                    Transform::scale(
+                        Ratio::new(size.x.to_pt()),
+                        Ratio::new(size.y.to_pt()),
+                    )
+                    .post_concat(state.transform.invert().unwrap())
+                }
             }
         } else if let Paint::Tiling(tiling) = paint {
             match tiling.unwrap_relative(false) {
@@ -117,7 +120,7 @@ impl SVGRenderer<'_> {
         if let Paint::Gradient(gradient) = paint {
             match gradient.unwrap_relative(false) {
                 RelativeTo::Self_ => shape_size,
-                RelativeTo::Parent => state.size,
+                RelativeTo::Parent => state.parent_gradient_size(),
             }
         } else {
             shape_size
