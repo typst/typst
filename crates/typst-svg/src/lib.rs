@@ -24,6 +24,7 @@ use typst_library::layout::{
 };
 use typst_library::model::{Destination, Document, FieldWidget, LateLinkResolver};
 use typst_library::visualize::{Geometry, Gradient, Tiling};
+use typst_utils::Numeric;
 use xmlwriter::XmlWriter;
 
 use crate::paint::{GradientRef, SVGSubGradient, TilingRef};
@@ -268,6 +269,13 @@ impl State {
     /// Sets the size of the first hard frame in the hierarchy.
     fn with_size(self, size: Size) -> Self {
         Self { size, ..self }
+    }
+
+    /// The size that gradients relative to the parent are scaled to.
+    /// Zero dimensions are replaced with 1pt, as they would produce a singular
+    /// gradient transform.
+    fn parent_gradient_size(self) -> Size {
+        self.size.map(|v| if v.is_zero() { Abs::pt(1.0) } else { v })
     }
 
     /// Sets the current item's transform.

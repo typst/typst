@@ -5,6 +5,7 @@ use typst_library::layout::{Abs, Axes, Point, Ratio, Size};
 use typst_library::visualize::{
     Geometry, Gradient, Paint, ProcessColor, RelativeTo, Shape, Tiling,
 };
+use typst_utils::Numeric;
 
 use crate::{State, to_sk_transform};
 
@@ -40,10 +41,18 @@ impl<'a> GradientSampler<'a> {
         on_text: bool,
     ) -> Self {
         let relative = gradient.unwrap_relative(on_text);
-        let container_size = match relative {
+        let mut container_size = match relative {
             RelativeTo::Self_ => item_size,
             RelativeTo::Parent => state.size,
         };
+
+        // A zero dimension would cause a division by zero when sampling.
+        if container_size.x.is_zero() {
+            container_size.x = Abs::pt(1.0);
+        }
+        if container_size.y.is_zero() {
+            container_size.y = Abs::pt(1.0);
+        }
 
         let fill_transform = match relative {
             RelativeTo::Self_ => sk::Transform::identity(),

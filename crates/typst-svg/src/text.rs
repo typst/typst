@@ -167,11 +167,14 @@ impl SVGRenderer<'_> {
             Paint::Solid(_) => Transform::identity(),
             Paint::Gradient(gradient) => match gradient.unwrap_relative(true) {
                 RelativeTo::Self_ => Transform::identity(),
-                RelativeTo::Parent => Transform::scale(
-                    Ratio::new(state.size.x.to_pt()),
-                    Ratio::new(state.size.y.to_pt()),
-                )
-                .post_concat(state.transform.invert().unwrap()),
+                RelativeTo::Parent => {
+                    let size = state.parent_gradient_size();
+                    Transform::scale(
+                        Ratio::new(size.x.to_pt()),
+                        Ratio::new(size.y.to_pt()),
+                    )
+                    .post_concat(state.transform.invert().unwrap())
+                }
             },
             Paint::Tiling(tiling) => match tiling.unwrap_relative(true) {
                 RelativeTo::Self_ => Transform::identity(),
