@@ -853,6 +853,7 @@ ba0e8810c7ad60c84b51571ffff5d0f6 issue-5775-cite-order-rtl
 9bfbf8349fcde29722fd88ad6315192d issue-5855-misaligned-descender
 e64bd4f095019171640cf663cdd0300f issue-5930-symbol-label
 5cbe863a14e78402653348c042378d19 issue-5940-text-negative-size-panic
+25393b6f2f59f92a85afc02a83e70d9a issue-5990-linebreak-justify-zws
 ee35235d48d2352af289a98a6e31aa9f issue-6062-justify-cjk-latin-spacing
 eecb1f35dc96526cf029829a7184c812 issue-6068-curve-stroke-gradient
 5902fe492756934a934cb15211ca57f9 issue-6090-math-overhang
