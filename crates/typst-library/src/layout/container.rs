@@ -494,6 +494,14 @@ impl Sizing {
     pub fn is_fractional(self) -> bool {
         matches!(self, Self::Fr(_))
     }
+
+    /// Keeps `self` if it is not [`Self::Auto`], otherwise returns `other`.
+    pub fn or(self, other: Self) -> Self {
+        match self {
+            Self::Rel(_) | Self::Fr(_) => self,
+            Self::Auto => other,
+        }
+    }
 }
 
 impl From<Smart<Rel>> for Sizing {
@@ -514,6 +522,15 @@ impl<T: Into<Spacing>> From<T> for Sizing {
     }
 }
 
+impl From<NonAutoSizing> for Sizing {
+    fn from(sizing: NonAutoSizing) -> Self {
+        match sizing {
+            NonAutoSizing::Rel(rel) => Self::Rel(rel),
+            NonAutoSizing::Fr(fr) => Self::Fr(fr),
+        }
+    }
+}
+
 cast! {
     Sizing,
     self => match self {
@@ -522,6 +539,36 @@ cast! {
         Self::Fr(fr) => fr.into_value(),
     },
     _: AutoValue => Self::Auto,
+    v: Rel<Length> => Self::Rel(v),
+    v: Fr => Self::Fr(v),
+}
+
+/// Defines how to size something along an axis. Similar to [`Sizing`], but
+/// without [`Sizing::Auto`].
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
+pub enum NonAutoSizing {
+    /// A size specified in absolute terms and relative to the parent's size.
+    Rel(Rel),
+    /// A size specified as a fraction of the remaining free space in the
+    /// parent.
+    Fr(Fr),
+}
+
+impl<T: Into<Spacing>> From<T> for NonAutoSizing {
+    fn from(spacing: T) -> Self {
+        match spacing.into() {
+            Spacing::Rel(rel) => Self::Rel(rel),
+            Spacing::Fr(fr) => Self::Fr(fr),
+        }
+    }
+}
+
+cast! {
+    NonAutoSizing,
+    self => match self {
+        Self::Rel(rel) => rel.into_value(),
+        Self::Fr(fr) => fr.into_value(),
+    },
     v: Rel<Length> => Self::Rel(v),
     v: Fr => Self::Fr(v),
 }
