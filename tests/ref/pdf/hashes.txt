@@ -900,6 +900,7 @@ e9bd4096d08179988a6eea70cf31c389 issue-7541-justify-with-zero-width-space
 45832ea44fd70ca28481a6928aa179c7 issue-80-emoji-linebreak
 de35ec0ec22d8a6cfc20b0536f31d607 issue-8058-show-text-grapheme-sliced
 f23b0d1ce7d9ebd15646edb7c828a98f issue-8130-overhang-in-show-rule
+d21f5b8c48f9fa24f3b2b1d68ee323b1 issue-8193-linebreak-em-space-hebrew
 c6fcd1174e987c3e9ab671e77347c873 issue-8261-string-as-ellipsis
 cd6d3c6ca8fb3719dfe184f8f01d0754 issue-8261-string-as-empty
 fe1ece9da8dac10ae404ac3b12bc27d3 issue-8261-string-as-non-numeric
@@ -996,7 +997,7 @@ da80e67dc7e02527f379d25ef0ed9d64 linebreak-default-ignorables
 c1cf43dd82497d7c086dd9c6267101ae linebreak-hyphen-nbsp
 36adfa991204391787e161cfff46bcd8 linebreak-link
 021b69cee4ccfd33e101492c2f319a54 linebreak-link-end
-9d34b2bf744b4a3814892dd160018e4c linebreak-link-ip-host
+9cee704f7160bd039547539ecbf684ec linebreak-link-ip-host
 71165ff04bea52f2410879f9b3ffae6a linebreak-link-justify
 23de7118a77eec17a823d8fae4d7c5a0 linebreak-manual
 9d895bf414e1f52aebf6491f5b190748 linebreak-manual-consecutive
