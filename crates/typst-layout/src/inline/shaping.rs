@@ -674,8 +674,8 @@ impl<'a> ShapedText<'a> {
         let mut idx = match found {
             Ok(idx) => idx,
             Err(idx) => {
-                // Handle the special case where we break before a '\n' or '\u{2028}' the
-                // line separator used for justified linebreaks)
+                // Handle the special case where we break before a '\n' or '\u{2028}'
+                // (the line separator used for justified linebreaks).
                 //
                 // For example: (assume `a` is a CJK character with three bytes)
                 // text:  " a     \n b  "
