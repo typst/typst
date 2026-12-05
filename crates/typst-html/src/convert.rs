@@ -16,7 +16,8 @@ use typst_utils::SliceExt;
 
 use crate::fragment::{html_block_fragment, html_inline_fragment, html_math_fragment};
 use crate::{
-    FrameElem, HtmlElem, HtmlElement, HtmlFrame, HtmlNode, attr, css, property, tag,
+    CommentElem, FrameElem, HtmlElem, HtmlElement, HtmlFrame, HtmlNode, attr, css,
+    property, tag,
 };
 
 /// What and how to convert.
@@ -99,6 +100,8 @@ fn handle(
         converter.push(elem.tag.clone());
     } else if let Some(elem) = child.to_packed::<HtmlElem>() {
         handle_html_elem(converter, elem, styles)?;
+    } else if let Some(elem) = child.to_packed::<CommentElem>() {
+        converter.push(HtmlNode::comment(elem.content.clone(), elem.escape, elem.span()));
     } else if child.is::<SpaceElem>() {
         converter.push(HtmlNode::text(' ', child.span()));
     } else if let Some(elem) = child.to_packed::<TextElem>() {
@@ -612,7 +615,7 @@ impl<'a> Protector<'a> {
     fn visit_nodes(&mut self, nodes: &'a mut EcoVec<HtmlNode>) {
         for node in nodes.make_mut().iter_mut() {
             match node {
-                HtmlNode::Tag(_) => {}
+                HtmlNode::Tag(_) | HtmlNode::Comment(_) => {}
                 HtmlNode::Text(text, _) => {
                     if text == " " {
                         match self {

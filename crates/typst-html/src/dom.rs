@@ -118,6 +118,8 @@ pub enum HtmlNode {
     Tag(Tag),
     /// Plain text.
     Text(EcoString, Span),
+    /// An HTML comment.
+    Comment(HtmlComment),
     /// Another element.
     Element(HtmlElement),
     /// Layouted content that will be embedded into HTML as an SVG.
@@ -130,15 +132,32 @@ impl HtmlNode {
         Self::Text(text.into(), span)
     }
 
+    /// Create an HTML comment node.
+    pub fn comment(content: impl Into<EcoString>, escape: bool, span: Span) -> Self {
+        Self::Comment(HtmlComment { content: content.into(), escape, span })
+    }
+
     /// Returns the span, if any.
     pub fn span(&self) -> Span {
         match self {
             Self::Tag(_) => Span::detached(),
             Self::Text(_, span) => *span,
+            Self::Comment(comment) => comment.span,
             Self::Element(element) => element.span,
             Self::Frame(frame) => frame.span,
         }
     }
+}
+
+/// An HTML comment.
+#[derive(Debug, Clone, Hash)]
+pub struct HtmlComment {
+    /// The comment text.
+    pub content: EcoString,
+    /// Whether to escape the text.
+    pub escape: bool,
+    /// The span from which the comment originated.
+    pub span: Span,
 }
 
 impl From<Tag> for HtmlNode {
@@ -150,6 +169,12 @@ impl From<Tag> for HtmlNode {
 impl From<HtmlElement> for HtmlNode {
     fn from(element: HtmlElement) -> Self {
         Self::Element(element)
+    }
+}
+
+impl From<HtmlComment> for HtmlNode {
+    fn from(comment: HtmlComment) -> Self {
+        Self::Comment(comment)
     }
 }
 
