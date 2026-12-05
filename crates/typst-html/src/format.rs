@@ -5,7 +5,7 @@ use typst_library::engine::Engine;
 use typst_library::format::{Complete, Fields, Format, FormatElement, Partial, Populate};
 use typst_library::foundations::{Args, Construct, Content, Scope, StyleChain};
 use typst_library::introspection::Location;
-use typst_macros::{elem, scope};
+use typst_macros::{elem, func, scope};
 use typst_syntax::Spanned;
 
 use crate::{HtmlAttr, HtmlAttrs, HtmlTag, css};
@@ -152,6 +152,35 @@ impl HtmlFormat {
     #[elem]
     type FrameElem;
 
+    /// Adds an HTML comment.
+    ///
+    /// The text is escaped by default. `escape: false` outputs it as-is; in
+    /// that case, it must be a valid comment (in particular, no `--`).
+    ///
+    /// ```typ
+    /// #html.comment("Generated with Typst")
+    /// #html.comment("<raw> & unescaped", escape: false)
+    /// ```
+    #[func(since = "unreleased")]
+    pub fn comment(
+        args: &mut Args,
+        /// The comment text.
+        #[external]
+        content: EcoString,
+        /// Whether to escape the text.
+        #[external]
+        #[named]
+        #[default(true)]
+        escape: bool,
+    ) -> SourceResult<Content> {
+        let escape = args.named("escape")?.unwrap_or(true);
+        let content = match args.named("content")? {
+            Some(content) => content,
+            None => args.expect("content")?,
+        };
+        Ok(CommentElem::new(content, escape).into())
+    }
+
     #[defs]
     fn definitions(scope: &mut Scope) {
         crate::typed::define(scope);
@@ -279,4 +308,16 @@ pub struct FrameElem {
     #[positional]
     #[required]
     pub body: Content,
+}
+
+/// An HTML comment.
+#[elem]
+pub struct CommentElem {
+    /// The comment text.
+    #[required]
+    pub content: EcoString,
+
+    /// Whether to escape special characters.
+    #[required]
+    pub escape: bool,
 }
