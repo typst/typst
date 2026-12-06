@@ -3325,7 +3325,7 @@ dependencies = [
 [[package]]
 name = "typst-dev-assets"
 version = "0.15.1"
-source = "git+https://github.com/typst/typst-dev-assets?rev=e26d7ca#e26d7ca70f956ef3e8b329d3d766168ad0b006a5"
+source = "git+https://github.com/mkorje/typst-dev-assets?rev=a7f07c4#a7f07c4edbdcd61b601f337c27a45e618bc984e8"
 
 [[package]]
 name = "typst-docs"
