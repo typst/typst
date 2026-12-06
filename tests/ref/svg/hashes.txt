@@ -903,6 +903,7 @@ efbb52fba5e749a2e473f0b883c1e386 issue-8372-stretched-glyphs
 5ca248862c74ad0976b07f2cc5de543d issue-852-mat-type
 8ea78004e4116014ff090dcbea8eabf9 issue-8520-script-stylistic-set
 fcc8480dedb59c3ab269ebd72a6fe343 issue-8648-enum-gap
+8500ee8d27930aee0e899fe28a3584a8 issue-8726-text-colr-clip-box
 7397002be5999c5a9bf5cea86a3fe3a9 issue-886-args-sink
 166b00a4035e3c9ed7deeb8d1480bd73 issue-8931-justify-trailing-tracking
 7873c87498111c77c1c1118683f36418 issue-9054-clipped-path-transform

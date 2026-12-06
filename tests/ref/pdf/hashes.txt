@@ -908,6 +908,7 @@ fe1ece9da8dac10ae404ac3b12bc27d3 issue-8261-string-as-non-numeric
 922565f3d781d6a6775a4c7f32c95514 issue-852-mat-type
 5f288493a26ac687f1443276cd112e0c issue-8520-script-stylistic-set
 1853e1ae16e2c048ce9803063a79b9d5 issue-8648-enum-gap
+faf966fcfabd06cd4c6e3cfcb40e6629 issue-8726-text-colr-clip-box
 027de1c8798f0213036fe3707cb0845e issue-886-args-sink
 95c51c0e352baa3496a13869d393cee4 issue-8931-justify-trailing-tracking
 01c14aee30f23b153cd59f540d99e56f issue-9054-clipped-path-transform
