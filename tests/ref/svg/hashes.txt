@@ -899,7 +899,7 @@ a72cd185a9cf19af6de38a35245d4945 issue-792-newline-space-discarding
 e09d830e0840316e9f35443f691a0900 issue-8261-string-as-ellipsis
 5e076d36931fe54b76edb4ac596f3109 issue-8261-string-as-empty
 2ab6284e3fae3e82659ab40553c583ea issue-8261-string-as-non-numeric
-efbb52fba5e749a2e473f0b883c1e386 issue-8372-stretched-glyphs
+8f3f095eeb12fe2f775c230200ccc046 issue-8372-stretched-glyphs
 5ca248862c74ad0976b07f2cc5de543d issue-852-mat-type
 8ea78004e4116014ff090dcbea8eabf9 issue-8520-script-stylistic-set
 fcc8480dedb59c3ab269ebd72a6fe343 issue-8648-enum-gap
@@ -1399,7 +1399,7 @@ d2006aee346f4e07cdfd1786358a7cdd math-style-script
 13680be6b447200c76ee6ed3960419e2 math-symbol-show-rule
 b82b770e355ca27d1841b558904e4eea math-table
 baa805240fdff6fecfafdc10b28a3010 math-text-color
-01f814c41f1ee2f296cb008e108adb3e math-text-grapheme-cluster-fallback
+2a1218ba13df84e0e71735a26060f5d9 math-text-grapheme-cluster-fallback
 9d2f7f4c8fc595fef9f324794c4f0267 math-text-single-grapheme-cluster
 eface16afd4772bc9fc5200067697e07 math-text-size
 88b4599161204b4197e8af80f4ac5b65 math-text-styled-num
@@ -1691,8 +1691,8 @@ bb129b6e84ea8acd8538a7f85e8befc3 set-vs-construct-1
 e0d7a5dc4a0bc74775afcfd2037bb5d7 set-vs-construct-3
 5b0d93c4cbe056817563ac5ab52ebe77 set-vs-construct-4
 053cb5ed71f0721ed0225f19e981400a shaping-emoji-bad-zwj
-bab2d7e09159f4650ac10f77292612c7 shaping-emoji-basic
-0a2bbf9f3384574e7a1af5678e37074f shaping-font-fallback
+073adce17b083ada1f165b3a4b42ac2a shaping-emoji-basic
+7f1e8b17f32494f88389ca132f8d06dc shaping-font-fallback
 77de0b9f382258085d625623b25c3b3a shaping-forced-script-font-feature-enabled
 584952463592ccfba69abc7c96ed0a70 shaping-forced-script-font-feature-inhibited
 d30456799e0ac212e5d2dd8b9f395550 shaping-script-separation
