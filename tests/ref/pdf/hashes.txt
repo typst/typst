@@ -1936,7 +1936,7 @@ f93147ce30479f9a5b4000d7164aa3c5 text-font-variable-custom-grad
 ecddd524564c6d2192b2e5142ffd5835 text-font-variable-custom-soft
 8ae849aabffa2e90a33572f8f0ed9b51 text-font-variable-custom-wonk
 84d423d506b84b10b901e61b39f47b10 text-font-variable-ital
-1777dd69568af1e7f099fb07bcdee86f text-font-variable-multiple
+601ce81fd399621af8935a76297b2f74 text-font-variable-multiple
 29daa22753364fd55b63ed66cc30a3ea text-font-variable-opsz
 aa12c922e68468eaad03779dbcc102a8 text-font-variable-slnt
 333435a18e171397678ec8ab7b294736 text-font-variable-wdth
