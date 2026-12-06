@@ -458,10 +458,11 @@ struct GlyphPainter<'a> {
 }
 
 impl GlyphPainter<'_> {
-    /// Outlines a glyph into `path_buf` at the current variation location
-    /// (an empty path on failure), records the current transform as the
-    /// outline transform and returns the outline's conservative bounding box
-    /// in the glyph's local coordinate space.
+    /// Outlines a glyph into `path` at the current variation location. On
+    /// success, records the current transform as the outline transform and
+    /// returns the outline's conservative bounding box in the root coordinate
+    /// space (`None` if the outline is empty). On failure, leaves `path` empty
+    /// and returns `None`.
     fn outline_glyph(&mut self, glyph_id: GlyphId) -> Option<BoundingBox<f32>> {
         let mut sink = ColrSink::new(&mut self.path, self.transform);
         let outlined = self.font.outline_glyphs().get(glyph_id).is_some_and(|outline| {
