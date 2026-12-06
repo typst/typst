@@ -51,7 +51,7 @@ impl FontInfo {
     pub fn new(data: &[u8], index: u32) -> Option<Self> {
         // Safety: Unfortunately, `read_fonts` does not support borrowed data.
         // However, the data is still only used while the `Font` type is live
-        // (as of 0.46). Since `data` outlives `font` and the font is not
+        // (as of 0.47). Since `data` outlives `font` and the font is not
         // cloned, faking a static lifetime is okay.
         let data: &'static [u8] = unsafe { &*(data as *const [u8]) };
         let font =
