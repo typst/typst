@@ -1922,6 +1922,7 @@ e794b6143c7cb76a65dcff8cbcf5b34a text-cjk-latin-spacing
 1ae46b46b06855b032a798eff2241601 text-colr-svg-glyphs-different-size
 1735f6223b3c88cf1c4a833a5695bfea text-copy-paste-ligatures
 329e615fbdc51b4d29b4934262786f37 text-edge
+381732b7c78efef10af6d206d2cc29fd text-edge-bounds-color-glyphs
 43e89eecab3ff0145a08d55af277480a text-features
 849cf6d05b57b2b519b7ccb76ae71cf8 text-font-change-after-space
 f9da7e7185cb28f0cf2a0db4f800981c text-font-covers-chinese

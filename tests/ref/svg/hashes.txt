@@ -1914,6 +1914,7 @@ e3dcb4f7638af5d2814dd176f9dda046 text-cjk-latin-spacing
 514109c54f98695ce3fa52adc9fceb74 text-colr-svg-glyphs-different-size
 4b2ffaa322f49bde44f9d7437bf8d498 text-copy-paste-ligatures
 a6096aaa292bafe7330f747acdb43c14 text-edge
+cd88cc3b39aa9ef23720fa78d46c9e19 text-edge-bounds-color-glyphs
 da06da2daa8ee31aae512be535d61c70 text-features
 bfb736e12781898000c57c204aa98f3d text-font-change-after-space
 8e58484000843150cbcf2e27cf5fe3a3 text-font-covers-chinese
