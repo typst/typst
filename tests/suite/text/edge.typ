@@ -39,3 +39,9 @@
 --- text-edge-wrong-edge eval ---
 // Error: 24-36 expected "baseline", "descender", "bounds", or length
 #set text(bottom-edge: "cap-height")
+
+--- text-edge-bounds-color-glyphs paged ---
+#set text(top-edge: "bounds", bottom-edge: "bounds")
+#let try(font, body) = box(stroke: 1pt, text(font: font, body))
+#try("Noto Color Emoji CBDT Subset", "✅")
+#try("Noto Color Emoji", "😇")
