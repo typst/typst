@@ -20,6 +20,50 @@
         Alternate typefaces within formulas.
 
         These functions are distinct from the @text function because math fonts contain multiple variants of each letter.
+
+        These functions can be composed with @math:styles[math style functions]. The following shows all possible variants and styles for the default math font.
+
+        ```preview
+        #set page(height: auto, width: auto, margin: 1em)
+
+        #let fmt(variant) = {
+          let grid = grid.with(gutter: 0.5em)
+
+          let body = $variant(e^(i X))$
+          let matrix = if variant == math.mono {
+            $body$
+          } else if variant in (math.frak, math.cal, math.scr) {
+            $italic(body) thick bold(italic(body))$
+          } else if variant == math.bb {
+            grid(columns: 1, $italic(body)$, $upright(body)$)
+          } else {
+            grid(
+              columns: 2,
+              $italic(body)$, $bold(italic(body))$,
+              $upright(body)$, $bold(upright(body))$,
+            )
+          }
+
+          ([#variant], matrix)
+        }
+
+        #set align(horizon)
+        #table(
+          columns: 6,
+          stroke: (x, y) => if calc.even(x) { (right: 0.5pt + gray) },
+          align: (right, left),
+          inset: (x: 0.25em, y: 0.25em),
+          row-gutter: (0.5em, 1em),
+          column-gutter: (0em, 1em) * 3,
+
+          ..fmt(math.serif).map(table.cell.with(rowspan: 2)),
+          ..fmt(math.cal),
+          ..fmt(math.frak).map(table.cell.with(rowspan: 2)),
+          ..fmt(math.scr),
+
+          ..fmt(math.sans), ..fmt(math.bb), ..fmt(math.mono),
+        )
+        ```
       ],
     ),
     (
@@ -30,7 +74,28 @@
       docs: [
         Alternate letterforms within formulas.
 
-        These functions are distinct from the @text function because math fonts contain multiple variants of each letter.
+        These functions are distinct from the @text function because math fonts contain multiple styles of each letter.
+
+        As shown below, the @math.bold[`bold`] function can be used together with @math.italic[`italic`] or @math.upright[`upright`]. You may also use @math:variants[math variant functions] for alternative typefaces.
+
+        ```preview
+        #set page(height: auto, width: auto)
+        #table(
+          columns: 3,
+          stroke: none,
+          align: (right, center, center),
+
+          table.hline(y: 1, stroke: 0.5pt + gray),
+          table.vline(x: 1, stroke: 0.5pt + gray),
+
+          [], [], [*bold*],
+          ..for row in range(2) {
+            let header = ([_italic_], [upright]).at(row)
+            let body = ($e^(i X)$, $upright(e^(i X))$).at(row)
+            (header, $body$, $bold(body)$)
+          },
+        )
+        ```
       ],
     ),
     (
