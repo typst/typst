@@ -54,7 +54,7 @@
           align: (right, left),
           inset: (x: 0.25em, y: 0.25em),
           row-gutter: (0.5em, 1em),
-          column-gutter: (0em, 1em) * 3,
+          column-gutter: (0em, 2.5em) * 3,
 
           ..fmt(math.serif).map(table.cell.with(rowspan: 2)),
           ..fmt(math.cal),
