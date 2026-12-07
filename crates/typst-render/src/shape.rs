@@ -2,7 +2,7 @@ use tiny_skia as sk;
 use typst_library::layout::Abs;
 use typst_library::visualize::{
     Curve, CurveItem, DashPattern, FillRule, FixedStroke, Geometry, LineCap, LineJoin,
-    Paint, Shape,
+    Shape, ShapeOrText, StrokeOrFill,
 };
 
 use crate::{State, paint};
@@ -38,8 +38,13 @@ pub fn render_shape(canvas: &mut sk::Pixmap, state: State, shape: &Shape) -> Opt
 
     if let Some(fill) = &shape.fill {
         let mut pixmap = None;
-        let mut paint: sk::Paint =
-            paint::to_sk_paint(fill, state, false, &mut pixmap, Some(shape), false);
+        let mut paint: sk::Paint = paint::to_sk_paint(
+            fill,
+            state,
+            &mut pixmap,
+            ShapeOrText::Shape(shape),
+            StrokeOrFill::Fill,
+        );
 
         if matches!(shape.geometry, Geometry::Rect(_)) {
             paint.anti_alias = false;
@@ -52,9 +57,8 @@ pub fn render_shape(canvas: &mut sk::Pixmap, state: State, shape: &Shape) -> Opt
         canvas.fill_path(&path, &paint, rule, ts, state.mask);
     }
 
-    if let Some(FixedStroke { paint, thickness, cap, join, dash, miter_limit }) =
-        &shape.stroke
-    {
+    if let Some(stroke) = &shape.stroke {
+        let FixedStroke { paint, thickness, cap, join, dash, miter_limit } = stroke;
         let width = thickness.to_pt_f32();
 
         // Don't draw zero-pt stroke.
@@ -64,10 +68,9 @@ pub fn render_shape(canvas: &mut sk::Pixmap, state: State, shape: &Shape) -> Opt
             let paint = paint::to_sk_paint(
                 paint,
                 state,
-                false,
                 &mut pixmap,
-                Some(shape),
-                matches!(paint, Paint::Gradient(_)),
+                ShapeOrText::Shape(shape),
+                StrokeOrFill::Stroke,
             );
             let stroke = sk::Stroke {
                 width,

@@ -13,7 +13,7 @@ use crate::foundations::{
 };
 use crate::layout::{Angle, Axes, Dir, Ratio};
 use crate::visualize::{
-    Color, ColorSpace, ProcessColorSpace, WeightedColor, resolve_color_space,
+    Color, ColorSpace, ProcessColorSpace, ShapeOrText, WeightedColor, resolve_color_space,
 };
 
 /// A color gradient.
@@ -1043,9 +1043,10 @@ impl Gradient {
 
     /// Returns the relative placement of this gradient, handling
     /// the special case of `auto`.
-    pub fn unwrap_relative(&self, on_text: bool) -> RelativeTo {
-        self.relative().unwrap_or_else(|| {
-            if on_text { RelativeTo::Parent } else { RelativeTo::Self_ }
+    pub fn unwrap_relative(&self, shape_or_text: ShapeOrText) -> RelativeTo {
+        self.relative().unwrap_or_else(|| match shape_or_text {
+            ShapeOrText::Shape(_) => RelativeTo::Self_,
+            ShapeOrText::Text => RelativeTo::Parent,
         })
     }
 

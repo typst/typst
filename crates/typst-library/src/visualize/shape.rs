@@ -1,6 +1,6 @@
 use crate::foundations::{Cast, Content, Smart, elem};
 use crate::layout::{Abs, Corners, Length, Point, Rect, Rel, Sides, Size, Sizing};
-use crate::visualize::{Curve, FixedStroke, Paint, Stroke};
+use crate::visualize::{Curve, FixedStroke, Paint, Stroke, StrokeOrFill};
 use kurbo::{PathEl, Shape as _};
 
 /// A rectangle with optional content.
@@ -343,11 +343,34 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// The bounding box of the shape,
-    /// optionally taking the stroke into account
+    /// The bounding box of the shape, optionally taking the stroke into
+    /// account.
     pub fn bbox(&self, include_stroke: bool) -> Rect {
         self.geometry
             .bbox(if include_stroke { self.stroke.as_ref() } else { None })
+    }
+
+    /// Computes the bounds required for gradients.
+    ///
+    /// This also handles a special case for rectangles, where negative
+    /// dimensions will mirror the applied gradient.
+    pub fn gradient_bounds(&self, stroke_or_fill: StrokeOrFill) -> (Point, Size) {
+        let bbox = self.bbox(stroke_or_fill.is_stroke());
+        let (mut offset, mut size) = (bbox.min, bbox.size());
+
+        // Special handling for rectangles (mirrors gradients for negative sizes)
+        if let Geometry::Rect(rect) = self.geometry {
+            if rect.x.signum() < 1.0 {
+                offset.x = bbox.max.x;
+                size.x *= -1.0;
+            }
+            if rect.y.signum() < 1.0 {
+                offset.y = bbox.max.y;
+                size.y *= -1.0;
+            }
+        }
+
+        (offset, size)
     }
 }
 
@@ -407,8 +430,8 @@ impl Geometry {
         }
     }
 
-    /// The bounding box of the geometry,
-    /// optionally taking the stroke width of the shape into account
+    /// The bounding box of the geometry, optionally taking the stroke width of
+    /// the shape into account.
     pub fn bbox(&self, stroke: Option<&FixedStroke>) -> Rect {
         match self {
             Self::Line(end) => {
