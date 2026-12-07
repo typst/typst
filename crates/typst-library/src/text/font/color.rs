@@ -24,20 +24,13 @@ use crate::visualize::{
 /// `glyph_frame`.
 pub fn should_outline(font: &FontInstance, glyph_id: GlyphId) -> bool {
     let instance = font.read();
-    !instance.outline_glyphs().is_empty()
-        && !instance.bitmap_strikes().select_bitmap(glyph_id, None).is_some_and(
-            |bitmap| {
-                matches!(
-                    bitmap.pixels(),
-                    read_fonts::model::glyph::bitmap::Pixels::Png(_)
-                )
-            },
-        )
-        && instance.color_glyphs().get(glyph_id).is_none()
-        && !instance
-            .tables()
-            .svg()
-            .is_ok_and(|svg| svg.glyph_data(glyph_id).is_some())
+    if instance.outline_glyphs().is_empty() {
+        return false;
+    }
+    let has_color = !instance.color_glyphs().is_empty()
+        || instance.tables().svg().is_ok()
+        || !instance.bitmap_strikes().is_empty();
+    !has_color || draw_glyph(font, glyph_id).is_none()
 }
 
 /// A frame that can draw a glyph.
@@ -101,8 +94,8 @@ impl GlyphFrameItem {
 pub fn glyph_frame(font: &FontInstance, glyph_id: GlyphId) -> Option<GlyphFrame> {
     let upem = Abs::pt(font.units_per_em());
 
-    if let Some(frame) = draw_glyph(font, upem, glyph_id) {
-        return Some(frame);
+    if let Some(item) = draw_glyph(font, glyph_id) {
+        return Some(GlyphFrame { upem, item });
     }
 
     // Generate a fallback tofu if the glyph couldn't be drawn, unless it is
@@ -113,28 +106,27 @@ pub fn glyph_frame(font: &FontInstance, glyph_id: GlyphId) -> Option<GlyphFrame>
     not_space.then(|| draw_fallback_tofu(font, upem, glyph_id))
 }
 
-/// Tries to draw a glyph.
-fn draw_glyph(font: &FontInstance, upem: Abs, glyph_id: GlyphId) -> Option<GlyphFrame> {
+/// Tries to draw a glyph, preferring COLR, then SVG, then bitmaps.
+#[comemo::memoize]
+fn draw_glyph(font: &FontInstance, glyph_id: GlyphId) -> Option<GlyphFrameItem> {
+    let upem = Abs::pt(font.units_per_em());
     let instance = font.read();
-    let kind = if let Some((raster, data)) = instance
-        .bitmap_strikes()
-        .select_bitmap(glyph_id, None)
-        .and_then(|bitmap| match bitmap.pixels() {
-            read_fonts::model::glyph::bitmap::Pixels::Png(data) => Some((bitmap, data)),
-            _ => None,
-        }) {
-        draw_raster_glyph(font, upem, raster, data)
-    } else if let Some(glyph) = instance.color_glyphs().get(glyph_id) {
+    let colr = || {
+        let glyph = instance.color_glyphs().get(glyph_id)?;
         draw_colr_glyph(font, glyph)
-    } else if let Some(data) =
-        instance.tables().svg().ok().and_then(|svg| svg.glyph_data(glyph_id))
-    {
-        draw_svg_glyph(data)
-    } else {
-        None
     };
-
-    kind.map(|kind| GlyphFrame { upem, item: kind })
+    let svg = || {
+        let svg = instance.tables().svg().ok()?;
+        draw_svg_glyph(svg.glyph_data(glyph_id)?)
+    };
+    let bitmap = || {
+        let raster = instance.bitmap_strikes().select_bitmap(glyph_id, None)?;
+        let read_fonts::model::glyph::bitmap::Pixels::Png(data) = raster.pixels() else {
+            return None;
+        };
+        draw_raster_glyph(font, upem, raster, data)
+    };
+    colr().or_else(svg).or_else(bitmap)
 }
 
 /// Draws a fallback tofu box with the advance width of the glyph.
@@ -162,11 +154,12 @@ fn draw_raster_glyph(
     let data = Bytes::new(data.to_vec());
     let image = Image::plain(RasterImage::plain(data, ExchangeFormat::Png).ok()?);
 
-    let scale = upem / raster.ppem() as f64;
-    let image_width = scale * image.width();
-    let image_height = scale * image.height();
+    let scale_x = upem / raster.ppem_x() as f64;
+    let scale_y = upem / raster.ppem_y() as f64;
+    let image_width = scale_x * image.width();
+    let image_height = scale_y * image.height();
 
-    let x_offset = scale * raster.inner_x_bearing() as f64;
+    let mut x_offset = scale_x * raster.inner_x_bearing() as f64;
     let y = match raster.origin() {
         read_fonts::model::glyph::bitmap::Origin::TopLeft => {
             raster.inner_y_bearing() as f64 - raster.height() as f64
@@ -175,16 +168,19 @@ fn draw_raster_glyph(
             raster.inner_y_bearing() as f64
         }
     };
-    let mut y_offset = scale * y;
+    let mut y_offset = scale_y * y;
     // Apple Color emoji doesn't provide offset information (or at least
     // not in a way read-fonts understands), so we artificially shift their
     // baseline to make it look good.
     if font.info().family.to_lowercase() == "apple color emoji" {
         // This factor is taken from krilla.
         y_offset -= 0.125 * upem;
+    } else {
+        x_offset += Abs::pt(raster.x_bearing() as f64);
+        y_offset += Abs::pt(raster.y_bearing() as f64);
     }
 
-    let position = Point::new(-x_offset, -(image_height + y_offset));
+    let position = Point::new(x_offset, -(image_height + y_offset));
     let size = Size::new(image_width, image_height);
     Some(GlyphFrameItem::Image(position, image, size))
 }
