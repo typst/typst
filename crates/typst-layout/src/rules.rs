@@ -408,14 +408,48 @@ const QUOTE_RULE: ShowFn<QuoteElem> = |elem, _, styles| {
 const FOOTNOTE_RULE: ShowFn<FootnoteElem> = |elem, engine, styles| {
     // The footnote number that links to the footnote entry.
     let link = elem.realize(engine, styles)?;
-    let sup = SuperElem::new(link).pack().spanned(elem.span());
+
+    // Like the entry's mark, the marker in the running text goes into a box of
+    // a fixed width. Otherwise its width feeds back into the line breaking of
+    // the paragraph it sits in, and with it into whether the footnote still
+    // fits on the page — which, with a per-page reset, changes the number
+    // again. See typst/typst#7291.
+    //
+    // The mark is aligned to the start of the box so that it stays attached to
+    // the word it belongs to; the reserved space trails it.
+    let sup = BoxElem::new()
+        .with_width(Sizing::Rel(Rel::new(Ratio::zero(), Em::new(1.0).into())))
+        .with_body(Some(
+            AlignElem::new(SuperElem::new(link).pack().spanned(elem.span()))
+                .with_alignment(Alignment::START)
+                .pack(),
+        ))
+        .pack();
+
     Ok(HElem::hole().clone() + PdfMarkerTag::Label(sup))
 };
 
 const FOOTNOTE_ENTRY_RULE: ShowFn<FootnoteEntry> = |elem, engine, styles| {
     let number_gap = Em::new(0.05);
     let (sup, body) = elem.realize(engine, styles)?;
-    let prefix = PdfMarkerTag::Label(sup);
+
+    // The mark goes into a box of a fixed width, centered, like LaTeX's
+    // `\hb@xt@1.8em{\hss\@makefnmark}`. This keeps the entry's line breaking —
+    // and with it the entry's height — independent of how wide the mark is.
+    //
+    // Without it, a footnote at the very end of a page can oscillate between
+    // two layouts: a wider number makes the entry too tall to fit, so the
+    // footnote moves to the next page, where a per-page reset renumbers it
+    // (making it narrower), so it fits again, and so on. See typst/typst#7291.
+    let prefix = BoxElem::new()
+        .with_width(Sizing::Rel(Rel::new(Ratio::zero(), Em::new(1.8).into())))
+        .with_body(Some(
+            AlignElem::new(PdfMarkerTag::Label(sup))
+                .with_alignment(Alignment::CENTER)
+                .pack(),
+        ))
+        .pack();
+
     Ok(Content::sequence([
         HElem::new(elem.indent.get(styles).into()).pack(),
         prefix,
