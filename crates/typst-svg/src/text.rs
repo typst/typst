@@ -1,11 +1,11 @@
 use ecow::EcoString;
 use ttf_parser::GlyphId;
-use typst_library::layout::{Abs, Ratio, Size, Transform};
+use typst_library::layout::{Abs, Ratio, Transform};
 use typst_library::text::TextItem;
 use typst_library::text::color::{
     GlyphFrame, GlyphFrameItem, glyph_frame, should_outline,
 };
-use typst_library::visualize::{FillRule, Paint, RelativeTo};
+use typst_library::visualize::{FillRule, ShapeOrText, StrokeOrFill};
 
 use crate::path::SvgPathBuilder;
 use crate::write::{SvgElem, SvgIdRef, SvgTransform};
@@ -73,9 +73,7 @@ impl SVGRenderer<'_> {
             });
 
             if path.is_some() {
-                self.render_path_glyph(
-                    svg, state, text, glyph_id, x_offset, y_offset, id,
-                );
+                self.render_path_glyph(svg, state, text, x_offset, y_offset, id);
             }
         } else {
             // Image glyphs apply a `scale` at use site, since colr, svg-, and
@@ -113,13 +111,11 @@ impl SVGRenderer<'_> {
     }
 
     /// Render a pre-scaled path glyph defined by an outline.
-    #[expect(clippy::too_many_arguments)]
     fn render_path_glyph(
         &mut self,
         svg: &mut SvgElem,
         state: &State,
         text: &TextItem,
-        glyph_id: GlyphId,
         x_offset: Abs,
         y_offset: Abs,
         id: DedupId,
@@ -128,58 +124,32 @@ impl SVGRenderer<'_> {
         // strokes and fills with gradients and tilings.
         let state = state.pre_concat(Transform::translate(x_offset, y_offset));
 
-        let Some(glyph_size) = text.font.ttf().glyph_bounding_box(glyph_id) else {
-            // This shouldn't happen, because the glyph has been successfully
-            // outlined to create the path.
-            return;
-        };
-
-        let aspect_ratio = Size::new(
-            Abs::pt(glyph_size.width() as f64),
-            Abs::pt(glyph_size.height() as f64),
-        )
-        .aspect_ratio();
-
         let mut use_ = svg.elem("use");
         use_.attr("xlink:href", SvgIdRef(id))
             .attr("x", x_offset.to_pt())
             .attr("y", y_offset.to_pt());
 
+        let (aspect_ratio, transform) = self.paint_transform(
+            &state,
+            &text.fill,
+            ShapeOrText::Text,
+            StrokeOrFill::Fill,
+        );
         self.write_fill(
             &mut use_,
             &text.fill,
             FillRule::default(),
             aspect_ratio,
-            self.text_paint_transform(&state, &text.fill),
+            transform,
         );
         if let Some(stroke) = &text.stroke {
-            self.write_stroke(
-                &mut use_,
-                stroke,
-                aspect_ratio,
-                self.text_paint_transform(&state, &stroke.paint),
+            let (aspect_ratio, transform) = self.paint_transform(
+                &state,
+                &stroke.paint,
+                ShapeOrText::Text,
+                StrokeOrFill::Stroke,
             );
-        }
-    }
-
-    fn text_paint_transform(&self, state: &State, paint: &Paint) -> Transform {
-        match paint {
-            Paint::Solid(_) => Transform::identity(),
-            Paint::Gradient(gradient) => match gradient.unwrap_relative(true) {
-                RelativeTo::Self_ => Transform::identity(),
-                RelativeTo::Parent => {
-                    let size = state.parent_gradient_size();
-                    Transform::scale(
-                        Ratio::new(size.x.to_pt()),
-                        Ratio::new(size.y.to_pt()),
-                    )
-                    .post_concat(state.transform.invert().unwrap())
-                }
-            },
-            Paint::Tiling(tiling) => match tiling.unwrap_relative(true) {
-                RelativeTo::Self_ => Transform::identity(),
-                RelativeTo::Parent => state.transform.invert().unwrap(),
-            },
+            self.write_stroke(&mut use_, stroke, aspect_ratio, transform);
         }
     }
 

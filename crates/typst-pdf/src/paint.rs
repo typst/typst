@@ -12,10 +12,11 @@ use krilla::paint::{
 use krilla::surface::Surface;
 use typst_library::diag::SourceResult;
 use typst_library::foundations::Smart;
-use typst_library::layout::{Abs, Angle, Point, Quadrant, Ratio, Sides, Size, Transform};
+use typst_library::layout::{Abs, Angle, Quadrant, Ratio, Sides, Transform};
 use typst_library::visualize::{
-    Color, ColorSpace, DashPattern, FillRule, FixedStroke, Geometry, Gradient, Paint,
-    ProcessColor, ProcessColorSpace, RelativeTo, Shape, SpotColor, Tiling, WeightedColor,
+    Color, ColorSpace, DashPattern, FillRule, FixedStroke, Gradient, Paint, ProcessColor,
+    ProcessColorSpace, RelativeTo, ShapeOrText, SpotColor, StrokeOrFill, Tiling,
+    WeightedColor,
 };
 use typst_utils::Numeric;
 
@@ -31,11 +32,10 @@ pub(crate) fn convert_fill(
     surface: &mut Surface,
     paint_: &Paint,
     fill_rule_: FillRule,
-    on_text: bool,
-    shape: Option<&Shape>,
+    shape_or_text: ShapeOrText,
 ) -> SourceResult<Fill> {
     let (paint, opacity) =
-        convert_paint(gc, state, surface, paint_, on_text, shape, false)?;
+        convert_paint(gc, state, surface, paint_, shape_or_text, StrokeOrFill::Fill)?;
 
     Ok(Fill {
         paint,
@@ -49,11 +49,16 @@ pub(crate) fn convert_stroke(
     state: &State,
     surface: &mut Surface,
     stroke: &FixedStroke,
-    on_text: bool,
-    shape: Option<&Shape>,
+    shape_or_text: ShapeOrText,
 ) -> SourceResult<Stroke> {
-    let (paint, opacity) =
-        convert_paint(gc, state, surface, &stroke.paint, on_text, shape, true)?;
+    let (paint, opacity) = convert_paint(
+        gc,
+        state,
+        surface,
+        &stroke.paint,
+        shape_or_text,
+        StrokeOrFill::Stroke,
+    )?;
 
     Ok(Stroke {
         paint,
@@ -71,36 +76,18 @@ fn convert_paint(
     state: &State,
     surface: &mut Surface,
     paint: &Paint,
-    on_text: bool,
-    shape: Option<&Shape>,
-    include_stroke_in_bbox: bool,
+    shape_or_text: ShapeOrText,
+    stroke_or_fill: StrokeOrFill,
 ) -> SourceResult<(krilla::paint::Paint, u8)> {
-    let (offset, size) = if let Some(s) = shape {
-        let bbox = s.bbox(include_stroke_in_bbox);
-        let (mut offset, mut size) = (bbox.min, bbox.size());
-        // Special handling for rectangles (mirrors gradients for negative sizes)
-        if let Geometry::Rect(rect) = s.geometry {
-            if rect.x.signum() < 1.0 {
-                offset.x += size.x;
-                size.x *= -1.0;
-            }
-            if rect.y.signum() < 1.0 {
-                offset.y += size.y;
-                size.y *= -1.0;
-            }
-        }
-        (offset, size)
-    } else {
-        (Point::zero(), Size::zero())
-    };
-
     match paint {
         Paint::Solid(c) => {
             let (c, a) = convert_solid(c);
             Ok((c.into(), a))
         }
-        Paint::Gradient(g) => Ok(convert_gradient(state, g, on_text, size, offset)),
-        Paint::Tiling(p) => convert_pattern(gc, state, surface, p, on_text),
+        Paint::Gradient(g) => {
+            Ok(convert_gradient(state, g, shape_or_text, stroke_or_fill))
+        }
+        Paint::Tiling(p) => convert_tiling(gc, state, surface, p, shape_or_text),
     }
 }
 
@@ -155,25 +142,29 @@ fn convert_spot(color: &SpotColor) -> separation::Color {
     )
 }
 
-fn convert_pattern(
+fn convert_tiling(
     gc: &mut GlobalContext,
     state: &State,
     surface: &mut Surface,
-    pattern: &Tiling,
-    on_text: bool,
+    tiling: &Tiling,
+    shape_or_text: ShapeOrText,
 ) -> SourceResult<(krilla::paint::Paint, u8)> {
-    let transform = correct_transform(state, pattern.unwrap_relative(on_text))
-        .pre_concat(pattern.transform());
+    let relative = tiling.unwrap_relative(shape_or_text);
+    let base_transform = match relative {
+        RelativeTo::Self_ => Transform::identity(),
+        RelativeTo::Parent => parent_transform(state),
+    };
+    let transform = base_transform.pre_concat(tiling.transform());
 
     let mut stream_builder = surface.stream_builder();
     let mut surface = stream_builder.surface();
-    tags::tiling(gc, &mut surface, pattern.size(), |gc, surface| {
-        let mut fc = FrameContext::new(None, pattern.frame().size());
+    tags::tiling(gc, &mut surface, tiling.size(), |gc, surface| {
+        let mut fc = FrameContext::new(None, tiling.frame().size());
         handle_frame(
             gc,
             &mut fc,
             surface,
-            pattern.frame(),
+            tiling.frame(),
             Sides::splat(Abs::zero()),
             None,
         )
@@ -183,8 +174,8 @@ fn convert_pattern(
     let pattern = Pattern {
         stream,
         transform: transform.to_krilla(),
-        width: (pattern.size().x + pattern.spacing().x).to_pt_f32(),
-        height: (pattern.size().y + pattern.spacing().y).to_pt_f32(),
+        width: (tiling.size().x + tiling.spacing().x).to_pt_f32(),
+        height: (tiling.size().y + tiling.spacing().y).to_pt_f32(),
     };
 
     Ok((pattern.into(), 255))
@@ -193,25 +184,31 @@ fn convert_pattern(
 fn convert_gradient(
     state: &State,
     gradient: &Gradient,
-    on_text: bool,
-    size: Size,
-    offset: Point,
+    shape_or_text: ShapeOrText,
+    stroke_or_fill: StrokeOrFill,
 ) -> (krilla::paint::Paint, u8) {
-    let (mut size, offset) = match gradient.unwrap_relative(on_text) {
-        RelativeTo::Self_ => (size, offset),
-        RelativeTo::Parent => (state.container_size(), Point::zero()),
+    let relative = gradient.unwrap_relative(shape_or_text);
+    let (base_transform, size) = match relative {
+        RelativeTo::Self_ => {
+            let (offset, size) = match shape_or_text {
+                ShapeOrText::Shape(shape) => shape.gradient_bounds(stroke_or_fill),
+                ShapeOrText::Text => {
+                    unreachable!("gradients on text must be parent relative")
+                }
+            };
+            (offset.to_transform(), size)
+        }
+        RelativeTo::Parent => (parent_transform(state), state.container_size()),
     };
 
-    // A zero dimension would produce a singular gradient matrix.
-    if size.x.is_zero() {
-        size.x = Abs::pt(1.0);
-    }
-    if size.y.is_zero() {
-        size.y = Abs::pt(1.0);
-    }
+    // Handle zero sized dimensions.
+    let size = size.map(|val| if val.is_zero() { Abs::pt(1.0) } else { val });
+
+    // Linear and radial gradient coordinates are normalized, so stretch them to
+    // the size of the bounding box.
+    let scale = Transform::scale(Ratio::new(size.x.to_pt()), Ratio::new(size.y.to_pt()));
 
     let angle = gradient.angle().unwrap_or_else(Angle::zero);
-    let base_transform = correct_transform(state, gradient.unwrap_relative(on_text));
     let stops = convert_gradient_stops(gradient);
     match &gradient {
         Gradient::Linear(_) => {
@@ -235,14 +232,7 @@ fn convert_gradient(
                 y1,
                 x2,
                 y2,
-                // x and y coordinates are normalized, so need to scale by the size.
-                transform: base_transform
-                    .pre_concat(Transform::translate(offset.x, offset.y))
-                    .pre_concat(Transform::scale(
-                        Ratio::new(size.x.to_pt()),
-                        Ratio::new(size.y.to_pt()),
-                    ))
-                    .to_krilla(),
+                transform: base_transform.pre_concat(scale).to_krilla(),
                 spread_method: SpreadMethod::Pad,
                 stops,
                 anti_alias: gradient.anti_alias(),
@@ -258,13 +248,7 @@ fn convert_gradient(
                 cx: radial.center.x.get_f32(),
                 cy: radial.center.y.get_f32(),
                 cr: radial.radius.get_f32(),
-                transform: base_transform
-                    .pre_concat(Transform::translate(offset.x, offset.y))
-                    .pre_concat(Transform::scale(
-                        Ratio::new(size.x.to_pt()),
-                        Ratio::new(size.y.to_pt()),
-                    ))
-                    .to_krilla(),
+                transform: base_transform.pre_concat(scale).to_krilla(),
                 spread_method: SpreadMethod::Pad,
                 stops,
                 anti_alias: gradient.anti_alias(),
@@ -278,8 +262,7 @@ fn convert_gradient(
             let cy = conic.center.y.of(size.y);
             let actual_transform = base_transform
                 // Adjust for the angle.
-                .pre_concat(Transform::rotate_at(angle + Angle::rad(PI), cx, cy))
-                .pre_concat(Transform::translate(offset.x, offset.y));
+                .pre_concat(Transform::rotate_at(angle + Angle::rad(PI), cx, cy));
 
             let sweep = SweepGradient {
                 cx: cx.to_pt_f32(),
@@ -405,19 +388,11 @@ fn convert_dash(dash: &DashPattern<Abs, Abs>) -> StrokeDash {
     }
 }
 
-fn correct_transform(state: &State, relative: RelativeTo) -> Transform {
-    // In krilla, if we have a shape with a transform and a complex paint,
-    // then the paint will inherit the transform of the shape.
-    match relative {
-        // Because of the above, we don't need to apply an additional transform here.
-        RelativeTo::Self_ => Transform::identity(),
-        // Because of the above, we need to first reverse the transform that will be
-        // applied from the shape, and then re-apply the transform that is used for
-        // the next parent container.
-        RelativeTo::Parent => state
-            .transform()
-            .invert()
-            .unwrap()
-            .pre_concat(state.container_transform()),
-    }
+/// In krilla, if we have a shape with a transform and a complex paint,
+/// then the paint will inherit the transform of the shape. So we need to first
+/// reverse the transform that will be applied from the shape, and then re-apply
+/// the transform that is used for the next parent container.
+fn parent_transform(state: &State) -> Transform {
+    let reset = state.transform().invert().unwrap();
+    reset.pre_concat(state.container_transform())
 }
