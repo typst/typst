@@ -479,11 +479,17 @@
 #set text(fill: gradient.conic(red, blue, angle: 45deg))
 #lorem(30)
 
---- gradient-text-bad-relative eval ---
+--- gradient-text-bad-relative-fill eval ---
 // Make sure they don't work when `relative: "self"`.
 // Hint: 17-61 make sure to set `relative: auto` on your text fill
 // Error: 17-61 gradients and tilings on text must be relative to the parent
 #set text(fill: gradient.linear(red, blue, relative: "self"))
+
+--- gradient-text-bad-relative-stroke eval ---
+// Make sure they don't work when `relative: "self"`.
+// Hint: 19-63 make sure to set `relative: auto` on your text stroke
+// Error: 19-63 gradients and tilings on text must be relative to the parent
+#set text(stroke: gradient.linear(red, blue, relative: "self"))
 
 --- gradient-text-global paged ---
 // Test that gradient fills on text work for globally defined gradients.
@@ -521,6 +527,18 @@ Hello, #box[World]!
 Hello #underline[World]! \
 Hello #overline[World]! \
 Hello #strike[World]! \
+
+--- gradient-text-container-negative-dimensions paged ---
+#pad(
+  top: 10pt,
+  left: 20pt,
+  box(
+    width: -20pt,
+    height: -10pt,
+    fill: gradient.linear(red, blue),
+    text(fill: gradient.linear(red, blue), size: 8pt)[abc],
+  )
+)
 
 --- gradient-transformed paged ---
 // Test whether gradients work well when they are contained within a transform.
