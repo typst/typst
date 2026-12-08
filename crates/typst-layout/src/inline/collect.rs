@@ -7,8 +7,8 @@ use typst_library::layout::{
 use typst_library::model::{LinkElem, LinkMarker, Linkage};
 use typst_library::routines::Pair;
 use typst_library::text::{
-    Decoration, LinebreakElem, OverlineElem, SmartQuoteElem, SmartQuoter, SmartQuotes,
-    SpaceElem, StrikeElem, TextElem, UnderlineElem, is_default_ignorable,
+    DecoMarker, Decoration, LinebreakElem, SmartQuoteElem, SmartQuoter, SmartQuotes,
+    SpaceElem, TextElem, is_default_ignorable,
 };
 use typst_syntax::Span;
 use typst_utils::Numeric;
@@ -327,9 +327,7 @@ pub fn collect<'e, 'a: 'e>(
                     // We assume these elements only add a single decoration
                     // each, thus allowing us to only take the last one, as
                     // indicated by their show rules.
-                    } else if (content.is::<UnderlineElem>()
-                        || content.is::<OverlineElem>()
-                        || content.is::<StrikeElem>())
+                    } else if let Some(deco_marker) = content.to_packed::<DecoMarker>()
                         && !styles.get(HideElem::hidden)
                     {
                         // TODO: maybe check for any changes to Deco...
@@ -338,18 +336,15 @@ pub fn collect<'e, 'a: 'e>(
                         let size = styles.resolve(TextElem::size);
                         let fill = styles.get_cloned(TextElem::fill);
                         let shift = styles.resolve(TextElem::baseline);
-                        // TODO: consider using arc to not clone? We also don't
-                        // really need to fold everything all the time... Maybe
-                        // use a method on those elements, or a marker element
-                        // of some sort.
-                        let last_deco =
-                            styles.get_cloned(TextElem::deco).into_iter().next_back();
-                        if let Some(deco) = last_deco
-                            && let Some(data) =
-                                deco::init_decos(&deco, &font, shift, size, &fill)
+                        if let Some(data) =
+                            deco::init_decos(&deco_marker.deco, &font, shift, size, &fill)
                         {
-                            let deco =
-                                event_arena.alloc(EventData::Deco(location, deco, data));
+                            let deco = event_arena.alloc(EventData::Deco(
+                                location,
+                                // TODO: consider using arc to not clone?
+                                deco_marker.deco.clone(),
+                                data,
+                            ));
 
                             collector.push_event(Event::Start(deco));
                             events.active.push(deco);

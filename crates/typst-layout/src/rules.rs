@@ -24,10 +24,10 @@ use typst_library::model::{
     TableCell, TableElem, TermsElem, TitleElem, Works,
 };
 use typst_library::text::{
-    DecoLine, Decoration, HighlightElem, ItalicToggle, LinebreakElem, LocalName,
-    OverlineElem, RawElem, RawLine, ScriptKind, ShiftSettings, Smallcaps, SmallcapsElem,
-    SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem,
-    TextSize, UnderlineElem, WeightDelta,
+    DecoLine, DecoMarker, Decoration, HighlightElem, ItalicToggle, LinebreakElem,
+    LocalName, OverlineElem, RawElem, RawLine, ScriptKind, ShiftSettings, Smallcaps,
+    SmallcapsElem, SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem,
+    SuperElem, TextElem, TextSize, UnderlineElem, WeightDelta,
 };
 use typst_library::visualize::{
     CircleElem, CurveElem, EllipseElem, ImageElem, LineElem, PolygonElem, RectElem,
@@ -69,6 +69,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     // Text.
     rules.register(Paged, SUB_RULE);
     rules.register(Paged, SUPER_RULE);
+    rules.register(Paged, DECO_MARKER_RULE);
     rules.register(Paged, UNDERLINE_RULE);
     rules.register(Paged, OVERLINE_RULE);
     rules.register(Paged, STRIKE_RULE);
@@ -591,10 +592,14 @@ fn show_script(
     ))
 }
 
+const DECO_MARKER_RULE: ShowFn<DecoMarker> = |elem, _, _| Ok(elem.body.clone());
+
 const UNDERLINE_RULE: ShowFn<UnderlineElem> = |elem, _, styles| {
-    Ok(elem.body.clone().set(
-        TextElem::deco,
-        smallvec![Decoration {
+    let span = elem.span();
+    let body = elem.body.clone();
+    Ok(DecoMarker::new(
+        body,
+        Decoration {
             line: DecoLine::Underline {
                 stroke: elem.stroke.resolve(styles).unwrap_or_default(),
                 offset: elem.offset.resolve(styles),
@@ -602,14 +607,18 @@ const UNDERLINE_RULE: ShowFn<UnderlineElem> = |elem, _, styles| {
                 background: elem.background.get(styles),
             },
             extent: elem.extent.resolve(styles),
-        }],
-    ))
+        },
+    )
+    .pack()
+    .spanned(span))
 };
 
 const OVERLINE_RULE: ShowFn<OverlineElem> = |elem, _, styles| {
-    Ok(elem.body.clone().set(
-        TextElem::deco,
-        smallvec![Decoration {
+    let span = elem.span();
+    let body = elem.body.clone();
+    Ok(DecoMarker::new(
+        body,
+        Decoration {
             line: DecoLine::Overline {
                 stroke: elem.stroke.resolve(styles).unwrap_or_default(),
                 offset: elem.offset.resolve(styles),
@@ -617,14 +626,18 @@ const OVERLINE_RULE: ShowFn<OverlineElem> = |elem, _, styles| {
                 background: elem.background.get(styles),
             },
             extent: elem.extent.resolve(styles),
-        }],
-    ))
+        },
+    )
+    .pack()
+    .spanned(span))
 };
 
 const STRIKE_RULE: ShowFn<StrikeElem> = |elem, _, styles| {
-    Ok(elem.body.clone().set(
-        TextElem::deco,
-        smallvec![Decoration {
+    let span = elem.span();
+    let body = elem.body.clone();
+    Ok(DecoMarker::new(
+        body,
+        Decoration {
             // Note that we do not support evade option for strikethrough.
             line: DecoLine::Strikethrough {
                 stroke: elem.stroke.resolve(styles).unwrap_or_default(),
@@ -632,14 +645,18 @@ const STRIKE_RULE: ShowFn<StrikeElem> = |elem, _, styles| {
                 background: elem.background.get(styles),
             },
             extent: elem.extent.resolve(styles),
-        }],
-    ))
+        },
+    )
+    .pack()
+    .spanned(span))
 };
 
 const HIGHLIGHT_RULE: ShowFn<HighlightElem> = |elem, _, styles| {
-    Ok(elem.body.clone().set(
-        TextElem::deco,
-        smallvec![Decoration {
+    let span = elem.span();
+    let body = elem.body.clone();
+    Ok(DecoMarker::new(
+        body,
+        Decoration {
             line: DecoLine::Highlight {
                 fill: elem.fill.get_cloned(styles),
                 stroke: elem
@@ -652,8 +669,10 @@ const HIGHLIGHT_RULE: ShowFn<HighlightElem> = |elem, _, styles| {
                 radius: elem.radius.resolve(styles).unwrap_or_default(),
             },
             extent: elem.extent.resolve(styles),
-        }],
-    ))
+        },
+    )
+    .pack()
+    .spanned(span))
 };
 
 const SMALLCAPS_RULE: ShowFn<SmallcapsElem> = |elem, _, styles| {

@@ -8,7 +8,9 @@ use typst_library::layout::{
     Abs, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point, Transform,
 };
 use typst_library::model::ParLineMarker;
-use typst_library::text::{Decoration, FontInstance, Lang, TextElem, families, variant};
+use typst_library::text::{
+    Decoration, FontInstance, Lang, LocatedDeco, TextElem, families, variant,
+};
 use typst_utils::Numeric;
 
 use super::*;
@@ -628,7 +630,7 @@ pub fn commit<'l>(
         .iter()
         .flat_map(|deco| {
             deco::init_decos(
-                deco,
+                &deco.deco,
                 &p.config.font,
                 p.config.shift,
                 p.config.font_size,
@@ -672,8 +674,6 @@ pub fn commit<'l>(
                     &p.spans,
                     justification_ratio,
                     extra_justification,
-                    &mut decos,
-                    offset,
                 );
                 let frame_pos = Point::with_x(offset);
                 for (_, data, intersections) in &mut decos {
@@ -753,7 +753,7 @@ pub fn commit<'l>(
 fn build_output<'a>(
     p: &Preparation<'_>,
     active_events: &mut Vec<&'a EventData>,
-    decos: Vec<(&Decoration, DecoData, Vec<Abs>)>,
+    decos: Vec<(&LocatedDeco, DecoData, Vec<Abs>)>,
     offset: Abs,
     remaining: Abs,
     top: Abs,
@@ -918,7 +918,15 @@ fn build_output<'a>(
     }
 
     for (deco, data, intersections) in decos {
-        deco::deco_draw(Point::zero(), offset, output, top, deco, &data, intersections);
+        deco::deco_draw(
+            Point::zero(),
+            offset,
+            output,
+            top,
+            &deco.deco,
+            &data,
+            intersections,
+        );
     }
 
     // Construct unfinished event-related frames (up to the latest spanned item).

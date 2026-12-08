@@ -1,6 +1,13 @@
-use crate::foundations::{Content, Smart, elem};
+use smallvec::smallvec;
+
+use crate::diag::{SourceResult, bail};
+use crate::engine::Engine;
+use crate::foundations::{
+    Args, Construct, Content, Packed, ShowSet, Smart, StyleChain, Styles, elem,
+};
+use crate::introspection::Location;
 use crate::layout::{Abs, Corners, Length, Rel, Sides};
-use crate::text::{BottomEdge, BottomEdgeMetric, TopEdge, TopEdgeMetric};
+use crate::text::{BottomEdge, BottomEdgeMetric, TextElem, TopEdge, TopEdgeMetric};
 use crate::visualize::{Color, FixedStroke, Paint, Stroke};
 
 /// Underlines text.
@@ -279,6 +286,52 @@ pub struct HighlightElem {
     /// The content that should be highlighted.
     #[required]
     pub body: Content,
+}
+
+/// A [`Decoration`] created by a [`DecoMarker`] at a specific location. Used to
+/// associate styles with end tags' locations.
+#[derive(Debug, Clone, PartialEq, Hash)]
+pub struct LocatedDeco {
+    /// The location of the [`DecoMarker`] that generated this decoration.
+    pub origin: Location,
+    /// The decoration data.
+    pub deco: Decoration,
+}
+
+impl LocatedDeco {
+    /// Create a new located decoration.
+    pub fn new(origin: Location, deco: Decoration) -> Self {
+        Self { origin, deco }
+    }
+}
+
+#[elem(Tagged, Construct, ShowSet)]
+pub struct DecoMarker {
+    /// The content to display in place of the decoration marker. The decoration
+    /// will be applied to it.
+    #[internal]
+    #[required]
+    pub body: Content,
+
+    /// The decoration to apply to the body.
+    #[internal]
+    #[required]
+    pub deco: Decoration,
+}
+
+impl Construct for DecoMarker {
+    fn construct(_: &mut Engine, args: &mut Args) -> SourceResult<Content> {
+        bail!(args.span, "cannot be constructed manually");
+    }
+}
+
+impl ShowSet for Packed<DecoMarker> {
+    fn show_set(&self, _: StyleChain) -> Styles {
+        let mut out = Styles::new();
+        let deco = LocatedDeco::new(self.location().unwrap(), self.deco.clone());
+        out.set(TextElem::deco, smallvec![deco]);
+        out
+    }
 }
 
 /// A text decoration.
