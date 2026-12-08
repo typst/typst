@@ -111,7 +111,7 @@ impl PaintSampler for TextTilingSampler<'_> {
     /// Samples a single point in a glyph.
     fn sample(self, (x, y): (u32, u32)) -> sk::PremultipliedColorU8 {
         // Compute the point in the tilings's coordinate space.
-        let mut point = sk::Point { x: x as f32, y: y as f32 };
+        let mut point = sk::Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
         self.inverse_transform.map_point(&mut point);
 
         let x = (point.x * self.pixel_per_pt).rem_euclid(self.size.x).floor() as u32;
