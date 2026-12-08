@@ -11,9 +11,7 @@ use ttf_parser::gsub::SubstitutionSubtable;
 use typst_library::World;
 use typst_library::engine::Engine;
 use typst_library::foundations::{Regex, Smart, StyleChain};
-use typst_library::layout::{
-    Abs, Dir, Em, Frame, FrameItem, Point, Rel, Size, Transform,
-};
+use typst_library::layout::{Abs, Dir, Em, Frame, FrameItem, Point, Rel, Size};
 use typst_library::model::{JustificationLimits, ParElem};
 use typst_library::text::{
     FontFamily, FontInstance, FontVariant, FontVariations, Glyph, Lang, Region,
@@ -24,8 +22,7 @@ use typst_utils::{Numeric, SliceExt};
 use unicode_bidi::{BidiInfo, Level as BidiLevel};
 use unicode_script::{Script, UnicodeScript};
 
-use super::{Item, Range, SpanMapper, decorate};
-use crate::inline::deco::{self, DecoData};
+use super::{Item, Range, SpanMapper};
 use crate::modifiers::FrameModifyText;
 
 const SHY: char = '\u{ad}';
@@ -332,8 +329,6 @@ impl<'a> ShapedText<'a> {
         spans: &SpanMapper,
         justification_ratio: f64,
         extra_justification: Abs,
-        par_decos: &mut [(&typst_library::text::Decoration, DecoData, Vec<Abs>)],
-        par_x: Abs,
     ) -> Frame {
         let (top, bottom) = self.measure(engine);
         let size = Size::new(self.width(), top + bottom);
@@ -344,7 +339,6 @@ impl<'a> ShapedText<'a> {
 
         let size = self.styles.resolve(TextElem::size);
         let shift = self.styles.resolve(TextElem::baseline);
-        let decos = self.styles.get_cloned(TextElem::deco);
         let fill = self.styles.get_ref(TextElem::fill);
         let stroke = self.styles.resolve(TextElem::stroke);
         let span_offset = self.styles.get(TextElem::span_offset);
