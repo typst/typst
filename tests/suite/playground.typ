@@ -13,6 +13,10 @@
   #box(scale(200%, reflow: true)[good])
 ]
 
+abc #strike[abc #underline[first paragraph
+
+second paragraph contents] ended1] ended2
+
 okay, now check #underline[this underline out gggg]. Also check out this #strike[strikethrough]!!!
 
 #v(1em)
