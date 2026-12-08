@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use base64::Engine;
 use ecow::{EcoString, eco_format};
-use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::font::{FontData, FontQuery, StandardFont};
+use hayro::hayro_interpret::{InterpreterSettings, RenderContent};
 use hayro_svg::{RenderCache, SvgRenderSettings};
 use image::ImageEncoder;
 use image::codecs::png::PngEncoder;
@@ -172,7 +172,7 @@ fn pdf_to_svg(pdf: &PdfImage) -> String {
         }),
         cmap_resolver: Arc::new(|_| None),
         warning_sink: Arc::new(|_| {}),
-        render_annotations: false,
+        render_content: RenderContent::PAGE,
     };
 
     let cache = RenderCache::new();

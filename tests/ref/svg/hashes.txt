@@ -670,7 +670,7 @@ f84a90a3c38898ed90253f356fd88fc7 image-decode-specify-format
 f0efdc4f903d354f49fc52ae6fbaff82 image-natural-dpi-sizing
 e2e9531be0c7c8805e6d178dd4ad8cfc image-pdf-base14-fonts
 a1d173f3647a1993e27aba41e7df301d image-pdf-basic
-3ec779eaf2a2c8226dbb5ba22dd38069 image-pdf-complex
+2b71a8cf4375c22cc01224f549355e05 image-pdf-complex
 9010f3bf27caef965a8fa82054d968d2 image-pdf-multiple-pages
 6d0be651e0c2a431806480976e947426 image-pixmap-luma8
 2880b102c6b76ae1fcf2691de5ce7832 image-pixmap-lumaa8
@@ -681,12 +681,16 @@ d7e747618f807797dfc14a5b8e095722 image-png
 38e2825888ec001ab03967a9e826313a image-sizing
 2245747605a5a367af3307269a6b6fb9 image-svg-auto-detection
 2dc50c9b4b068365275a73a2d7938c3d image-svg-complex
+a4e9babd64ca2dbd9918bbf0c033f7d6 image-svg-css-fill
 729298263697063e6b4e2284507e45f4 image-svg-foreign-object-inside-switch-svg1-1
 cacfda0d293e21b5d34407e9bd6e037b image-svg-foreign-object-inside-switch-svg2-0
 6b4a82bc71c8ff9f2ae9ac46173641a5 image-svg-foreign-object-warning
 820c430cc968099a09f5e4cba90add3a image-svg-linked-jpg1
 25605f669b104dd08db5ead2b4ce15e9 image-svg-linked-jpg2
 1d1897157b1d9014307a3f8120c1d72b image-svg-linked-many-formats
+eb8adbe4c6af2926e66f7acba7674a65 image-svg-nested-groups
+03cd7735e7c1f28d34afbc85d516f241 image-svg-nested-text
+23d0ac8feea59d5222c4d7af572dd416 image-svg-no-op-filter
 e3e6b9876c664f2a527e5d3bee737d16 image-svg-text
 20efe4b8b1ac04f3d087d89342059af7 image-svg-text-font
 53b7d3c57f978e2d64343f6da575c16c image-svg-variable-font
@@ -907,6 +911,7 @@ fcc8480dedb59c3ab269ebd72a6fe343 issue-8648-enum-gap
 7397002be5999c5a9bf5cea86a3fe3a9 issue-886-args-sink
 166b00a4035e3c9ed7deeb8d1480bd73 issue-8931-justify-trailing-tracking
 7873c87498111c77c1c1118683f36418 issue-9054-clipped-path-transform
+2d20a5f4191c52851f6f4acbcb96a5b8 issue-9075-pdf-image-identical-tiling-patterns
 9693e8d3687688b8ed78ae16ae815352 issue-color-mix-luma
 0aa72e608a14f9da0888c842ddfa42ab issue-columns-heading
 cab381623b5669d286f1d9f1f96996f9 issue-curve-in-sized-container

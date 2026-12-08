@@ -1,7 +1,8 @@
-use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::font::{FontData, FontQuery, StandardFont};
+use hayro::hayro_interpret::{InterpreterSettings, RenderContent};
 use hayro::vello_cpu::color::palette::css::TRANSPARENT;
-use hayro::{RenderCache, RenderSettings};
+use hayro::vello_cpu::peniko::ImageAlphaType;
+use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::imageops::FilterType;
 use image::{GenericImageView, Rgba};
 use std::sync::Arc;
@@ -143,21 +144,22 @@ fn build_pdf_texture(pdf: &PdfImage, w: u32, h: u32) -> Option<sk::Pixmap> {
         cmap_resolver: Arc::new(|_| None),
         warning_sink: Arc::new(|_| {}),
         // We want to render like it prints, so no annotations.
-        render_annotations: false,
-    };
-
-    let render_settings = RenderSettings {
-        x_scale: w as f32 / pdf.width(),
-        y_scale: h as f32 / pdf.height(),
-        width: Some(w as u16),
-        height: Some(h as u16),
-        bg_color: TRANSPARENT,
+        render_content: RenderContent::PAGE,
     };
 
     let cache = RenderCache::new();
-    let hayro_pix =
-        hayro::render(pdf.page(), &cache, &interpreter_settings, &render_settings);
+    let hayro_pix = hayro::render(
+        pdf.page(),
+        &cache,
+        &interpreter_settings,
+        &RenderSettings { hinting: false, ..Default::default() },
+        &PixmapSettings {
+            x_scale: w as f32 / pdf.width(),
+            y_scale: h as f32 / pdf.height(),
+            bg_color: TRANSPARENT,
+        },
+    );
 
-    let bytes: Vec<u8> = bytemuck::cast_vec(hayro_pix.take());
+    let bytes = hayro_pix.take_rgba8(ImageAlphaType::AlphaPremultiplied);
     sk::Pixmap::from_vec(bytes, IntSize::from_wh(w, h)?)
 }
