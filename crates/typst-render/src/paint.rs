@@ -56,7 +56,9 @@ impl PaintSampler for TextGradientSampler<'_> {
     /// Samples a single point in a glyph.
     fn sample(self, (x, y): (u32, u32)) -> sk::PremultipliedColorU8 {
         // Compute the point in the gradient's coordinate space.
-        let mut point = sk::Point { x: x as f32, y: y as f32 };
+        // Offset by 0.5, so our discrete positions are symmetrically
+        // distributed along the continuous sampling interval.
+        let mut point = sk::Point::from_xy(x as f32 + 0.5, y as f32 + 0.5);
         self.inverse_transform.map_point(&mut point);
 
         // Sample the gradient
@@ -132,11 +134,17 @@ pub fn to_sk_paint<'a>(
     /// Actual sampling of the gradient, cached for performance.
     #[comemo::memoize]
     fn cached(gradient: &Gradient, width: u32, height: u32) -> Arc<sk::Pixmap> {
-        let mut pixmap = sk::Pixmap::new(width.max(1), height.max(1)).unwrap();
+        let width = width.max(1);
+        let height = height.max(1);
+        let mut pixmap = sk::Pixmap::new(width, height).unwrap();
         for y in 0..height {
             for x in 0..width {
-                let color = gradient
-                    .sample_at((x as f32, y as f32), (width as f32, height as f32));
+                // Offset by 0.5, so our discrete positions are symmetrically
+                // distributed along the continuous sampling interval.
+                let color = gradient.sample_at(
+                    (x as f32 + 0.5, y as f32 + 0.5),
+                    (width as f32, height as f32),
+                );
 
                 pixmap.pixels_mut()[(y * width + x) as usize] =
                     to_sk_color(color.to_process()).premultiply().to_color_u8();
