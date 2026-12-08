@@ -1,3 +1,4 @@
+use smallvec::SmallVec;
 use typst_library::diag::warning;
 use typst_library::foundations::{Packed, Resolve};
 use typst_library::introspection::{Location, SplitLocator, Tag, TagElem};
@@ -7,8 +8,8 @@ use typst_library::layout::{
 use typst_library::model::{LinkElem, LinkMarker, Linkage};
 use typst_library::routines::Pair;
 use typst_library::text::{
-    DecoMarker, Decoration, LinebreakElem, SmartQuoteElem, SmartQuoter, SmartQuotes,
-    SpaceElem, TextElem, is_default_ignorable,
+    DecoMarker, Decoration, LinebreakElem, LocatedDeco, SmartQuoteElem, SmartQuoter,
+    SmartQuotes, SpaceElem, TextElem, is_default_ignorable,
 };
 use typst_syntax::Span;
 use typst_utils::Numeric;
@@ -204,6 +205,7 @@ pub fn collect<'e, 'a: 'e>(
 
     let mut events = EventCollectionState {
         shared_link: config.link.clone(),
+        shared_decos: config.decos.clone(),
         ..EventCollectionState::default()
     };
 
@@ -330,7 +332,6 @@ pub fn collect<'e, 'a: 'e>(
                     } else if let Some(deco_marker) = content.to_packed::<DecoMarker>()
                         && !styles.get(HideElem::hidden)
                     {
-                        // TODO: maybe check for any changes to Deco...
                         let location = elem.tag.location();
                         let font = retrieve_font(&engine.world, styles).1.unwrap();
                         let size = styles.resolve(TextElem::size);
@@ -348,6 +349,30 @@ pub fn collect<'e, 'a: 'e>(
 
                             collector.push_event(Event::Start(deco));
                             events.active.push(deco);
+
+                            // Structure of 'shared_decos':
+                            // `[
+                            //      outer par 1, outer par 2,
+                            //      | this par 1, this par 2
+                            // ]`
+                            // We basically search for position "|".
+                            if let Some(shared_pos) = events
+                                .shared_decos
+                                .iter()
+                                .position(|d| d.origin == location)
+                            {
+                                // Deco starts inside the paragraph, so don't
+                                // apply it separately unnecessarily, as we
+                                // already pushed an event for it.
+                                //
+                                // Use `swap_remove` for efficiency as,
+                                // logically, all decoration markers from this
+                                // point onwards should be in this paragraph, so
+                                // they will all be removed, and therefore
+                                // ordering doesn't matter from this index
+                                // onwards.
+                                events.shared_decos.swap_remove(shared_pos);
+                            }
                         }
                     }
                 }
@@ -367,15 +392,31 @@ pub fn collect<'e, 'a: 'e>(
                     // The link style is already reverted at the end tag, so we
                     // compare with the previous link style. If it changed,
                     // it means this tag was ending a link marker element.
-                    } else if let Some(prev_styles) = events.prev_styles
-                        && let Some(link) = prev_styles.get_ref(LinkElem::current)
-                        && link.origin == *location
-                        && !styles.get(HideElem::hidden)
-                    {
-                        // TODO: same logic for deco
-                        let link = event_arena.alloc(EventData::Link(link.clone()));
-                        events.initial.push(link);
-                        collector.push_event(Event::End(link));
+                    } else if let Some(prev_styles) = events.prev_styles {
+                        if let Some(link) = prev_styles.get_ref(LinkElem::current)
+                            && link.origin == *location
+                            && !styles.get(HideElem::hidden)
+                        {
+                            let link = event_arena.alloc(EventData::Link(link.clone()));
+                            events.initial.push(link);
+                            collector.push_event(Event::End(link));
+                        } else if let Some(prev_styles) = events.prev_styles
+                            // TODO(decos): maybe use some arcs to avoid
+                            // cloning...
+                            && let [.., deco] = &*prev_styles.get_cloned(TextElem::deco)
+                            && deco.origin == *location
+                            && !styles.get(HideElem::hidden)
+                            // TODO(decos): should decodata be per-line?
+                            && let Some(data) = deco::init_decos(&deco.deco, &config.font, config.shift, config.font_size, &config.fill)
+                        {
+                            let deco = event_arena.alloc(EventData::Deco(
+                                deco.origin,
+                                deco.deco.clone(),
+                                data,
+                            ));
+                            events.initial.push(deco);
+                            collector.push_event(Event::End(deco));
+                        }
                     }
 
                     // Push the end tag AFTER the end event, so the event pair
@@ -399,13 +440,37 @@ pub fn collect<'e, 'a: 'e>(
         collector.spans.push(len, child.span());
     }
 
-    // Render flow-level link, if the paragraph was not hidden.
-    if let Some(link) = events.shared_link
-        && !config.hidden
-    {
-        let link = event_arena.alloc(EventData::Link(link.clone()));
-        events.initial.push(link);
-        collector.push_event(Event::End(link));
+    if !config.hidden {
+        // Render flow-level link, if the paragraph was not hidden.
+        if let Some(link) = events.shared_link
+            && !config.hidden
+        {
+            let link = event_arena.alloc(EventData::Link(link.clone()));
+            events.initial.push(link);
+            collector.push_event(Event::End(link));
+        }
+
+        // Render decos from previous paragraphs, if the paragraph was not
+        // hidden.
+        for deco in events.shared_decos {
+            // TODO(decos): this uses deco information from the beginning of the
+            // paragraph...
+            if let Some(data) = deco::init_decos(
+                &deco.deco,
+                &config.font,
+                config.shift,
+                config.font_size,
+                &config.fill,
+            ) {
+                let deco = event_arena.alloc(EventData::Deco(
+                    deco.origin,
+                    deco.deco.clone(),
+                    data,
+                ));
+                events.initial.push(deco);
+                collector.push_event(Event::End(deco));
+            }
+        }
     }
 
     // Initial start events are pushed as unmatched end tags are found, so they
@@ -497,6 +562,9 @@ struct EventCollectionState<'c> {
     /// `None`), unless the whole paragraph is a `#link[...]`, in which case we
     /// must not apply it again.
     shared_link: Option<Arc<Linkage>>,
+    /// Decorations from previous paragraphs. Any decorations that end inside
+    /// this paragraph are removed from this array, similarly to links.
+    shared_decos: SmallVec<[LocatedDeco; 1]>,
     /// The styles active in the previously collected item. Used to detect
     /// changes in styles to generate events, such as links.
     prev_styles: Option<StyleChain<'c>>,

@@ -8,14 +8,11 @@ use typst_library::layout::{
     Abs, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point, Transform,
 };
 use typst_library::model::ParLineMarker;
-use typst_library::text::{
-    Decoration, FontInstance, Lang, LocatedDeco, TextElem, families, variant,
-};
+use typst_library::text::{Decoration, FontInstance, Lang, TextElem, families, variant};
 use typst_utils::Numeric;
 
 use super::*;
 use crate::inline::collect::EventData;
-use crate::inline::deco::DecoData;
 use crate::inline::linebreak::Trim;
 use crate::inline::shaping::{Adjustability, ShapedGlyph};
 use crate::modifiers::{
@@ -624,22 +621,6 @@ pub fn commit<'l>(
     // At the same time, produce decorations.
     let mut frames = vec![];
 
-    let mut decos: Vec<_> = p
-        .config
-        .decos
-        .iter()
-        .flat_map(|deco| {
-            deco::init_decos(
-                &deco.deco,
-                &p.config.font,
-                p.config.shift,
-                p.config.font_size,
-                &p.config.fill,
-            )
-            .map(|data| (deco, data, vec![]))
-        })
-        .collect();
-
     let mut frame_index = 0;
     for &(idx, ref item) in line.items.iter_indexed() {
         let mut push = |offset: &mut Abs, frame: Frame, idx: LogicalIndex| {
@@ -675,38 +656,9 @@ pub fn commit<'l>(
                     justification_ratio,
                     extra_justification,
                 );
-                let frame_pos = Point::with_x(offset);
-                for (_, data, intersections) in &mut decos {
-                    let line_y = frame.baseline() + data.offset;
-                    // TODO: Extend the lines outside the frame by some large enough margin.
-                    let line = kurbo::Line::new(
-                        kurbo::Point::new(0.0, line_y.to_raw()),
-                        kurbo::Point::new(width.to_raw(), line_y.to_raw()),
-                    );
-                    deco::deco_intersect_frames(
-                        &frame,
-                        line,
-                        intersections,
-                        Transform::translate_point(frame_pos),
-                    );
-                }
                 push(&mut offset, frame, idx);
             }
             Item::Frame(frame) => {
-                let frame_pos = Point::with_x(offset);
-                for (_, data, intersections) in &mut decos {
-                    let line_y = frame.baseline() + data.offset;
-                    let line = kurbo::Line::new(
-                        kurbo::Point::new(0.0, line_y.to_raw()),
-                        kurbo::Point::new(width.to_raw(), line_y.to_raw()),
-                    );
-                    deco::deco_intersect_frames(
-                        frame,
-                        line,
-                        intersections,
-                        Transform::translate_point(frame_pos),
-                    );
-                }
                 push(&mut offset, frame.clone(), idx);
             }
             Item::Tag(tag) => {
@@ -742,7 +694,7 @@ pub fn commit<'l>(
     // during introspection and thus things like counters.
     frames.sort_unstable_by_key(|(_, _, idx, _, _)| *idx);
 
-    build_output(p, active_events, decos, offset, remaining, top, frames, &mut output);
+    build_output(p, active_events, remaining, top, frames, &mut output);
 
     Ok(output)
 }
@@ -753,8 +705,6 @@ pub fn commit<'l>(
 fn build_output<'a>(
     p: &Preparation<'_>,
     active_events: &mut Vec<&'a EventData>,
-    decos: Vec<(&LocatedDeco, DecoData, Vec<Abs>)>,
-    offset: Abs,
     remaining: Abs,
     top: Abs,
     frames: Vec<(Abs, Option<Frame>, LogicalIndex, Option<usize>, &'a ItemEntry<'_>)>,
@@ -915,18 +865,6 @@ fn build_output<'a>(
             }
             _ => {}
         }
-    }
-
-    for (deco, data, intersections) in decos {
-        deco::deco_draw(
-            Point::zero(),
-            offset,
-            output,
-            top,
-            &deco.deco,
-            &data,
-            intersections,
-        );
     }
 
     // Construct unfinished event-related frames (up to the latest spanned item).
