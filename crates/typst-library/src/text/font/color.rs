@@ -286,7 +286,8 @@ fn draw_svg_glyph(data: &[u8]) -> Option<GlyphFrameItem> {
     let xml = str::from_utf8(data).ok()?;
     let document = roxmltree::Document::parse(xml).ok()?;
     let opts = usvg::Options::default();
-    let tree = usvg::Tree::from_xmltree(&document, &opts).ok()?;
+    let tree =
+        usvg::Tree::from_xmltree(&document, &opts, &usvg::Resolvers::default()).ok()?;
     let mut data = tree.to_string(&usvg::WriteOptions {
         indent: usvg::Indent::None,
         attributes_indent: usvg::Indent::None,
@@ -304,10 +305,14 @@ fn draw_svg_glyph(data: &[u8]) -> Option<GlyphFrameItem> {
     // the bounding box is moved into the origin (0, 0) to make it fully fit
     // into the view port defined by `viewBox="0 0 width height"`, like a
     // conventional SVG.
-    let bbox = tree.root().bounding_box();
-    let view_box = Rect::new(
-        Point::new(Abs::pt(bbox.left() as f64), Abs::pt(bbox.top() as f64)),
-        Point::new(Abs::pt(bbox.right() as f64), Abs::pt(bbox.bottom() as f64)),
+    let view_box = tree.root().bounding_box().map_or(
+        Rect::new(Point::zero(), Point::zero()),
+        |bbox| {
+            Rect::new(
+                Point::new(Abs::pt(bbox.left() as f64), Abs::pt(bbox.top() as f64)),
+                Point::new(Abs::pt(bbox.right() as f64), Abs::pt(bbox.bottom() as f64)),
+            )
+        },
     );
     fixup_svg(&mut data, view_box);
 
