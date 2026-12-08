@@ -904,7 +904,7 @@ pub struct TextElem {
     #[internal]
     #[fold]
     #[ghost]
-    pub deco: SmallVec<[Decoration; 1]>,
+    pub deco: SmallVec<[LocatedDeco; 1]>,
 
     /// A case transformation that should be applied to the text.
     #[internal]
