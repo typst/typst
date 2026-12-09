@@ -769,6 +769,14 @@ $ A = mat(
   rect(width: +1cm, height: -5mm), rect(width: -1cm, height: -5mm),
 )
 
+--- issue-9049-gradient-text-zero-height paged ---
+// Test that gradients on text are visible when the parent has zero height.
+#set page(width: auto, height: auto, margin: 10pt)
+#set text(fill: gradient.linear(red, blue))
+#block(height: 0pt)[Zero-height block]
+#v(1.5em)
+#block(text(top-edge: "baseline")[Baseline top edge])
+
 --- gradient-angle-rotation-aspect paged ---
 #grid(columns: (1cm, 1cm), rows: 5mm, gutter: 1mm, align: center + horizon,
   rect(width: 1cm, height: 5mm, fill: gradient.linear(angle: 60deg, ..color.map.spectral)),

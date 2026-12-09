@@ -75,7 +75,7 @@ fn convert_paint(
     shape: Option<&Shape>,
     include_stroke_in_bbox: bool,
 ) -> SourceResult<(krilla::paint::Paint, u8)> {
-    let (offset, mut size) = if let Some(s) = shape {
+    let (offset, size) = if let Some(s) = shape {
         let bbox = s.bbox(include_stroke_in_bbox);
         let (mut offset, mut size) = (bbox.min, bbox.size());
         // Special handling for rectangles (mirrors gradients for negative sizes)
@@ -93,13 +93,6 @@ fn convert_paint(
     } else {
         (Point::zero(), Size::zero())
     };
-
-    if size.x.is_zero() {
-        size.x = Abs::pt(1.0);
-    }
-    if size.y.is_zero() {
-        size.y = Abs::pt(1.0);
-    }
 
     match paint {
         Paint::Solid(c) => {
@@ -204,10 +197,18 @@ fn convert_gradient(
     size: Size,
     offset: Point,
 ) -> (krilla::paint::Paint, u8) {
-    let (size, offset) = match gradient.unwrap_relative(on_text) {
+    let (mut size, offset) = match gradient.unwrap_relative(on_text) {
         RelativeTo::Self_ => (size, offset),
         RelativeTo::Parent => (state.container_size(), Point::zero()),
     };
+
+    // A zero dimension would produce a singular gradient matrix.
+    if size.x.is_zero() {
+        size.x = Abs::pt(1.0);
+    }
+    if size.y.is_zero() {
+        size.y = Abs::pt(1.0);
+    }
 
     let angle = gradient.angle().unwrap_or_else(Angle::zero);
     let base_transform = correct_transform(state, gradient.unwrap_relative(on_text));
