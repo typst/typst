@@ -29,10 +29,10 @@ use typst_library::model::{
     TextboxKind, TitleElem, Works, assert_not_inside_form_field,
 };
 use typst_library::text::{
-    DecoLine, Decoration, HighlightElem, ItalicToggle, LinebreakElem, LocalName,
-    OverlineElem, RawElem, RawLine, ScriptKind, ShiftSettings, Smallcaps, SmallcapsElem,
-    SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem,
-    TextSize, UnderlineElem, WeightDelta,
+    DecoLine, Decoration, FontFamily, FontList, HighlightElem, ItalicToggle,
+    LinebreakElem, LocalName, OverlineElem, RawElem, RawLine, ScriptKind, ShiftSettings,
+    Smallcaps, SmallcapsElem, SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem,
+    SubElem, SuperElem, TextElem, TextSize, UnderlineElem, WeightDelta,
 };
 use typst_library::visualize::{
     CircleElem, Color, CurveElem, EllipseElem, ImageElem, LineElem, PolygonElem,
@@ -775,7 +775,14 @@ const FORM_WIDGET_RULE: ShowFn<FormWidget> = |elem, _, styles| {
                 styles.get(FormWidget::font_cap_height),
                 [
                     HElem::new(Spacing::Fr(Fr::one())).pack().spanned(span),
-                    SymbolElem::packed("▾").spanned(span),
+                    SymbolElem::packed("▾")
+                        // force font since the default font (Libertinus Serif)
+                        // does not have this glyph
+                        .set(
+                            TextElem::font,
+                            FontList(vec![FontFamily::new("DejaVu Sans Mono")]),
+                        )
+                        .spanned(span),
                 ],
                 span,
             )
@@ -810,6 +817,8 @@ fn checkbox_widget_rule(checked: bool, span: Span) -> Content {
         .aligned(HAlignment::Center + VAlignment::Horizon)
         .set(HideElem::hidden, !checked)
         .set(TextElem::size, TextSize(Em::new(0.8).into()))
+        // force font since the default font (Libertinus Serif) does not have this glyph
+        .set(TextElem::font, FontList(vec![FontFamily::new("DejaVu Sans Mono")]))
         .spanned(span);
     RectElem::new()
         .with_width(FULL_WIDTH)
