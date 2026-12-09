@@ -77,7 +77,7 @@ pub struct QuoteElem {
     ///
     /// - `{true}`: Wrap this quote in quotation marks.
     /// - `{false}`: Do not wrap this quote in quotation marks. In HTML export,
-    ///   this sets CSS `quotes` property to `none`.
+    ///   this sets the CSS `quotes` property to `none`.
     /// - `{auto}`: The default. Equivalent to `{true}` for inline quotes and
     ///   `{false}` for block quotes.
     ///
