@@ -69,17 +69,17 @@ pub struct QuoteElem {
     /// )
     pub block: bool,
 
-    /// Whether double quotes should be added around this quote.
+    /// Whether quotation marks should be added around this quote.
     ///
-    /// The double quotes used are inferred from the `quotes` property on
+    /// The quotation marks used are inferred from the `quotes` property on
     /// @smartquote[smartquote], which is affected by the `lang` property on
     /// @text[text].
     ///
-    /// - `{true}`: Wrap this quote in double quotes.
-    /// - `{false}`: Do not wrap this quote in double quotes.
-    /// - `{auto}`: Infer whether to wrap this quote in double quotes based on
-    ///   the `block` property. If `block` is `{false}`, double quotes are
-    ///   automatically added.
+    /// - `{true}`: Wrap this quote in quotation marks.
+    /// - `{false}`: Do not wrap this quote in quotation marks. In HTML export,
+    ///   this sets the CSS `quotes` property to `none`.
+    /// - `{auto}`: The default. Equivalent to `{true}` for inline quotes and
+    ///   `{false}` for block quotes.
     ///
     /// #example(
     ///   title: [Using italics instead of quotation marks],

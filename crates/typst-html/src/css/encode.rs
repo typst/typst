@@ -6,6 +6,7 @@ use std::ops::Deref;
 use ecow::{EcoString, EcoVec, eco_format};
 use typst_library::diag::WarningSink;
 use typst_library::layout::{Abs, Angle, Em, Length, Ratio, Rel};
+use typst_library::text::SmartQuotes;
 use typst_library::visualize::{
     Color, Hsl, LinearRgb, Oklab, Oklch, Paint, ProcessColor, Rgb,
 };
@@ -154,6 +155,10 @@ impl<'a> CssWriter<'a> {
 
     fn emit(&mut self, value: impl ToCss) {
         value.emit(self);
+    }
+
+    fn write_char(&mut self, c: char) {
+        self.buf.push(c);
     }
 
     fn write(&mut self, value: &str) {
@@ -316,9 +321,35 @@ impl<T: ToCss + ?Sized> ToCss for &T {
     }
 }
 
-impl ToCss for str {
+/// Displays a string as a CSS identifier.
+pub struct Ident<S>(pub S);
+
+impl<S: AsRef<str>> ToCss for Ident<S> {
     fn emit(&self, w: &mut CssWriter) {
-        w.write(self);
+        w.write(self.0.as_ref());
+    }
+}
+
+/// Displays a string as a CSS string literal.
+///
+/// See also: <https://www.w3.org/TR/cssom-1/#serialize-a-string>
+pub struct StrLiteral<S>(pub S);
+
+impl<S: AsRef<str>> ToCss for StrLiteral<S> {
+    fn emit(&self, w: &mut CssWriter) {
+        w.write_char('\'');
+        for c in self.0.as_ref().chars() {
+            match c {
+                '\0' => w.write_char('\u{FFFD}'),
+                '\'' => w.write("\\'"),
+                '\\' => w.write("\\\\"),
+                '\x01'..='\x1f' | '\x7f' => {
+                    w.write_fmt(format_args!("\\{:x} ", c as u32));
+                }
+                _ => w.write_char(c),
+            }
+        }
+        w.write_char('\'');
     }
 }
 
@@ -460,7 +491,7 @@ impl ToCss for Oklch {
 impl ToCss for LinearRgb {
     fn emit(&self, w: &mut CssWriter) {
         w.call("color", Separator::Space)
-            .arg("srgb-linear")
+            .arg(Ident("srgb-linear"))
             .arg(to_ratio(self.red))
             .arg(to_ratio(self.green))
             .arg(to_ratio(self.blue))
@@ -481,6 +512,18 @@ impl ToCss for Hsl {
 impl ToCss for property::Display {
     fn emit(&self, w: &mut CssWriter) {
         w.write(self.as_str());
+    }
+}
+
+impl ToCss for SmartQuotes<'_> {
+    fn emit(&self, w: &mut CssWriter) {
+        w.emit(StrLiteral(self.double_open));
+        w.write(" ");
+        w.emit(StrLiteral(self.double_close));
+        w.write(" ");
+        w.emit(StrLiteral(self.single_open));
+        w.write(" ");
+        w.emit(StrLiteral(self.single_close));
     }
 }
 

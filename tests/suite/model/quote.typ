@@ -93,7 +93,7 @@ And I quote: #quote(attribution: [René Descartes])[cogito, ergo sum].
 #quote[Satz mit #quote[Zitat]] \
 #quote[A #quote[very #quote[nested]] quote]
 
---- quote-nesting-custom paged ---
+--- quote-nesting-custom paged html ---
 // With custom quotes.
 #set smartquote(quotes: (single: ("<", ">"), double: ("(", ")")))
 #quote[A #quote[nested] quote]
@@ -137,5 +137,40 @@ An inline #quote[quote.]
   A block-level quote.
 ]
 
---- issue-5536-quote-inline-quotes-false paged ---
+--- issue-5536-quote-inline-quotes-false paged html ---
 Lorem #quote(block: false, quotes: false)[dolor].
+
+--- quote-custom-smartquotes-html html ---
+// Only double quotes configured; single quotes fall back to language default.
+#set smartquote(quotes: "«»")
+#quote[A #quote[nested] quote]
+
+--- quote-custom-smartquotes-text-lang-html html ---
+// Only single quotes configured with German double quote default.
+#set text(lang: "de")
+#set smartquote(quotes: (single: "‹›"))
+#quote[Ein #quote[verschachteltes] Zitat]
+
+--- quote-custom-smartquotes-escaping-html html ---
+// Escaping in CSS strings and HTML attributes.
+#set smartquote(quotes: (
+    double: ("'\"&<", "\\\n\r\u{0c}\t\u{7f}"),
+    single: ("\u{0}a", "«\u{202F}"),
+  ))
+#quote[Escaped]
+
+--- quote-custom-smartquotes-quotes-false-html html ---
+// Explicit `quotes: false` overrides custom smartquote settings.
+#set smartquote(quotes: "«»")
+#quote(quotes: false)[Unquoted]
+
+--- quote-custom-smartquotes-all-auto-html html ---
+// All-auto dictionary does not emit CSS `quotes`.
+#{
+  set smartquote(quotes: (:))
+  quote[Auto dict]
+}
+#{
+  set smartquote(quotes: (double: auto, single: auto))
+  quote[Explicit auto dict]
+}

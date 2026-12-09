@@ -30,7 +30,8 @@ use typst_library::model::{
 use typst_library::routines::Arenas;
 use typst_library::text::{
     HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, SmallcapsElem,
-    SpaceElem, StrikeElem, SubElem, SuperElem, TextElem, UnderlineElem,
+    SmartQuoteElem, SmartQuotes, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem,
+    UnderlineElem,
 };
 use typst_library::visualize::{Color, ImageElem};
 use typst_syntax::Span;
@@ -307,16 +308,21 @@ const FIGURE_CAPTION_RULE: ShowFn<FigureCaption> = |elem, engine, styles| {
 const QUOTE_RULE: ShowFn<QuoteElem> = |elem, _, styles| {
     let span = elem.span();
     let block = elem.block.get(styles);
+    let wrap_with_quotes = elem.quotes.get(styles).unwrap_or(!block);
+    let has_custom_quotes = styles
+        .get_ref(SmartQuoteElem::quotes)
+        .as_ref()
+        .is_custom_and(|d| !d.is_auto());
 
     let mut realized = elem.body.clone();
-
-    if elem.quotes.get(styles).unwrap_or(!block) {
-        realized = QuoteElem::quoted(realized, styles);
-    }
 
     let attribution = elem.attribution.get_ref(styles);
 
     if block {
+        if wrap_with_quotes {
+            realized = QuoteElem::quoted(realized, styles);
+        }
+
         let mut blockquote = HtmlElem::new(tag::blockquote).with_body(Some(realized));
         if let Some(Attribution::Content(attribution)) = attribution
             && let Some(link) = attribution.to_packed::<LinkElem>()
@@ -331,9 +337,26 @@ const QUOTE_RULE: ShowFn<QuoteElem> = |elem, _, styles| {
             realized += attribution.realize(span);
             realized += ParbreakElem::shared();
         }
-    } else if let Some(Attribution::Label(label)) = attribution {
-        realized += SpaceElem::shared().clone();
-        realized += CiteElem::new(*label).pack().spanned(span);
+    } else {
+        let mut inlinequote = HtmlElem::new(tag::q).with_body(Some(realized));
+        if wrap_with_quotes {
+            if has_custom_quotes {
+                inlinequote = inlinequote.with_css(
+                    css::Properties::build(())
+                        .with("quotes", SmartQuotes::get_in(styles))
+                        .finish(),
+                );
+            }
+        } else {
+            inlinequote =
+                inlinequote.with_css(css::Properties::new().with("quotes", "none"));
+        }
+        realized = inlinequote.pack().spanned(span);
+
+        if let Some(Attribution::Label(label)) = attribution {
+            realized += SpaceElem::shared().clone();
+            realized += CiteElem::new(*label).pack().spanned(span);
+        }
     }
 
     Ok(realized)
@@ -1147,7 +1170,7 @@ const IMAGE_RULE: ShowFn<ImageElem> = |elem, engine, styles| {
 
     // TODO: Exclude in semantic profile.
     if let Some(value) = typst_svg::convert_image_scaling(image.scaling()) {
-        css.push("image-rendering", value);
+        css.push("image-rendering", css::Ident(value));
     }
 
     set_css_width_height(&mut css, elem.width.get(styles), elem.height.get(styles));
