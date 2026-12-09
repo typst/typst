@@ -718,11 +718,12 @@ fn build_output<'a>(
         active_events.iter().map(|&l| (l, None)).collect();
 
     // Construct the line's frame.
+    let align_offset = p.config.align.position(remaining);
     for (offset, frame, _, frame_index, item) in frames {
         let mut frame_width = Abs::zero();
         let mut frame_top = Abs::zero();
         let mut frame_bottom = Abs::zero();
-        let x = offset + p.config.align.position(remaining);
+        let x = offset + align_offset;
 
         if let Some(frame) = &frame {
             // Make this information available without matching later.
@@ -768,7 +769,7 @@ fn build_output<'a>(
                                 std::mem::replace(info, DecoRenderInfo::new(offset));
 
                             deco::deco_draw(
-                                Point::with_x(info.left),
+                                Point::with_x(info.left + align_offset),
                                 info.right - info.left,
                                 output,
                                 top,
@@ -802,8 +803,14 @@ fn build_output<'a>(
                             let frame_pos = Point::with_x(x);
                             let line_y = frame.baseline() + data.offset;
                             let line = kurbo::Line::new(
-                                kurbo::Point::new(info.left.to_raw(), line_y.to_raw()),
-                                kurbo::Point::new(info.right.to_raw(), line_y.to_raw()),
+                                kurbo::Point::new(
+                                    (info.left + align_offset).to_raw(),
+                                    line_y.to_raw(),
+                                ),
+                                kurbo::Point::new(
+                                    (info.right + align_offset).to_raw(),
+                                    line_y.to_raw(),
+                                ),
                             );
                             deco::deco_intersect_frames(
                                 &frame,
@@ -847,9 +854,9 @@ fn build_output<'a>(
                     }
 
                     Some(EventRenderInfo::Deco(deco, data, info)) => {
-                        eprintln!("Drawing deco: {deco:?} {data:?} {info:?}");
+                        eprintln!("=!= Drawing deco: {deco:?} {data:?} {info:?}");
                         deco::deco_draw(
-                            Point::with_x(info.left),
+                            Point::with_x(info.left + align_offset),
                             info.right - info.left,
                             output,
                             top,
@@ -880,7 +887,7 @@ fn build_output<'a>(
             }
             EventRenderInfo::Deco(deco, data, info) => {
                 deco::deco_draw(
-                    Point::with_x(info.left),
+                    Point::with_x(info.left + align_offset),
                     info.right - info.left,
                     output,
                     top,
