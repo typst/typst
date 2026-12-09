@@ -1170,7 +1170,7 @@ const IMAGE_RULE: ShowFn<ImageElem> = |elem, engine, styles| {
 
     // TODO: Exclude in semantic profile.
     if let Some(value) = typst_svg::convert_image_scaling(image.scaling()) {
-        css.push("image-rendering", value);
+        css.push("image-rendering", css::Ident(value));
     }
 
     set_css_width_height(&mut css, elem.width.get(styles), elem.height.get(styles));
