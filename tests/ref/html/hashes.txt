@@ -487,7 +487,11 @@ ee1af2d796df103c690536cc76abaae8 par-semantic-metadata-elements
 6317a091392d32b1434ecf6657591989 query-within
 70fea5f21b3073a8dcb3d7537bbd50d2 quote-attribution-html
 3c61b759029c8ca2236b7e1ac3f13db7 quote-attribution-link
-32586152e137228033586ebb6c315441 quote-custom-smartquotes-html
+321e422e9babee2a44cf8e94f66373d6 quote-custom-smartquotes-all-auto-html
+b616ed4bb5a0113dd2bbd6a0ebac6ea0 quote-custom-smartquotes-escaping-html
+8ff67c72f40c330006e991c03b5cd98e quote-custom-smartquotes-html
+3368d8342390972828e4531c7390fd50 quote-custom-smartquotes-quotes-false-html
+41332ec0b26a5a806f2664fb90008637 quote-custom-smartquotes-text-lang-html
 1a9b411ccef9497157f35da49dffa0ce quote-nesting-custom
 9ea0376d04d5c80229af48c7d2eeee48 quote-nesting-html
 62e7284a64596eb4b4c6c2563ab84a03 quote-plato

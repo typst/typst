@@ -116,7 +116,7 @@ When you said that #quote[he surely meant that #quote[she intended to say #quote
 --- quote-attribution-link html ---
 #quote(
   block: true,
-  attribution: link("https://typst.app/home")[typst.com],
+  attribution: link("https://typst.app/home")[typst.com]
 )[
   Compose papers faster
 ]
@@ -142,33 +142,29 @@ Lorem #quote(block: false, quotes: false)[dolor].
 
 --- quote-custom-smartquotes-html html ---
 // Only double quotes configured; single quotes fall back to language default.
-#{
-  set smartquote(quotes: "«»")
-  quote[A #quote[nested] quote]
-}
+#set smartquote(quotes: "«»")
+#quote[A #quote[nested] quote]
 
+--- quote-custom-smartquotes-text-lang-html html ---
 // Only single quotes configured with German double quote default.
-#{
-  set text(lang: "de")
-  set smartquote(quotes: (single: "‹›"))
-  quote[Ein #quote[verschachteltes] Zitat]
-}
+#set text(lang: "de")
+#set smartquote(quotes: (single: "‹›"))
+#quote[Ein #quote[verschachteltes] Zitat]
 
+--- quote-custom-smartquotes-escaping-html html ---
 // Escaping in CSS strings and HTML attributes.
-#{
-  set smartquote(quotes: (
+#set smartquote(quotes: (
     double: ("'\"&<", "\\\n\r\u{0c}\t\u{7f}"),
     single: ("\u{0}a", "«\u{202F}"),
   ))
-  quote[Escaped]
-}
+#quote[Escaped]
 
+--- quote-custom-smartquotes-quotes-false-html html ---
 // Explicit `quotes: false` overrides custom smartquote settings.
-#{
-  set smartquote(quotes: "«»")
-  quote(quotes: false)[Unquoted]
-}
+#set smartquote(quotes: "«»")
+#quote(quotes: false)[Unquoted]
 
+--- quote-custom-smartquotes-all-auto-html html ---
 // All-auto dictionary does not emit CSS `quotes`.
 #{
   set smartquote(quotes: (:))
