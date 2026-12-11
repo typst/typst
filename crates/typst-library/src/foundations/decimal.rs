@@ -298,8 +298,7 @@ impl Decimal {
     /// raise an error.
     ///
     /// ```example
-    /// #8.75d
-    ///
+    /// #8.75d \
     /// #decimal("1.222222222222222")
     /// ```
     #[func(constructor, since = "0.12.0")]
