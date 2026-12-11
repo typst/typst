@@ -337,22 +337,26 @@ impl Decimal {
     }
 }
 
-/// Emits a warning when a decimal is constructed from a float literal.
+/// Emits a warning when a decimal is constructed from a float literal. The
+/// returned `Option` is not meaningful, and just lets us use the `?` operator.
 fn warn_on_float_literal(float: f64, engine: &mut Engine, span: Span) -> Option<()> {
     let id = span.id()?;
     let source = engine.world.source(id).ok()?;
     let node = source.find(span)?;
     if node.is::<ast::Float>() {
         assert!(float.is_finite(), "guaranteed by caller");
-        let float_text = node.leaf_text().clone();
-        let number_text = if float_text.contains(['e', 'E']) || float_text.ends_with('.')
-        {
-            // Decimal literal parsing doesnt't work with exponent notation or
-            // trailing dots. Luckily, Rust's default float output uses neither!
-            eco_format!("{float}")
-        } else {
-            float_text
-        };
+        let mut float_text = node.leaf_text().clone();
+        if float_text.contains(['e', 'E']) {
+            // Don't warn for exponent notation since `rust_decimal` doesn't
+            // parse it and we don't want to suggest a subtly different value
+            // by printing the float.
+            return Some(());
+        } else if float_text.ends_with('.') {
+            // Avoid producing invalid syntax with a trailing dot like `123.d`
+            // by just removing the dot: `123d`. This is due to our overly
+            // flexibile float syntax rather than an imprecise input.
+            float_text.pop();
+        }
         // Note that `number_text` can still fail `Decimal::from_str`, e.g. if
         // it underflows like `1e-29` or `1.00000000000000000000000000001`, but
         // we don't try to handle that right now since failing due to imprecise
@@ -360,7 +364,7 @@ fn warn_on_float_literal(float: f64, engine: &mut Engine, span: Span) -> Option<
         engine.sink.warn(warning!(
             span,
             "creating a decimal using imprecise float literal";
-            hint: "use a decimal literal to avoid loss of precision: `{number_text}d`";
+            hint: "use a decimal literal to avoid loss of precision: `{float_text}d`";
         ));
     }
     Some(())

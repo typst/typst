@@ -64,14 +64,15 @@
 // Warning: 18-25 creating a decimal using imprecise float literal
 // Hint: 18-25 use a decimal literal to avoid loss of precision: `1.32523d`
 #let _ = decimal(1.32523)
-// Warning: 18-24 creating a decimal using imprecise float literal
-// Hint: 18-24 use a decimal literal to avoid loss of precision: `0.1d`
+// We don't currently warn if the float has exponent notation since we can't
+// parse it as a decimal literal and don't want to suggest a subtly different
+// value by printing the float. E.g. `1.23456789012345678901e2` would round to
+// `123.2345678901234568` when printed.
+#let _ = decimal(1.23456789012345678901e2)
 #let _ = decimal(1.0e-1)
-// Warning: 18-21 creating a decimal using imprecise float literal
-// Hint: 18-21 use a decimal literal to avoid loss of precision: `100d`
 #let _ = decimal(1E2)
-// We also fix trailing dots in the hint since `3.d` would not be a valid
-// decimal literal.
+// We remove trailing dots from the hint since `3.d` is not valid decimal
+// literal syntax.
 // Warning: 18-20 creating a decimal using imprecise float literal
 // Hint: 18-20 use a decimal literal to avoid loss of precision: `3d`
 #let _ = decimal(3.)
@@ -85,25 +86,25 @@
 // Hint: 21-28 use a decimal literal to avoid loss of precision: `1.32523d`
 #let _ = indirect-b(1.32523)
 
---- decimal-constructor-float-no-warning-underflow eval ---
+--- decimal-constructor-float-warning-underflow eval ---
 // Some float values can be converted to decimals, but will error if constructed
 // from a string or as a decimal literal. We do not try to handle this for now,
-// mainly because this is the whole point of the warning: to explain that a
-// value is too precise to be represented as a decimal.
+// i.e. we still warn, mainly because this is the whole point of the warning: to
+// explain that a value is too precise to be represented as a decimal.
 //
 // In the future we should warn that values are too precise to be represented by
 // our number types, but should do so for both decimal and float literals
 // together.
 
-// Warning: 18-23 creating a decimal using imprecise float literal
-// Hint: 18-23 use a decimal literal to avoid loss of precision: `0.0000000000000000000000000001d`
-#let a = decimal(1e-28)
+// Warning: 18-48 creating a decimal using imprecise float literal
+// Hint: 18-48 use a decimal literal to avoid loss of precision: `0.0000000000000000000000000001d`
+#let a = decimal(0.0000000000000000000000000001)
 #test(a, decimal("0.0000000000000000000000000001"))
-// Warning: 18-23 creating a decimal using imprecise float literal
-// Hint: 18-23 use a decimal literal to avoid loss of precision: `0.00000000000000000000000000001d`
-#let b = decimal(1e-29)
+// Warning: 18-49 creating a decimal using imprecise float literal
+// Hint: 18-49 use a decimal literal to avoid loss of precision: `0.00000000000000000000000000001d`
+#let b = decimal(0.00000000000000000000000000001)
 // Error: 18-51 invalid decimal: `0.00000000000000000000000000001`
-#test(a, decimal("0.00000000000000000000000000001"))
+#test(b, decimal("0.00000000000000000000000000001"))
 
 --- decimal-literal-overflow eval ---
 // Error: 2-33 invalid decimal: `100000000000000000000000000000`
@@ -119,10 +120,8 @@
 #1.d // Field access syntax will error in eval but not during parsing.
 #1.e2d
 // Error: 2-10 decimal literals cannot use exponent notation
-// Hint: 2-10 try expanding the exponent: `12300d`
 #1.23e+4d
 // Error: 2-8 decimal literals cannot use exponent notation
-// Hint: 2-8 try expanding the exponent: `100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d`
 #1e308d
 // Error: 2-8 decimal literals cannot use exponent notation
 #1e309d
