@@ -1043,7 +1043,7 @@ impl Lexer<'_> {
                     suffix_result =
                         Err(eco_format!("try expanding the exponent: `{float}{suffix}`"));
                 }
-                Err(eco_format!("decimal literals cannot use exponent syntax"))
+                Err(eco_format!("decimal literals cannot use exponent notation"))
             } else {
                 Ok(())
             }

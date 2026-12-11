@@ -347,7 +347,7 @@ fn warn_on_float_literal(float: f64, engine: &mut Engine, span: Span) -> Option<
         let float_text = node.leaf_text().clone();
         let number_text = if float_text.contains(['e', 'E']) || float_text.ends_with('.')
         {
-            // Decimal literal parsing doesnt't work with exponent syntax or
+            // Decimal literal parsing doesnt't work with exponent notation or
             // trailing dots. Luckily, Rust's default float output uses neither!
             eco_format!("{float}")
         } else {
