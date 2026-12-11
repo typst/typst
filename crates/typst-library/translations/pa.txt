@@ -1,11 +1,11 @@
-figure = ਸ਼ਕਲ
+figure = ਚਿਤ੍ਰ
 table = ਲੇਖਾ
 # equation =
-bibliography = ਸੰਬੰਧਤ ਹਵਾਲੇ
+bibliography = ਹਵਾਲੇ
 # heading =
-outline = ਸਮਗਰੀ
+outline = ਤਤਕਰਾ
 # raw =
 page = ਵਰਕਾ
-# footnote =
-# email =
-# telephone =
+footnote = ਫੁੱਟਨੋਟ
+email = ਈਮੇਲ
+telephone = ਟੈਲੀਫੋਨ
