@@ -181,6 +181,11 @@ pleasing way.
 #set text(font: "Noto Sans Math")
 \u{2295}\u{FE00} vs \u{2295}\u{FE00}
 
+--- issue-5990-linebreak-justify-zws paged ---
+// A zero-width space after a justified linebreak should not become tofu.
+Hello #linebreak(justify: true)
+#sym.zws World
+
 --- issue-1920-linebreak-guillemets paged ---
 // In languages like French and German, manually added spaces before and after
 // guillemets should not be breakable.
