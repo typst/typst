@@ -336,13 +336,13 @@ dc2db9158fd1e8c145010cfbca6435d9 gradient-conic-hsv
 793acda5760b7548e47a4b34e6719411 gradient-conic-oklch
 cca0ddc06063ac680a6ad8722db3a441 gradient-conic-relative-parent
 4cb30c39decb73c6f1574d75250388e9 gradient-conic-relative-self
-993c2d66c42bb826ffc89704295c6f64 gradient-conic-stroke
+b8298985b4990555e4acd70c0b4590a4 gradient-conic-stroke
 706ee1c3d5e0202176c10c820bd085c8 gradient-conic-text
-d352c345840c65f994671ec91f10a2c2 gradient-curve-stroke
-9f604590130479c449796ba774bcd40d gradient-curve-stroke-quad
+0144593ddd0aac602dfedff33a6c00e6 gradient-curve-stroke
+51b434e932b051d8a2c84ba938c7d312 gradient-curve-stroke-quad
 2633a7d995e3342dd8103932d4d229de gradient-fill-and-stroke
 106dba22f04042665a39811c6745cdb1 gradient-line-cap
-f54fc7ef478425be304b5f741c3bba43 gradient-line-stroke
+7ea42d38e4287e1b9283deb2db049d80 gradient-line-stroke
 bcd0a58cfb2d8e4259ff4e185b0f3083 gradient-linear-angled
 8a409f0d41d0d7c7c93d72c24e0e48a4 gradient-linear-angled-aspect-ratio
 c4bbd0306212bbd12c71634020e5c4c7 gradient-linear-cmyk
@@ -382,6 +382,7 @@ b3bb602c1402e04414184e6c22279347 gradient-radial-radius
 80b26ae6ebca6aa32a100d30c8dc6bb0 gradient-radial-text
 36c22bd5813dcfdffc7df613cf6cb823 gradient-spot-color-same-colorant
 b745a078f2f77af5dd9c46fe36a2fe5e gradient-spot-color-to-process
+58da79d811e30f1966d0300241e58d5a gradient-text-container-negative-dimensions
 bef4dac9d9692645d97ef3ee744195fb gradient-text-decoration
 0ac5f88c5537ac5bea9098ab6ae14cb0 gradient-text-dir
 e7849fa098778d79923015c22435e563 gradient-text-global
@@ -1874,6 +1875,7 @@ abdfcb941dcf44d96aec9200a327006d stack-basic
 73af3cf04ecd8c7d1552f3c7eb2e7348 stroke-composition
 bd764124d48e0ddfdcc38a27a27d1f42 stroke-folding
 206724d322ba4e5521144b983f33bd3d stroke-text
+5e96364cd50694c44b380b56198c54d0 stroke-text-unset
 af9537526f4bbe6ff694fe12dd26ec47 stroke-zero-thickness
 f283c18be90cb4089c21a57dbce8c372 strong-delta
 34a95d2c024f3328b5efeae4d29a0c3a strong-double-star-empty-hint
@@ -1985,6 +1987,7 @@ aa150ac56aa845aad82896004a60fcea tiling-relative-stack
 6e51f7a33ce1eb202408d1405a1f77c1 tiling-stroke
 cdfeef541f4740778eaa993c208df386 tiling-stroke-relative-parent
 73f0ac9016bf81f5ecb0404ad73d2170 tiling-text
+0e00e5c192c828589b449d7de4dbfa3f tiling-text-container-negative-dimensions
 4291abc0f0c4fb109fc3aacaab639f40 tiling-text-fill
 f7e2a35b6945143d38406222ff3c727e tiling-text-offset-angle
 14e80cbf26111c0c79efeddcd580389f tiling-with-different-size

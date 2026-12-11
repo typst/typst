@@ -90,6 +90,12 @@
 
 #text(stroke: 1pt + gradient.linear(..color.map.rainbow), v)
 
+--- stroke-text-unset paged ---
+#set text(size: 30pt, stroke: red)
+
+#text(fill: blue)[a]
+#text(fill: blue, stroke: none)[b]
+
 --- stroke-folding paged ---
 // Test stroke folding.
 #let sq(..args) = box(square(size: 10pt, ..args))

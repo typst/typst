@@ -6,7 +6,7 @@ use krilla::surface::{Location, Surface};
 use krilla::text::GlyphId;
 use typst_library::diag::{SourceResult, bail};
 use typst_library::text::{FontInstance, Glyph, TextItem};
-use typst_library::visualize::FillRule;
+use typst_library::visualize::{FillRule, ShapeOrText};
 use typst_syntax::Span;
 use typst_utils::defer;
 
@@ -31,11 +31,10 @@ pub(crate) fn handle_text(
         surface,
         &t.fill,
         FillRule::NonZero,
-        true,
-        None,
+        ShapeOrText::Text,
     )?;
     let stroke = if let Some(stroke) = t.stroke.as_ref() {
-        Some(paint::convert_stroke(gc, fc.state(), surface, stroke, true, None)?)
+        Some(paint::convert_stroke(gc, fc.state(), surface, stroke, ShapeOrText::Text)?)
     } else {
         None
     };
