@@ -66,6 +66,10 @@ d8be7380e8386d5eb5bb5af4ab3ece7d form-multiple
 b13a4b2d15741664c13e52dcde3953f8 form-textbox-max-length
 6be899fd4bb2fee9c8d5dd6ce9947e08 form-textbox-placeholder-html
 173d20de89ff8a56303aa8357ec2c323 heading-html-basic
+5ce493e0a29b1d8e805eb1db6c86016d html-comment
+59a6cdbd6296c426796213d1e62536dd html-comment-escaped
+75e1c988ca4897eb14d71b60f21d515a html-comment-named
+299025e88caa49da4da29afb78efe9c5 html-comment-unescaped
 3779fea930339d8b6b37305dee2f7d1d html-deco
 eeecf9598691783d361c20acf47a8775 html-elem-alone-context
 e34ea44e32ada9e0685b72d6e82ecfd5 html-elem-attrs-fold
