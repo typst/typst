@@ -216,7 +216,12 @@ impl ShapedGlyph {
 
     /// See <https://www.w3.org/TR/clreq/#punctuation_width_adjustment>
     pub fn is_cjk_center_aligned_punctuation(&self, style: CjkPunctStyle) -> bool {
-        is_cjk_center_aligned_punctuation(self.c, style)
+        is_cjk_center_aligned_punctuation(
+            self.c,
+            self.x_advance,
+            self.stretchability(),
+            style,
+        )
     }
 
     /// Whether the glyph is a western letter or number.
@@ -1426,6 +1431,11 @@ fn is_cj_script(c: char, script: Script) -> bool {
     matches!(script, Hiragana | Katakana | Han) || c == '\u{30FC}'
 }
 
+/// Whether a mark's advance is one em (with slack for font metrics and tracking).
+fn is_full_width_mark(x_advance: Em, stretchability: (Em, Em)) -> bool {
+    let wide = |s: Em| x_advance + s >= Em::new(0.75);
+    wide(stretchability.0) || wide(stretchability.1)
+}
 /// See <https://www.w3.org/TR/clreq/#punctuation_width_adjustment>
 fn is_cjk_left_aligned_punctuation(
     c: char,
@@ -1441,6 +1451,10 @@ fn is_cjk_left_aligned_punctuation(
         return true;
     }
 
+    // A mark that is not one em wide has no blank to give up (#9104).
+    if !is_full_width_mark(x_advance, stretchability) {
+        return false;
+    }
     if matches!(style, Gb | Jis) && matches!(c, '，' | '。' | '．' | '、' | '：' | '；')
     {
         return true;
@@ -1483,6 +1497,10 @@ fn is_cjk_right_aligned_punctuation(
     if matches!(c, '“' | '‘') && x_advance + stretchability.0 == Em::one() {
         return true;
     }
+    // A mark that is not one em wide has no blank to give up (#9104).
+    if !is_full_width_mark(x_advance, stretchability) {
+        return false;
+    }
     // See CLReq appendix A.3 https://www.w3.org/TR/clreq/#table_of_bracket_indication_punctuation_marks
     // and JLReq appendix A.1 https://www.w3.org/TR/jlreq/?lang=ja#cl-01
     matches!(
@@ -1503,7 +1521,17 @@ fn is_cjk_right_aligned_punctuation(
 }
 
 /// See <https://www.w3.org/TR/clreq/#punctuation_width_adjustment>
-fn is_cjk_center_aligned_punctuation(c: char, style: CjkPunctStyle) -> bool {
+fn is_cjk_center_aligned_punctuation(
+    c: char,
+    x_advance: Em,
+    stretchability: (Em, Em),
+    style: CjkPunctStyle,
+) -> bool {
+    // A mark that is not one em wide has no blank to give up (#9104).
+    if !is_full_width_mark(x_advance, stretchability) {
+        return false;
+    }
+
     if matches!(style, CjkPunctStyle::Cns)
         && matches!(c, '，' | '。' | '．' | '、' | '：' | '；')
     {
@@ -1534,5 +1562,5 @@ fn is_justifiable(
         || is_cj_script(c, script)
         || is_cjk_left_aligned_punctuation(c, x_advance, stretchability, style)
         || is_cjk_right_aligned_punctuation(c, x_advance, stretchability)
-        || is_cjk_center_aligned_punctuation(c, style)
+        || is_cjk_center_aligned_punctuation(c, x_advance, stretchability, style)
 }
