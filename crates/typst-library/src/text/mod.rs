@@ -920,7 +920,7 @@ pub struct TextElem {
     #[internal]
     #[fold]
     #[ghost]
-    pub deco: SmallVec<[LocatedDeco; 1]>,
+    pub deco: Option<SmallVec<[LocatedDeco; 1]>>,
 
     /// A case transformation that should be applied to the text.
     #[internal]

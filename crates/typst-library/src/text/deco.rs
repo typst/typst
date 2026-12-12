@@ -329,7 +329,7 @@ impl ShowSet for Packed<DecoMarker> {
     fn show_set(&self, _: StyleChain) -> Styles {
         let mut out = Styles::new();
         let deco = LocatedDeco::new(self.location().unwrap(), self.deco.clone());
-        out.set(TextElem::deco, smallvec![deco]);
+        out.set(TextElem::deco, Some(smallvec![deco]));
         out
     }
 }

@@ -16,7 +16,7 @@ use crate::inline::collect::EventData;
 use crate::inline::linebreak::Trim;
 use crate::inline::shaping::{Adjustability, ShapedGlyph};
 use crate::modifiers::{
-    FrameModifiers, FrameModify, FrameModifyText, layout_and_modify_without_links,
+    FrameModifiers, FrameModify, FrameModifyText, inline_layout_and_modify,
 };
 
 const SHY: char = '\u{ad}';
@@ -640,7 +640,7 @@ pub fn commit<'l>(
                 let amount = v.share(fr, remaining);
                 if let Some((elem, loc, styles)) = elem {
                     let region = Size::new(amount, full);
-                    let mut frame = layout_and_modify_without_links(*styles, |styles| {
+                    let mut frame = inline_layout_and_modify(*styles, |styles| {
                         layout_box(elem, engine, loc.relayout(), styles, region)
                     })?;
                     apply_shift(&engine.world, &mut frame, *styles);
