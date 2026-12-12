@@ -15,7 +15,7 @@ use typst_syntax::Span;
 use typst_utils::Numeric;
 
 use super::*;
-use crate::modifiers::layout_and_modify_without_links;
+use crate::modifiers::inline_layout_and_modify;
 
 // The characters by which spacing, inline content and pins are replaced in the
 // full text.
@@ -205,7 +205,7 @@ pub fn collect<'e, 'a: 'e>(
 
     let mut events = EventCollectionState {
         shared_link: config.link.clone(),
-        shared_decos: config.decos.clone(),
+        shared_decos: config.decos.clone().unwrap_or_default(),
         ..EventCollectionState::default()
     };
 
@@ -274,7 +274,7 @@ pub fn collect<'e, 'a: 'e>(
             collector.push_item(Item::Skip(LTR_ISOLATE));
 
             let loc = locator.next(&elem.span());
-            let items = layout_and_modify_without_links(styles, |styles| {
+            let items = inline_layout_and_modify(styles, |styles| {
                 elem.layout(engine, loc, styles, region)
             })?;
 
@@ -296,7 +296,7 @@ pub fn collect<'e, 'a: 'e>(
             if let Sizing::Fr(v) = elem.width.get(styles) {
                 collector.push_item(Item::Fractional(v, Some((elem, loc, styles))));
             } else {
-                let mut frame = layout_and_modify_without_links(styles, |styles| {
+                let mut frame = inline_layout_and_modify(styles, |styles| {
                     layout_box(elem, engine, loc, styles, region)
                 })?;
 
@@ -403,7 +403,7 @@ pub fn collect<'e, 'a: 'e>(
                         } else if let Some(prev_styles) = events.prev_styles
                             // TODO(decos): maybe use some arcs to avoid
                             // cloning...
-                            && let [.., deco] = &*prev_styles.get_cloned(TextElem::deco)
+                            && let Some([.., deco]) = prev_styles.get_cloned(TextElem::deco).as_deref()
                             && deco.origin == *location
                             && !styles.get(HideElem::hidden)
                             // TODO(decos): should decodata be per-line?
