@@ -5,6 +5,7 @@ use typst_library::layout::{
     Abs, Fragment, Frame, FrameItem, HideElem, InlineItem, Point, Sides,
 };
 use typst_library::model::{LinkElem, Linkage};
+use typst_library::text::TextElem;
 
 /// Frame-level modifications resulting from styles that do not impose any
 /// layout structure.
@@ -152,12 +153,12 @@ where
     F: FnOnce(StyleChain) -> R,
     R: FrameModify,
 {
-    layout_and_modify_internal(styles, layout, true)
+    layout_and_modify_internal(styles, layout, false)
 }
 
-/// Performs layout and modification in one step, except for links, which are
-/// handled by other parts of layout.
-pub fn layout_and_modify_without_links<F, R>(styles: StyleChain<'_>, layout: F) -> R
+/// Performs layout and modification in one step, except for links and
+/// decorations, which are handled separately by inline layout.
+pub fn inline_layout_and_modify<F, R>(styles: StyleChain<'_>, layout: F) -> R
 where
     F: FnOnce(StyleChain) -> R,
     R: FrameModify,
@@ -165,10 +166,10 @@ where
     // While we could set 'modifiers.dest = None' directly here, a boolean
     // argument is used so the function remembers to reset the link in the
     // style chain before removing it from modifiers.
-    layout_and_modify_internal(styles, layout, false)
+    layout_and_modify_internal(styles, layout, true)
 }
 
-fn layout_and_modify_internal<F, R>(styles: StyleChain, layout: F, allow_links: bool) -> R
+fn layout_and_modify_internal<F, R>(styles: StyleChain, layout: F, inline: bool) -> R
 where
     F: FnOnce(StyleChain) -> R,
     R: FrameModify,
@@ -178,16 +179,22 @@ where
     // Disable the current link internally since it's already applied at this
     // level of layout. This means we don't generate redundant nested links,
     // which may bloat the output considerably.
-    let reset;
+    let reset_link;
+    let reset_decos;
     let outer = styles;
     let mut styles = styles;
     if modifiers.link.is_some() {
-        reset = LinkElem::current.set(None).wrap();
-        styles = outer.chain(&reset);
+        reset_link = LinkElem::current.set(None).wrap();
+        styles = outer.chain(&reset_link);
     }
 
-    if !allow_links {
+    let outer = styles;
+    let mut styles = styles;
+    if inline {
         modifiers.link = None;
+
+        reset_decos = TextElem::deco.set(None).wrap();
+        styles = outer.chain(&reset_decos);
     }
 
     layout(styles).modified(&modifiers)

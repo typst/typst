@@ -327,7 +327,7 @@ struct Config {
     /// Text vertical shift.
     shift: Abs,
     /// Temporary field for global decorations.
-    decos: smallvec::SmallVec<[typst_library::text::LocatedDeco; 1]>,
+    decos: Option<smallvec::SmallVec<[typst_library::text::LocatedDeco; 1]>>,
     font: FontInstance,
 }
 
