@@ -305,6 +305,9 @@ impl LocatedDeco {
     }
 }
 
+/// An element indicating its body should receive an inline decoration, such as
+/// underline or highlight, with its tags thus serving as a delimiter. It
+/// captures all the necessary data to render this decoration, bar local styles.
 #[elem(Tagged, Construct, ShowSet)]
 pub struct DecoMarker {
     /// The content to display in place of the decoration marker. The decoration

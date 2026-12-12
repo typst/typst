@@ -34,7 +34,6 @@ use typst_library::{Library, World};
 use typst_utils::{LazyHash, Numeric, Protected, SliceExt};
 
 use self::collect::{Event, Item, Segment, SpanMapper, collect};
-use self::deco::decorate;
 use self::finalize::finalize;
 use self::line::{Line, apply_shift, commit, line};
 use self::linebreak::{Breakpoint, linebreak};
@@ -185,7 +184,6 @@ fn layout_inline_impl<'a>(
 
 /// Determine the inline layout's configuration.
 fn configuration(
-    // TODO: remove this parameter, do it later when collecting decorations.
     engine: &mut Engine,
     base: &ConfigBase,
     children: &[Pair],
@@ -197,7 +195,6 @@ fn configuration(
     let dir = shared.resolve(TextElem::dir);
     let link = shared.get_cloned(LinkElem::current);
     let hidden = shared.get(HideElem::hidden);
-    // TODO
     let font = retrieve_font(&engine.world, shared).1.unwrap();
 
     Config {
@@ -326,8 +323,9 @@ struct Config {
     fill: typst_library::visualize::Paint,
     /// Text vertical shift.
     shift: Abs,
-    /// Temporary field for global decorations.
+    /// Decos from previous paragraphs.
     decos: Option<smallvec::SmallVec<[typst_library::text::LocatedDeco; 1]>>,
+    /// The paragraph-level font data.
     font: FontInstance,
 }
 

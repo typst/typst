@@ -478,6 +478,7 @@ pub fn apply_shift<'a>(
     frame.translate(Point::new(compensation, baseline));
 }
 
+/// Retrieve the font metrics in the given styles.
 pub(super) fn retrieve_font(
     world: &Tracked<'_, dyn World + '_>,
     styles: StyleChain<'_>,
@@ -527,13 +528,16 @@ struct HighlightRenderInfo {
     bottom: Abs,
 }
 
+/// Temporary data stored while rendering an inline event's effect.
 struct RenderInfo<'a> {
     /// The index of the latest frame spanned by the event among all frames.
     /// Used to check whether multiple spanned items are continuous.
     latest_index: usize,
-    info: EventRenderInfo<'a>,
+    /// Event-specific data.
+    event_info: EventRenderInfo<'a>,
 }
 
+/// Event-specific data needed to render an inline event's effect.
 enum EventRenderInfo<'a> {
     Link(&'a Linkage, LinkRenderInfo),
     LineDeco(&'a Decoration, &'a deco::LineDecoData, LineDecoRenderInfo),
@@ -638,9 +642,7 @@ pub fn commit<'l>(
     let mut bottom = Abs::zero();
 
     // Build the frames and determine the height and baseline.
-    // At the same time, produce decorations.
     let mut frames = vec![];
-
     let mut frame_index = 0;
     for &(idx, ref item) in line.items.iter_indexed() {
         let mut push = |offset: &mut Abs, frame: Frame, idx: LogicalIndex| {
@@ -764,7 +766,7 @@ fn build_output<'a>(
         if let Some(frame_index) = frame_index {
             for (event_data, info) in &mut event_stack {
                 let info = info.get_or_insert_with(|| {
-                    let info = match event_data {
+                    let event_info = match event_data {
                         EventData::Link(link) => {
                             EventRenderInfo::Link(link, LinkRenderInfo::new(offset))
                         }
@@ -786,7 +788,7 @@ fn build_output<'a>(
                         }
                     };
 
-                    RenderInfo { latest_index: frame_index, info }
+                    RenderInfo { latest_index: frame_index, event_info }
                 });
 
                 // Check if link items are discontinuous, i.e. if despite the
@@ -797,7 +799,7 @@ fn build_output<'a>(
                     // Above, LTR discontinuous; and below, RTL discontinuous.
                     && frame_index + 1 != info.latest_index
                 {
-                    match &mut info.info {
+                    match &mut info.event_info {
                         EventRenderInfo::Link(link, info) => {
                             push_link_frame(output, link, info, p.config, remaining, top);
                             *info = LinkRenderInfo::new(offset);
@@ -823,11 +825,11 @@ fn build_output<'a>(
                                 top,
                             );
                         }
-                    };
+                    }
                 }
 
                 info.latest_index = frame_index;
-                match &mut info.info {
+                match &mut info.event_info {
                     EventRenderInfo::Link(_, info) => {
                         // Ensure link spans at least this frame as well.
                         info.left.set_min(offset);
@@ -898,7 +900,7 @@ fn build_output<'a>(
                             info.bottom.set_max(frame_bottom);
                         }
                     }
-                };
+                }
             }
         }
 
@@ -919,7 +921,7 @@ fn build_output<'a>(
                 // Any external events should have been handled before.
                 active_events.pop().unwrap();
 
-                match info.map(|i| i.info) {
+                match info.map(|i| i.event_info) {
                     Some(EventRenderInfo::Link(dest, link_info)) => {
                         // Place a link all the way to the end of the rightmost one.
                         // Ignore the offset of the end event itself as it might
@@ -960,7 +962,7 @@ fn build_output<'a>(
             continue;
         };
 
-        match info.info {
+        match info.event_info {
             EventRenderInfo::Link(dest, link_info) => {
                 push_link_frame(output, dest, &link_info, p.config, remaining, top);
             }

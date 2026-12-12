@@ -121,16 +121,23 @@ impl<'a> Item<'a> {
 /// that inline layout can apply the link.
 #[derive(Debug)]
 pub enum Event<'a> {
+    /// The start of the event, indicates the following items are affected by
+    /// it.
     Start(&'a EventData),
+    /// The end of the event, indicates the following items are no longer
+    /// affected by it.
     End(&'a EventData),
 }
 
+// TODO(decos): Clippy complains about this being too big. We can either silence
+// it, or use Arcs like with Linkage.
+/// The inline event's data, including what is necessary to render it based on
+/// text styles.
 #[derive(Debug, PartialEq)]
 pub enum EventData {
     /// An event indicating the following text should be (start)/should not be
     /// (end) clickable with a given link.
     Link(Arc<Linkage>),
-    // TODO: add loc to TextDeco
     /// An event adding or removing a decoration to a segment of text, such as
     /// an underline.
     Deco(Location, Decoration, deco::DecoData),
@@ -325,10 +332,6 @@ pub fn collect<'e, 'a: 'e>(
                         // If a link spanning the entire paragraph starts within
                         // it, don't apply it twice.
                         events.shared_link.take_if(|l| l.origin == location);
-
-                    // We assume these elements only add a single decoration
-                    // each, thus allowing us to only take the last one, as
-                    // indicated by their show rules.
                     } else if let Some(deco_marker) = content.to_packed::<DecoMarker>()
                         && !styles.get(HideElem::hidden)
                     {
@@ -408,7 +411,6 @@ pub fn collect<'e, 'a: 'e>(
                             && deco.origin == *location
                             && !styles.get(HideElem::hidden)
                         {
-                            // TODO(decos): should decodata be per-line?
                             let data = deco::init_decos(
                                 &deco.deco,
                                 &config.font,
