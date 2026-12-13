@@ -8,7 +8,7 @@
 
 Drawing and data visualization.
 
-If you want to create more advanced drawings or plots, also have a look at the #link("https://github.com/johannes-wolf/cetz")[CeTZ] package as well as more specialized #link("https://typst.app/universe")[packages] for your use case.
+If you want to create more advanced visualizations, also have a look at the packages on #link("https://typst.app/universe/search/?category=visualization")[Typst Universe]. For instance, check #link("https://typst.app/universe/package/cetz")[CeTZ] for drawings and #link("https://typst.app/universe/package/lilaq")[Lilaq] for plots.
 
 = Accessibility <accessibility>
 All shapes and paths drawn by Typst are automatically marked as @pdf.artifact[artifacts] to make them invisible to Assistive Technology (AT) during PDF export. However, their contents (if any) remain accessible.
