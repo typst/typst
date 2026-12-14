@@ -3,7 +3,7 @@ use krilla::surface::Surface;
 use krilla::tagging::ArtifactType;
 use typst_library::diag::SourceResult;
 use typst_library::foundations::Smart;
-use typst_library::visualize::{Geometry, Shape};
+use typst_library::visualize::{Geometry, Shape, ShapeOrText};
 use typst_syntax::Span;
 use typst_utils::defer;
 
@@ -38,8 +38,7 @@ pub(crate) fn handle_shape(
                 &mut surface,
                 paint,
                 shape.fill_rule,
-                false,
-                Some(shape),
+                ShapeOrText::Shape(shape),
             )?)
         } else {
             None
@@ -53,8 +52,7 @@ pub(crate) fn handle_shape(
                 fc.state(),
                 &mut surface,
                 stroke,
-                false,
-                Some(shape),
+                ShapeOrText::Shape(shape),
             )?;
 
             Some(stroke)

@@ -300,15 +300,16 @@ pub struct TextElem {
     /// This text is red.
     /// ```
     #[parse({
-        let paint: Option<Spanned<Paint>> = args.named_or_find("fill")?;
+        let paint = args.named_or_find::<Spanned<Paint>>("fill")?;
         if let Some(paint) = &paint
-            && paint.v.relative() == Smart::Custom(RelativeTo::Self_) {
-                bail!(
-                    paint.span,
-                    "gradients and tilings on text must be relative to the parent";
-                    hint: "make sure to set `relative: auto` on your text fill";
-                );
-            }
+            && paint.v.relative() == Smart::Custom(RelativeTo::Self_)
+        {
+            bail!(
+                paint.span,
+                "gradients and tilings on text must be relative to the parent";
+                hint: "make sure to set `relative: auto` on your text fill";
+            );
+        }
         paint.map(|paint| paint.v)
     })]
     #[default(Color::BLACK.into())]
@@ -320,6 +321,21 @@ pub struct TextElem {
     /// ```example
     /// #text(stroke: 0.5pt + red)[Stroked]
     /// ```
+    #[parse({
+        let stroke = args.named::<Spanned<Option<Stroke>>>("stroke")?;
+        if let Some(spanned) = &stroke
+            && let Some(stroke) = &spanned.v
+            && let Smart::Custom(paint) = &stroke.paint
+            && paint.relative() == Smart::Custom(RelativeTo::Self_)
+        {
+            bail!(
+                spanned.span,
+                "gradients and tilings on text must be relative to the parent";
+                hint: "make sure to set `relative: auto` on your text stroke";
+            );
+        }
+        stroke.map(|stroke| stroke.v)
+    })]
     #[ghost]
     pub stroke: Option<Stroke>,
 

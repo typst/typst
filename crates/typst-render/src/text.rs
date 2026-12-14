@@ -3,12 +3,12 @@ use std::sync::Arc;
 use pixglyph::Bitmap;
 use tiny_skia as sk;
 use ttf_parser::{GlyphId, OutlineBuilder};
-use typst_library::layout::{Abs, Axes, Point, Size};
+use typst_library::layout::{Abs, Axes, Point};
 use typst_library::text::color::{glyph_frame, should_outline};
 use typst_library::text::{FontInstance, TextItem};
-use typst_library::visualize::{FixedStroke, Paint};
+use typst_library::visualize::{FixedStroke, Paint, ShapeOrText, StrokeOrFill};
 
-use crate::paint::{self, GradientSampler, PaintSampler, TilingSampler};
+use crate::paint::{self, PaintSampler, TextGradientSampler, TextTilingSampler};
 use crate::{State, shape};
 
 /// Render a text run into the canvas.
@@ -76,8 +76,13 @@ fn render_outline_glyph(
         // system is Y-up.
         let ts = ts.pre_scale(scale, -scale);
         let state_ts = state.pre_concat(sk::Transform::from_scale(scale, -scale));
-        let paint =
-            paint::to_sk_paint(&text.fill, state_ts, true, &mut pixmap, None, false);
+        let paint = paint::to_sk_paint(
+            &text.fill,
+            state_ts,
+            &mut pixmap,
+            ShapeOrText::Text,
+            StrokeOrFill::Fill,
+        );
         canvas.fill_path(&path, &paint, rule, ts, state.mask);
 
         if let Some(FixedStroke { paint, thickness, cap, join, dash, miter_limit }) =
@@ -86,8 +91,13 @@ fn render_outline_glyph(
         {
             let dash = dash.as_ref().and_then(shape::to_sk_dash_pattern);
 
-            let paint =
-                paint::to_sk_paint(paint, state_ts, true, &mut pixmap, None, false);
+            let paint = paint::to_sk_paint(
+                paint,
+                state_ts,
+                &mut pixmap,
+                ShapeOrText::Text,
+                StrokeOrFill::Stroke,
+            );
             let stroke = sk::Stroke {
                 width: thickness.to_pt_f32() / scale, // When we scale the path, we need to scale the stroke width, too.
                 line_cap: shape::to_sk_line_cap(*cap),
@@ -124,7 +134,7 @@ fn render_outline_glyph(
         rasterize(&text.font, id, ts.tx.to_bits(), ts.ty.to_bits(), ppem.to_bits())?;
     match &text.fill {
         Paint::Gradient(gradient) => {
-            let sampler = GradientSampler::new(gradient, &state, Size::zero(), true);
+            let sampler = TextGradientSampler::new(gradient, &state);
             write_bitmap(canvas, &bitmap, &state, sampler)?;
         }
         Paint::Solid(color) => {
@@ -137,7 +147,7 @@ fn render_outline_glyph(
         }
         Paint::Tiling(tiling) => {
             let pixmap = paint::render_tiling_frame(&state, tiling);
-            let sampler = TilingSampler::new(tiling, &pixmap, &state, true);
+            let sampler = TextTilingSampler::new(tiling, &pixmap, &state);
             write_bitmap(canvas, &bitmap, &state, sampler)?;
         }
     }

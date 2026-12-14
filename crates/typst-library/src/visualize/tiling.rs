@@ -10,7 +10,7 @@ use crate::engine::Engine;
 use crate::foundations::{Content, Repr, Resolve, Smart, StyleChain, func, scope, ty};
 use crate::introspection::Locator;
 use crate::layout::{Abs, Angle, Axes, Frame, Length, Region, Rel, Size, Transform};
-use crate::visualize::RelativeTo;
+use crate::visualize::{RelativeTo, ShapeOrText};
 
 /// A repeating tiling fill.
 ///
@@ -363,9 +363,10 @@ impl Tiling {
     }
 
     /// Returns the relative placement of the tiling.
-    pub fn unwrap_relative(&self, on_text: bool) -> RelativeTo {
-        self.0.relative.unwrap_or_else(|| {
-            if on_text { RelativeTo::Parent } else { RelativeTo::Self_ }
+    pub fn unwrap_relative(&self, shape_or_text: ShapeOrText) -> RelativeTo {
+        self.0.relative.unwrap_or_else(|| match shape_or_text {
+            ShapeOrText::Shape(_) => RelativeTo::Self_,
+            ShapeOrText::Text => RelativeTo::Parent,
         })
     }
 

@@ -140,6 +140,38 @@
   down, up, down, up, down,
 )
 
+--- curve-fill-gradient-negative-dimensions paged ---
+#set page(width: auto)
+#pad(
+  left: 20pt,
+  top: 20pt,
+  curve(
+    stroke: blue,
+    fill: gradient.linear(angle: 20deg, red, green).sharp(5),
+    curve.move((-20pt, -20pt)),
+    curve.line((40pt, -20pt)),
+    curve.line((40pt, 40pt)),
+    curve.line((-20pt, 40pt)),
+    curve.close(),
+  ),
+)
+
+--- curve-fill-tiling-negative-dimensions paged ---
+#set page(width: auto)
+#pad(
+  left: 20pt,
+  top: 20pt,
+  curve(
+    stroke: blue,
+    fill: tiling(size: (60pt, 60pt), angle: 20deg, square(size: 60pt, stroke: red)),
+    curve.move((-20pt, -20pt)),
+    curve.line((40pt, -20pt)),
+    curve.line((40pt, 40pt)),
+    curve.line((-20pt, 40pt)),
+    curve.close(),
+  ),
+)
+
 --- curve-fill-rule paged ---
 #stack(
   dir: ltr,
