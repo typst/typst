@@ -219,6 +219,15 @@ $ body^"text" $
 // Hint: please file an issue at https://github.com/typst/typst/issues
 $ stretch(->)^"Gauss-Jordan Elimination" $
 
+--- math-stretch-size-min-overlap-exceeds-max paged ---
+// Test that glyph assembly is drawn to its actual size if the max overlap
+// calculated is less than the minConnectorOverlap.
+#show math.equation: set text(font: "Libertinus Math")
+// Warning: 3-30 glyph has assembly parts with overlap less than minConnectorOverlap
+// Hint: 3-30 its rendering may appear broken - this is probably a font bug
+// Hint: 3-30 please file an issue at https://github.com/typst/typst/issues
+$ sqrt(mat(1; 2; 3; 4; 5; 6)) $
+
 --- math-stretch-explicit-mixed paged html ---
 $ stretch(size: #200%, \/) quad
   \/ quad

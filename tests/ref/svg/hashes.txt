@@ -1382,6 +1382,7 @@ ddaf7dcd0c471d6b88b40946d6f4875e math-stretch-nested
 b4442034ae62edcf19e6a8fffbb17eab math-stretch-nested-horizontal-attach
 f8306f2be27d4317c79f88b4a1bf56c5 math-stretch-nested-vertical-attach
 8d84339c884ef1649816f8c8078a4c6f math-stretch-shorthand
+8c4c065f053609b7713099e89b5d7a79 math-stretch-size-min-overlap-exceeds-max
 d9105369104f38153b17de2d87893315 math-stretch-vertical
 a7c0cfc92cc9dae9657e667af7a5fed2 math-stretch-vertical-attach
 025f7048039f7a32f8820381dc13ea62 math-stretch-vertical-large-class
