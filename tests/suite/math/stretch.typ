@@ -228,6 +228,21 @@ $ stretch(->)^"Gauss-Jordan Elimination" $
 // Hint: 3-30 please file an issue at https://github.com/typst/typst/issues
 $ sqrt(mat(1; 2; 3; 4; 5; 6)) $
 
+--- math-stretch-assembly-no-growth paged ---
+// Test that an assembly which doesn't grow when repeating its extenders isn't
+// used if the largest variant is larger.
+#show math.equation: set text(font: "New Computer Modern Math", weight: "bold")
+// Warning: 11-12 glyph has assembly parts with overlap less than minConnectorOverlap
+// Hint: 11-12 its rendering may appear broken - this is probably a font bug
+// Hint: 11-12 please file an issue at https://github.com/typst/typst/issues
+$ stretch(⇑, size: #400%) $
+
+--- math-stretch-assembly-no-extenders paged ---
+// Test that an assembly without extenders is still used if it is larger than
+// the largest variant.
+#show math.equation: set text(font: "Garamond-Math")
+$ stretch(=, size: #300%) $
+
 --- math-stretch-explicit-mixed paged html ---
 $ stretch(size: #200%, \/) quad
   \/ quad
