@@ -306,10 +306,8 @@ impl GlyphFragment {
 
         // Assemble from parts.
         let assembly = construction.assembly.unwrap();
-        let min_overlap = min_connector_overlap(&self.item.font)
-            .unwrap_or_default()
-            .at(self.item.size);
-        assemble(engine, self, assembly, min_overlap, target, axis);
+        let layout = layout_assembly(self, assembly, target);
+        assemble(engine, self, assembly, layout, axis);
     }
 
     /// Advance of the glyph along the given axis used during stretching.
@@ -566,20 +564,37 @@ fn glyph_construction(
         .get(id)
 }
 
-/// Assemble a glyph from parts.
-fn assemble(
-    engine: &mut Engine,
-    base: &mut GlyphFragment,
-    assembly: GlyphAssembly,
+/// How to lay out a glyph assembly.
+struct AssemblyLayout {
+    /// The number of times the extenders are repeated.
+    repeat: usize,
+    /// The minimum overlap between two parts.
     min_overlap: Abs,
+    /// How much to spread the parts apart (0 = maximal overlap, 1 = minimal
+    /// overlap).
+    ratio: f64,
+    /// The resulting size of the assembly.
+    size: Abs,
+    /// Whether any two parts had less overlap available than the minimum.
+    too_short: bool,
+}
+
+/// Determine how to lay out a glyph assembly to reach the target size.
+fn layout_assembly(
+    base: &GlyphFragment,
+    assembly: GlyphAssembly,
     target: Abs,
-    axis: Axis,
-) {
+) -> AssemblyLayout {
+    let min_overlap = min_connector_overlap(&base.item.font)
+        .unwrap_or_default()
+        .at(base.item.size);
+
     // Determine the number of times the extenders need to be repeated as well
     // as a ratio specifying how much to spread the parts apart
     // (0 = maximal overlap, 1 = minimal overlap).
     let mut full;
     let mut ratio;
+    let mut too_short = false;
     let mut repeat = 0;
     loop {
         full = Abs::zero();
@@ -596,16 +611,9 @@ fn assemble(
                     .font
                     .to_em(part.end_connector_length.min(next.start_connector_length))
                     .at(base.item.size);
-                if max_overlap < min_overlap {
-                    // This condition happening is indicative of a bug in the
-                    // font.
-                    engine.sink.warn(warning!(
-                       base.item.glyphs[0].span.0,
-                       "glyph has assembly parts with overlap less than minConnectorOverlap";
-                       hint: "its rendering may appear broken - this is probably a font bug";
-                       hint: "please file an issue at https://github.com/typst/typst/issues";
-                    ));
-                }
+                // This condition happening is indicative of a bug in the
+                // font.
+                too_short |= max_overlap < min_overlap;
 
                 advance -= max_overlap;
                 // In case we have that max_overlap < min_overlap, ensure we
@@ -627,6 +635,28 @@ fn assemble(
         }
 
         repeat += 1;
+    }
+
+    AssemblyLayout { repeat, min_overlap, ratio, size: full, too_short }
+}
+
+/// Assemble a glyph from parts.
+fn assemble(
+    engine: &mut Engine,
+    base: &mut GlyphFragment,
+    assembly: GlyphAssembly,
+    layout: AssemblyLayout,
+    axis: Axis,
+) {
+    let AssemblyLayout { repeat, min_overlap, ratio, size: full, too_short } = layout;
+    if too_short {
+        // This condition happening is indicative of a bug in the font.
+        engine.sink.warn(warning!(
+           base.item.glyphs[0].span.0,
+           "glyph has assembly parts with overlap less than minConnectorOverlap";
+           hint: "its rendering may appear broken - this is probably a font bug";
+           hint: "please file an issue at https://github.com/typst/typst/issues";
+        ));
     }
 
     let mut glyphs = vec![];
