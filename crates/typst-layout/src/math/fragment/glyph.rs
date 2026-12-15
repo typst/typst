@@ -289,25 +289,30 @@ impl GlyphFragment {
             }
         }
 
-        // This is either good or the best we've got.
-        if short_target <= best_advance || construction.assembly.is_none() {
-            self.item.glyphs = vec![Glyph {
-                id: best_id.0,
-                x_advance: self.item.font.x_advance(best_id.0).unwrap_or_default(),
-                x_offset: Em::zero(),
-                y_advance: self.item.font.y_advance(best_id.0).unwrap_or_default(),
-                y_offset: Em::zero(),
-                range: self.item.glyphs[0].range.clone(),
-                span: self.item.glyphs[0].span,
-            }];
-            self.update_glyph();
-            return;
+        // Assemble from parts if no variant is good enough. If the assembly
+        // can't reach the target either, use it only if it's larger than the
+        // best variant.
+        if short_target > best_advance
+            && let Some(assembly) = construction.assembly
+        {
+            let layout = layout_assembly(self, assembly, target);
+            if layout.size > best_advance {
+                assemble(engine, self, assembly, layout, axis);
+                return;
+            }
         }
 
-        // Assemble from parts.
-        let assembly = construction.assembly.unwrap();
-        let layout = layout_assembly(self, assembly, target);
-        assemble(engine, self, assembly, layout, axis);
+        // This is either good or the best we've got.
+        self.item.glyphs = vec![Glyph {
+            id: best_id.0,
+            x_advance: self.item.font.x_advance(best_id.0).unwrap_or_default(),
+            x_offset: Em::zero(),
+            y_advance: self.item.font.y_advance(best_id.0).unwrap_or_default(),
+            y_offset: Em::zero(),
+            range: self.item.glyphs[0].range.clone(),
+            span: self.item.glyphs[0].span,
+        }];
+        self.update_glyph();
     }
 
     /// Advance of the glyph along the given axis used during stretching.
@@ -580,6 +585,9 @@ struct AssemblyLayout {
 }
 
 /// Determine how to lay out a glyph assembly to reach the target size.
+///
+/// The resulting size may be smaller than the target if the assembly can't
+/// grow large enough.
 fn layout_assembly(
     base: &GlyphFragment,
     assembly: GlyphAssembly,
@@ -596,6 +604,7 @@ fn layout_assembly(
     let mut ratio;
     let mut too_short = false;
     let mut repeat = 0;
+    let mut prev_full = Abs::zero();
     loop {
         full = Abs::zero();
         ratio = 0.0;
@@ -630,10 +639,13 @@ fn layout_assembly(
             full += ratio * growable;
         }
 
-        if target <= full || repeat >= MAX_REPEATS {
+        // Don't bother continuing if repeats aren't increasing the size.
+        let stuck = repeat >= 2 && full <= prev_full;
+        if target <= full || repeat >= MAX_REPEATS || stuck {
             break;
         }
 
+        prev_full = full;
         repeat += 1;
     }
 
