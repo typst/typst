@@ -219,6 +219,18 @@ $ body^"text" $
 // Hint: please file an issue at https://github.com/typst/typst/issues
 $ stretch(->)^"Gauss-Jordan Elimination" $
 
+--- math-stretch-assembly-no-growth paged ---
+// Test that an assembly which doesn't grow when repeating its extenders isn't
+// used if the largest variant is larger.
+#show math.equation: set text(font: "New Computer Modern Math", weight: "bold")
+$ stretch(⇑, size: #400%) $
+
+--- math-stretch-assembly-no-extenders paged ---
+// Test that an assembly without extenders is still used if it is larger than
+// the largest variant.
+#show math.equation: set text(font: "Garamond-Math")
+$ stretch(=, size: #300%) $
+
 --- math-stretch-explicit-mixed paged html ---
 $ stretch(size: #200%, \/) quad
   \/ quad
