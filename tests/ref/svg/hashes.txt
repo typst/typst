@@ -1364,6 +1364,8 @@ a4f3fee969ca0f0e27c6dcb7a5f6a64b math-spacing-predefined
 e537b7dd078a0e8606024f6b9b55497a math-spacing-set-comprehension
 43def851d92663bc3c3a2f9472c11420 math-spacing-weak
 58ae6a743a37acbeb6830be2701847c6 math-spacing-weak-script
+feb0229f5e1ebe6eabae5eb491a53c6a math-stretch-assembly-no-extenders
+8930f813319d25eabcad05ea8c69c8c5 math-stretch-assembly-no-growth
 ff7473885e9ef8625926e4d3d5d1e893 math-stretch-attach-nested-equation
 ea4f322e2986d35b731379c872be8249 math-stretch-basic
 0efcb2bf14660ceba1346684448dcecc math-stretch-complex
