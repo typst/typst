@@ -172,6 +172,9 @@ The number 123.
 #text(font: "Noto Color Emoji", "🔗⛓‍💥🖥️🔑") \
 #text(font: "Twitter Color Emoji", "🔗⛓‍💥🖥️🔑") \
 
+--- issue-8726-text-colr-clip-box paged ---
+#text(font: "Aref Ruqaa Ink", size: 20pt)[ط]
+
 --- text-font-covers-bad-1 eval ---
 // Error: 17-59 coverage regex may only use dot, letters, and character classes
 // Hint: 17-59 the regex is applied to each letter individually

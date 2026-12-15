@@ -113,6 +113,56 @@ A #box(image("/assets/images/tiger.jpg", height: 1cm, width: 80%)) B
   ```.text
 ))
 
+--- image-svg-nested-groups paged ---
+#image(bytes(
+  ```
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <g dominant-baseline="central">
+      <g>
+        <circle cx="50" cy="50" r="31" fill="#2563eb"/>
+        <text x="50" y="50" font-size="24" text-anchor="middle" fill="white">A</text>
+      </g>
+    </g>
+  </svg>
+  ```.text
+))
+
+--- image-svg-no-op-filter paged ---
+#image(bytes(
+  ```
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="50" height="50">
+    <filter id="f">
+      <feMorphology operator="dilate" radius="0"/>
+    </filter>
+    <circle cx="5" cy="5" r="3" filter="url(#f)"/>
+  </svg>
+  ```.text
+))
+
+--- image-svg-css-fill paged ---
+#image(bytes(
+  ```
+  <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30">
+    <style>
+      .a { fill: red; }
+      .a { <!----> fill: blue; }
+    </style>
+    <rect class="a" width="30" height="30"/>
+  </svg>
+  ```.text
+))
+
+--- image-svg-nested-text paged ---
+#image(bytes(
+  ```
+  <svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">
+    <image
+      href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'&gt;&lt;text y='15'&gt;Text&lt;/text&gt;&lt;/svg&gt;"
+      width="40" height="20"/>
+  </svg>
+  ```.text
+))
+
 --- image-svg-foreign-object-warning paged ---
 // Warning: 1:2-9:3 image contains foreign object
 // Hint: 1:2-9:3 its content will be omitted because Typst cannot render embedded HTML
@@ -487,6 +537,55 @@ A #box(image("/assets/images/tiger.jpg", height: 1cm, width: 80%)) B
 // Error: 8-39 failed to load PDF (page 2 does not exist in assets/images/matplotlib.pdf)
 // Hint: 8-39 the document only has 1 page
 #image("/assets/images/matplotlib.pdf", page: 2)
+
+--- issue-9075-pdf-image-identical-tiling-patterns paged ---
+#image(bytes(
+  ```
+  %PDF-1.7
+  1 0 obj
+  << /Type /Catalog /Pages 2 0 R >>
+  endobj
+  2 0 obj
+  << /Type /Pages /Kids [3 0 R] /Count 1 >>
+  endobj
+  3 0 obj
+  << /Type /Page /Parent 2 0 R /MediaBox [0 0 130 60] /Resources << /Pattern << /P1 5 0 R /P2 6 0 R >> >> /Contents 4 0 R >>
+  endobj
+  4 0 obj
+  << /Length 70 >>
+  stream
+  /Pattern cs /P1 scn 0 0 60 60 re f
+  /Pattern cs /P2 scn 70 0 60 60 re f
+  endstream
+  endobj
+  5 0 obj
+  << /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >> /Length 23 >>
+  stream
+  1 0 0 rg 0 0 10 10 re f
+  endstream
+  endobj
+  6 0 obj
+  << /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >> /Length 23 >>
+  stream
+  0 0 1 rg 0 0 10 10 re f
+  endstream
+  endobj
+  xref
+  0 7
+  0000000000 65535 f
+  0000000009 00000 n
+  0000000058 00000 n
+  0000000115 00000 n
+  0000000253 00000 n
+  0000000373 00000 n
+  0000000558 00000 n
+  trailer
+  << /Size 7 /Root 1 0 R >>
+  startxref
+  743
+  %%EOF
+  ```.text
+))
 
 --- issue-6869-image-zero-sized paged ---
 // Primarily to ensure that it does not crash in PDF export.

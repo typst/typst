@@ -14,9 +14,7 @@ use crate::diag::{
 };
 use crate::foundations::{Bytes, PathOrStr};
 use crate::layout::Axes;
-use crate::text::{
-    Font, FontBook, FontFlags, FontStretch, FontStyle, FontVariant, FontWeight,
-};
+use crate::text::{Font, FontBook, FontVariant, FontWeight};
 use crate::visualize::VectorFormat;
 use crate::visualize::image::raster::{ExchangeFormat, RasterFormat};
 use crate::visualize::image::{ImageFormat, determine_format_from_path};
@@ -38,8 +36,8 @@ impl SvgImage {
     #[comemo::memoize]
     #[typst_macros::time(name = "load svg")]
     pub fn new(data: Bytes) -> LoadResult<SvgImage> {
-        let tree =
-            usvg::Tree::from_data(&data, &base_options()).map_err(format_usvg_error)?;
+        let tree = usvg::Tree::from_data(&data, &base_options(), &no_resolvers())
+            .map_err(format_usvg_error)?;
         Ok(Self(Arc::new(SvgImageInner {
             data,
             size: tree_size(&tree),
@@ -74,30 +72,19 @@ impl SvgImage {
             .map_err(|err| format_usvg_error(usvg::Error::ParsingFailed(err)))?;
 
         let book = world.book();
-        let font_resolver = Mutex::new(FontResolver::new(world, book, families));
+        let font_resolver = SharedFontResolver::new(world, book, families);
         let image_resolver = Mutex::new(ImageResolver::new(world, svg_file));
         let tree = usvg::Tree::from_xmltree(
             &document,
-            &usvg::Options {
-                font_resolver: usvg::FontResolver {
-                    select_font: Box::new(|font, db| {
-                        font_resolver.lock().unwrap().select_font(font, db)
-                    }),
-                    select_fallback: Box::new(|c, exclude_fonts, db| {
-                        font_resolver.lock().unwrap().select_fallback(
-                            c,
-                            exclude_fonts,
-                            db,
-                        )
-                    }),
-                },
-                image_href_resolver: usvg::ImageHrefResolver {
+            &base_options(),
+            &usvg::Resolvers {
+                image_href: usvg::ImageHrefResolver {
                     resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-                    resolve_string: Box::new(|href, opts| {
-                        image_resolver.lock().unwrap().load(href, opts)
+                    resolve_string: Box::new(|href, opts, resolvers| {
+                        image_resolver.lock().unwrap().load(href, opts, resolvers)
                     }),
                 },
-                ..base_options()
+                font: &font_resolver,
             },
         )
         .map_err(format_usvg_error)?;
@@ -108,7 +95,7 @@ impl SvgImage {
 
         let warnings = svg_foreign_object_warning(&document).into_iter().collect();
 
-        let font_hash = font_resolver.into_inner().unwrap().finish();
+        let font_hash = font_resolver.finish();
         let output = Self(Arc::new(SvgImageInner {
             data,
             size: tree_size(&tree),
@@ -152,7 +139,7 @@ impl Hash for SvgImageInner {
 
 /// The base conversion options, to be extended with font-related options
 /// because those can change across the document.
-fn base_options() -> usvg::Options<'static> {
+fn base_options() -> usvg::Options {
     usvg::Options {
         // Disable usvg's default to "Times New Roman".
         font_family: String::new(),
@@ -164,11 +151,18 @@ fn base_options() -> usvg::Options<'static> {
 
         // Override usvg's resource loading defaults.
         resources_dir: None,
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-            resolve_string: Box::new(|_, _| None),
-        },
 
+        ..Default::default()
+    }
+}
+
+/// Resolvers that don't load any fonts or linked images.
+fn no_resolvers() -> usvg::Resolvers<'static> {
+    usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new(|_, _, _| None),
+        },
         ..Default::default()
     }
 }
@@ -183,6 +177,8 @@ fn format_usvg_error(error: usvg::Error) -> LoadError {
     let error = match error {
         usvg::Error::NotAnUtf8Str => "file is not valid UTF-8",
         usvg::Error::MalformedGZip => "file is not compressed correctly",
+        // We enable usvg's `svgz` feature.
+        usvg::Error::SvgzFeatureNotEnabled => unreachable!(),
         usvg::Error::ElementsLimitReached => "file is too large",
         usvg::Error::InvalidSize => "width, height, or viewbox is invalid",
         usvg::Error::ParsingFailed(error) => return format_xml_like_error("SVG", error),
@@ -264,10 +260,8 @@ struct FontResolver<'a> {
     world: Tracked<'a, dyn World + 'a>,
     /// The active list of font families at the location of the SVG.
     families: &'a [&'a str],
-    /// A mapping from Typst font indices to fontdb IDs.
-    to_id: FxHashMap<usize, Option<fontdb::ID>>,
-    /// The reverse mapping.
-    from_id: FxHashMap<fontdb::ID, Font>,
+    /// The fonts loaded so far. Their keys are their indices in the font book.
+    fonts: FxHashMap<usvg::FontKey, Font>,
     /// Accumulates a hash of all used fonts.
     hasher: SipHasher13,
 }
@@ -283,8 +277,7 @@ impl<'a> FontResolver<'a> {
             book,
             world,
             families,
-            to_id: FxHashMap::default(),
-            from_id: FxHashMap::default(),
+            fonts: FxHashMap::default(),
             hasher: SipHasher13::new(),
         }
     }
@@ -297,11 +290,7 @@ impl<'a> FontResolver<'a> {
 
 impl FontResolver<'_> {
     /// Select a font.
-    fn select_font(
-        &mut self,
-        font: &usvg::Font,
-        db: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
+    fn select_font(&mut self, font: &usvg::Font) -> Option<usvg::FontKey> {
         let variant = FontVariant {
             style: font.style().into(),
             weight: FontWeight::from_number(font.weight()),
@@ -318,20 +307,19 @@ impl FontResolver<'_> {
             })
             .chain(self.families.iter().copied())
             .filter_map(|named| self.book.select(&named.to_lowercase(), variant))
-            .find_map(|index| self.get_or_load(index, db))
+            .find_map(|index| self.get_or_load(index))
     }
 
     /// Select a fallback font.
     fn select_fallback(
         &mut self,
         c: char,
-        exclude_fonts: &[fontdb::ID],
-        db: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
+        exclude_fonts: &[usvg::FontKey],
+    ) -> Option<usvg::FontKey> {
         // Get the font info of the originally selected font.
         let like = exclude_fonts
             .first()
-            .and_then(|first| self.from_id.get(first))
+            .and_then(|first| self.fonts.get(first))
             .map(|font| font.info());
 
         // usvg doesn't provide a variant in the fallback handler, but
@@ -344,68 +332,69 @@ impl FontResolver<'_> {
         let index =
             self.book.select_fallback(like, variant, c.encode_utf8(&mut [0; 4]))?;
 
-        self.get_or_load(index, db).filter(|id| !exclude_fonts.contains(id))
+        self.get_or_load(index).filter(|key| !exclude_fonts.contains(key))
     }
 
-    /// Tries to retrieve the ID for the index or loads the font, allocating
-    /// a new ID.
-    fn get_or_load(
-        &mut self,
-        index: usize,
-        db: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
-        self.to_id
-            .get(&index)
-            .copied()
-            .unwrap_or_else(|| self.load(index, db))
+    /// Tries to retrieve the key for the index or loads the font.
+    fn get_or_load(&mut self, index: usize) -> Option<usvg::FontKey> {
+        let key = usvg::FontKey(index as u64);
+        self.fonts
+            .contains_key(&key)
+            .then_some(key)
+            .or_else(|| self.load(index))
     }
 
-    /// Tries to load the font with the given index in the font book into the
-    /// database and returns its ID.
-    fn load(
-        &mut self,
-        index: usize,
-        db: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
+    /// Tries to load the font with the given index in the font book and
+    /// returns its key.
+    fn load(&mut self, index: usize) -> Option<usvg::FontKey> {
         let font = self.world.font(index)?;
-        let info = font.info();
-        let variant = info.variant;
-        let id = Arc::make_mut(db).push_face_info(fontdb::FaceInfo {
-            id: fontdb::ID::dummy(),
-            source: fontdb::Source::Binary(Arc::new(font.data().clone())),
-            index: font.index(),
-            families: vec![(
-                info.family.clone(),
-                ttf_parser::Language::English_UnitedStates,
-            )],
-            post_script_name: String::new(),
-            style: match variant.style {
-                FontStyle::Normal => fontdb::Style::Normal,
-                FontStyle::Italic => fontdb::Style::Italic,
-                FontStyle::Oblique => fontdb::Style::Oblique,
-            },
-            weight: fontdb::Weight(variant.weight.to_number()),
-            stretch: match variant.stretch.round() {
-                FontStretch::ULTRA_CONDENSED => ttf_parser::Width::UltraCondensed,
-                FontStretch::EXTRA_CONDENSED => ttf_parser::Width::ExtraCondensed,
-                FontStretch::CONDENSED => ttf_parser::Width::Condensed,
-                FontStretch::SEMI_CONDENSED => ttf_parser::Width::SemiCondensed,
-                FontStretch::NORMAL => ttf_parser::Width::Normal,
-                FontStretch::SEMI_EXPANDED => ttf_parser::Width::SemiExpanded,
-                FontStretch::EXPANDED => ttf_parser::Width::Expanded,
-                FontStretch::EXTRA_EXPANDED => ttf_parser::Width::ExtraExpanded,
-                FontStretch::ULTRA_EXPANDED => ttf_parser::Width::UltraExpanded,
-                _ => unreachable!(),
-            },
-            monospaced: info.flags.contains(FontFlags::MONOSPACE),
-        });
-
         font.hash(&mut self.hasher);
+        let key = usvg::FontKey(index as u64);
+        self.fonts.insert(key, font);
+        Some(key)
+    }
 
-        self.to_id.insert(index, Some(id));
-        self.from_id.insert(id, font);
+    /// Returns the data of a font that was previously selected.
+    fn data(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
+        let font = self.fonts.get(&key)?;
+        Some(usvg::FontData::new(font.data().clone(), font.index()))
+    }
+}
 
-        Some(id)
+struct SharedFontResolver<'a>(Mutex<FontResolver<'a>>);
+
+impl<'a> SharedFontResolver<'a> {
+    /// Create a new font provider.
+    fn new(
+        world: Tracked<'a, dyn World + 'a>,
+        book: &'a FontBook,
+        families: &'a [&'a str],
+    ) -> Self {
+        Self(Mutex::new(FontResolver::new(world, book, families)))
+    }
+
+    /// Returns a hash of all used fonts.
+    fn finish(self) -> u128 {
+        self.0.into_inner().unwrap().finish()
+    }
+}
+
+impl usvg::FontResolver for SharedFontResolver<'_> {
+    fn select_font(&self, font: &usvg::Font) -> Option<usvg::FontKey> {
+        self.0.lock().unwrap().select_font(font)
+    }
+
+    fn select_fallback(
+        &self,
+        c: char,
+        _: &usvg::Font,
+        used: &[usvg::FontKey],
+    ) -> Option<usvg::FontKey> {
+        self.0.lock().unwrap().select_fallback(c, used)
+    }
+
+    fn load(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
+        self.0.lock().unwrap().data(key)
     }
 }
 
@@ -428,11 +417,16 @@ impl<'a> ImageResolver<'a> {
     /// Load a linked image or return None if a previous image caused an error,
     /// or if the linked image failed to load.
     /// Only the first error message is retained.
-    fn load(&mut self, href: &str, opts: &usvg::Options) -> Option<usvg::ImageKind> {
+    fn load(
+        &mut self,
+        href: &str,
+        opts: &usvg::Options,
+        resolvers: &usvg::Resolvers,
+    ) -> Option<usvg::ImageKind> {
         if self.error.is_some() {
             return None;
         }
-        match self.load_or_error(href, opts) {
+        match self.load_or_error(href, opts, resolvers) {
             Ok(image) => Some(image),
             Err(err) => {
                 self.error = Some(LoadError::text(
@@ -450,6 +444,7 @@ impl<'a> ImageResolver<'a> {
         &mut self,
         href: &str,
         opts: &usvg::Options,
+        resolvers: &usvg::Resolvers,
     ) -> StrResult<usvg::ImageKind> {
         // If the href starts with "file://", strip this prefix to construct an ordinary path.
         let href = href.strip_prefix("file://").unwrap_or(href);
@@ -488,8 +483,9 @@ impl<'a> ImageResolver<'a> {
                 match format {
                     Some(ImageFormat::Vector(vector_format)) => match vector_format {
                         VectorFormat::Svg => {
-                            let tree = usvg::Tree::from_data_nested(&arc_data, opts)
-                                .map_err(|_| "failed to parse SVG")?;
+                            let tree =
+                                usvg::Tree::from_data_nested(&arc_data, opts, resolvers)
+                                    .map_err(|_| "failed to parse SVG")?;
                             Ok(usvg::ImageKind::SVG(tree))
                         }
                         VectorFormat::Pdf => {
