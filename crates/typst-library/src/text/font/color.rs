@@ -649,11 +649,11 @@ impl GlyphPainter<'_> {
         let gradient_id = format!("rg{}", self.gradient_index);
         self.gradient_index += 1;
 
-        // TODO: Normalizing the stops into the 0..1 range moves the circles onto the
-        // first and last stop, which can make `r0` (and in theory `r1`) negative.
-        // SVG cannot express that, so the color line should be cut where the radius
-        // reaches zero, with an interpolated stop inserted at the cut and the
-        // remaining stops reparameterized into the 0..1 range.
+        // TODO: read-fonts normalizes the stops into the 0..1 range by moving the
+        // circles onto the first and last stop, which can make `r0` or `r1`
+        // negative. Its docs say the color line is then truncated where the radius
+        // reaches zero, but it isn't, and SVG can't express a negative radius.
+        // See https://github.com/googlefonts/fontations/issues/2557
         self.svg.start_element("radialGradient");
         self.svg.write_attribute("id", &gradient_id);
         self.svg.write_attribute("cx", &c1.x);
