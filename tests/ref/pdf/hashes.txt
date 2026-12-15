@@ -912,6 +912,7 @@ fe1ece9da8dac10ae404ac3b12bc27d3 issue-8261-string-as-non-numeric
 95c51c0e352baa3496a13869d393cee4 issue-8931-justify-trailing-tracking
 861684eda0ad3dc48fa3aaa9dc676bee issue-9049-gradient-text-zero-height
 01c14aee30f23b153cd59f540d99e56f issue-9054-clipped-path-transform
+3ae2e97d43130b748e146807cc916d38 issue-9167-operator-form-space-like-siblings
 3e67df48d563936b3c263da0215361f5 issue-color-mix-luma
 5b0ad4c8999c09f94a18d0b8b1cbc798 issue-columns-heading
 8edd6beb37015c4431d634728fed8995 issue-curve-in-sized-container

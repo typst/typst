@@ -55,3 +55,7 @@ $ & log x \
 $ top = 1 \
   bot = 2 \
   a perp b $
+
+--- issue-9167-operator-form-space-like-siblings paged html ---
+$ (-"t") quad [-"t"] quad abs(-"t") $
+$ (+"t") quad (- #h(1em)) $
