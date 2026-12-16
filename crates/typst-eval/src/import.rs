@@ -2,7 +2,7 @@ use comemo::TrackedMut;
 use ecow::{EcoString, eco_format, eco_vec};
 use typst_library::World;
 use typst_library::diag::{
-    At, FileError, SourceResult, Trace, Tracepoint, bail, error, warning,
+    At, FileError, Hint, SourceResult, Trace, Tracepoint, bail, error, warning,
 };
 use typst_library::engine::Engine;
 use typst_library::foundations::{
@@ -281,6 +281,7 @@ fn resolve_package(
     let string = bytes.as_str().map_err(FileError::from).at(span)?;
     let manifest: PackageManifest = toml::from_str(string)
         .map_err(|err| eco_format!("package manifest is malformed ({})", err.message()))
+        .hint("try updating to the latest Typst version")
         .at(span)?;
     manifest.validate(&spec).at(span)?;
 
