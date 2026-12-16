@@ -336,3 +336,23 @@ cast! {
     },
     v: Str => v.parse()?,
 }
+
+#[cfg(test)]
+mod tests {
+    use codex::numeral_systems::NamedNumeralSystem;
+
+    #[test]
+    fn shorthands_are_exactly_one_char_long() {
+        for system in NamedNumeralSystem::iter() {
+            if let Some(shorthand) = system.shorthand() {
+                let length = shorthand.chars().count();
+                assert_eq!(
+                    length,
+                    1,
+                    "`{}` numeral system has a {length}-character shorthand",
+                    system.name(),
+                );
+            }
+        }
+    }
+}
