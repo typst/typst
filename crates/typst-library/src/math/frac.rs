@@ -168,20 +168,31 @@ pub struct BinomElem {
     pub lower: Vec<Content>,
 }
 
-/// Render one expression on top of another.
+/// Renders one expression on top of another.
 ///
-/// To render more than two expressions, consider the @math.vec[vector] or
-/// @math.mat[matrix] elements.
+/// #let stirling-notation = "https://en.wikipedia.org/wiki/Stirling_number#Notation"
 ///
-/// This uses the same vertical spacing between expressions as
-/// @math.frac[fractions] and @math.binom[binomials].
+/// This element is designed to render notations such as
+/// #link(stirling-notation)[Stirling Numbers] that should have a similar layout
+/// between two expressions as @math.frac[fractions] or @math.binom[binomials],
+/// but without a predefined semantic meaning.
 ///
 /// = Example <example>
 /// ```example
 /// >>> #set page(width: auto)
 /// $ atop(a, b) $
 ///
-/// $ atop(n, k, delim: chevron) $
+/// #let stirling(n, k, kind: 1) = {
+///   if kind == 1 {
+///     math.atop(n, k, delim: "[")
+///   } else if kind == 2 {
+///     math.atop(n, k, delim: "{")
+///   }
+/// }
+/// $
+///   s(n,k) = stirling(n, k) \
+///   S(n,k) = stirling(n, k, kind: #2)
+/// $
 /// ```
 #[elem(since = "unreleased", keywords = ["over"], Mathy)]
 pub struct AtopElem {
@@ -205,26 +216,22 @@ pub struct AtopElem {
     ///   >>> #set page(width: auto)
     ///   $ atop(1, 2, delim: #("{", ")")) $
     ///
-    ///   #set math.atop(delim: "[")
+    ///   #set math.atop(delim: sym.chevron)
     ///   $ atop(3, 4) $
     ///   ```
     /// )
     ///
-    /// This parameter may produce nicer delimiter spacing than wrapping in an
-    /// @math.lr[`lr`] element or using @math.vec[`vec`] for two expressions:
+    /// This parameter may produce nicer delimiter spacing than wrapping `atop`
+    /// in an @math.lr[`lr`] element:
     ///
     /// #example(
-    ///   title: "Spacing compared to lr and vec",
+    ///   title: "Spacing compared to lr",
     ///   ```
-    ///   >>> #set page(width: 120pt)
-    ///   #place(dy: 2.1em, line(
-    ///     length: 100%,
-    ///     stroke: red + .5pt,
-    ///   ))
+    ///   >>> #set page(width: auto)
     ///   $
-    ///     atop(n, k, delim: #("(", "]"))
-    ///     quad lr(\( atop(n, k) \])
-    ///     quad vec(n, k, delim: #("(", "]"))
+    ///     atop(1/2 x, y, delim: #("(", "]"))
+    ///     space
+    ///     lr(\( atop(1/2 x, y) \])
     ///   $
     ///   ```
     /// )
