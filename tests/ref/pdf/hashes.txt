@@ -1129,6 +1129,9 @@ f09dafe803c9e32df5f3538fed6c30d2 math-at-line-end
 5e5629d96726a061e47c294b89c366f6 math-at-line-start
 dae2c52db3a4fe4064e7130c60ae627c math-at-par-end
 3f01372cc8030843280933487e42ece2 math-at-par-start
+657f1e8515dd54ca13bf936c0e1e3dc4 math-atop
+32424bc6e56283cd9eafeec12da9e8e2 math-atop-delim
+d438e7ed9a29f928f488f032adc1566a math-atop-spacing
 fb891b7c9b579bef459818cdd0f129bd math-attach-default-placement
 58cf9c9ebe6e556c8f4b263e99e17aa7 math-attach-descender-collision
 5112fbabe1f0f9fe39032896c733963c math-attach-double-chain
