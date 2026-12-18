@@ -1572,6 +1572,8 @@ pub enum Unit {
     /// Centimeters.
     Cm,
     /// Inches.
+    ///
+    /// Acts as the containment operator ([`BinOp::In`]) with whitespace.
     In,
     /// Radians.
     Rad,
@@ -1998,6 +2000,8 @@ pub enum BinOp {
     /// The assignment operator: `=`.
     Assign,
     /// The containment operator: `in`.
+    ///
+    /// Acts as the inches unit ([`Unit::In`]) when directly following a number.
     In,
     /// The inverse containment operator: `not in`.
     NotIn,

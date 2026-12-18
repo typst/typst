@@ -226,6 +226,8 @@ pub enum SyntaxKind {
     /// The `for` keyword.
     For,
     /// The `in` keyword.
+    ///
+    /// Parsed as [`SyntaxKind::Numeric`] when directly following a number.
     In,
     /// The `while` keyword.
     While,
