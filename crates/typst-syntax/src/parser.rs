@@ -1363,8 +1363,9 @@ fn destructuring_or_parenthesized<'s>(
 ///
 /// Also adds a nice error/hint for a common case where users accidentally
 /// insert a space between a number and a numeric suffix, e.g. `(1.5 pt,)`
-/// instead of `(1.5pt,)`. And if there is a comma after the suffix, we do eat
-/// it and return `true`.
+/// instead of `(1.5pt,)`. This won't apply for `in` as the expression parser
+/// will consume it as [`SyntaxKind::In`]. And if there is a comma after the
+/// suffix, we do eat it and return `true`.
 fn expect_comma(p: &mut Parser) -> bool {
     if p.eat_if(SyntaxKind::Comma) {
         true
