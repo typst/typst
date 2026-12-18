@@ -1258,9 +1258,11 @@ pub fn is_id_start(c: char) -> bool {
 }
 
 /// Whether a character can continue an identifier.
+///
+/// Note that `_` is implicitly included by [`is_xid_continue`].
 #[inline]
 pub fn is_id_continue(c: char) -> bool {
-    is_xid_continue(c) || c == '_' || c == '-'
+    is_xid_continue(c) || c == '-'
 }
 
 /// Whether a character can start an identifier in math.
