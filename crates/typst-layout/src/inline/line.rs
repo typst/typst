@@ -768,15 +768,7 @@ fn build_output<'a>(
                             let info =
                                 std::mem::replace(info, DecoRenderInfo::new(offset));
 
-                            deco::deco_draw(
-                                Point::with_x(info.left + align_offset),
-                                info.right - info.left,
-                                output,
-                                top,
-                                deco,
-                                data,
-                                info.intersections,
-                            );
+                            render_deco(top, output, align_offset, deco, data, info);
                         }
                     };
                 }
@@ -856,16 +848,7 @@ fn build_output<'a>(
                     }
 
                     Some(EventRenderInfo::Deco(deco, data, info)) => {
-                        eprintln!("=!= Drawing deco: {deco:?} {data:?} {info:?}");
-                        deco::deco_draw(
-                            Point::with_x(info.left + align_offset),
-                            info.right - info.left,
-                            output,
-                            top,
-                            deco,
-                            data,
-                            info.intersections,
-                        );
+                        render_deco(top, output, align_offset, deco, data, info);
                     }
 
                     // Only render an event if there was at least one item within it.
@@ -888,18 +871,29 @@ fn build_output<'a>(
                 push_link_frame(output, dest, &link_info, p.config, remaining, top);
             }
             EventRenderInfo::Deco(deco, data, info) => {
-                deco::deco_draw(
-                    Point::with_x(info.left + align_offset),
-                    info.right - info.left,
-                    output,
-                    top,
-                    deco,
-                    data,
-                    info.intersections,
-                );
+                render_deco(top, output, align_offset, deco, data, info);
             }
         }
     }
+}
+
+fn render_deco(
+    top: Abs,
+    output: &mut Frame,
+    align_offset: Abs,
+    deco: &Decoration,
+    data: &deco::DecoData,
+    info: DecoRenderInfo,
+) {
+    deco::deco_draw(
+        Point::with_x(info.left + align_offset),
+        info.right - info.left,
+        output,
+        top,
+        deco,
+        data,
+        info.intersections,
+    );
 }
 
 /// Adds a paragraph line marker to a paragraph line's output frame if
