@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use typst_library::foundations::StyleChain;
+use typst_library::introspection::{Location, Tag};
 use typst_library::layout::{
     Abs, Fragment, Frame, FrameItem, HideElem, InlineItem, Point, Sides,
 };
-use typst_library::model::{LinkElem, Linkage};
+use typst_library::model::{LinkElem, LinkMarker, Linkage};
 
 /// Frame-level modifications resulting from styles that do not impose any
 /// layout structure.
@@ -122,17 +123,32 @@ pub(super) fn modify_frame(
     link_box_outset: Option<Sides<Abs>>,
 ) {
     if let Some(link) = &modifiers.link {
-        let mut pos = Point::zero();
-        let mut size = frame.size();
-        if let Some(outset) = link_box_outset {
-            pos.y -= outset.top;
-            pos.x -= outset.left;
-            size += outset.sum_by_axis();
+        // If the link marker is inside this frame, its link is already applied
+        // by the frame's own layout. This can happen when a link style is
+        // hoisted out of a paragraph and a show rule wraps it in a grid.
+        if !contains_link_marker(frame, link.origin) {
+            let mut pos = Point::zero();
+            let mut size = frame.size();
+            if let Some(outset) = link_box_outset {
+                pos.y -= outset.top;
+                pos.x -= outset.left;
+                size += outset.sum_by_axis();
+            }
+            frame.push(pos, FrameItem::Link(link.clone(), size));
         }
-        frame.push(pos, FrameItem::Link(link.clone(), size));
     }
 
     apply_hide(frame, modifiers);
+}
+
+fn contains_link_marker(frame: &Frame, origin: Location) -> bool {
+    frame.items().any(|(_, item)| match item {
+        FrameItem::Tag(Tag::Start(content, _)) => content
+            .to_packed::<LinkMarker>()
+            .is_some_and(|marker| marker.location() == Some(origin)),
+        FrameItem::Group(group) => contains_link_marker(&group.frame, origin),
+        _ => false,
+    })
 }
 
 pub(super) fn apply_hide(frame: &mut Frame, modifiers: &FrameModifiers) {
