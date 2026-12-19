@@ -62,6 +62,7 @@ d4bea759a5ef952dfc849d2ca53d9a21 issue-7301-link-tags-empty-link-body-mutliple
 8f73a9fcdd2327110830c7c3dc239274 issue-7777-missing-link-parent-repeated-hyphen
 4c9538b1955e189fda33054d5f5fc50a issue-7789-list-tags-breaking
 9aaaa14dcb8af2161562bd86c8a7d45a issue-8703-single-page-figure-without-bbox
+e57939971e23485fe426b6de063aed86 issue-9169-link-in-grid
 a82a398895d6aa9fbf754e9bccf1fc73 lang-tags-pars-basic
 1d4724e9204407592d0ed20eeb376b51 lang-tags-propagation
 f3dffe7d5f7f86d4ac3d7a2f181602f0 layout-tags-placement-float

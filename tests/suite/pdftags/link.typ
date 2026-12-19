@@ -92,6 +92,14 @@ The following #link("https://github.com/typst/typst")[link breaks across] a line
 #set text(lang: "cs", hyphenate: true)
 #block(width: 0.9cm)[#link("x")[test-]ing]
 
+--- issue-9169-link-in-grid pdftags ---
+#show par: it => {
+  grid(it)
+}
+
+@some-entry
+#figure[] <some-entry>
+
 --- link-tags-nesting-across-pars pdftags ---
 This #link("https://outer.org")[is a split
 #link("https://inner.org")[ multi paragraph link.
