@@ -177,23 +177,33 @@ pub struct BinomElem {
 /// between two expressions as @math.frac[fractions] or @math.binom[binomials],
 /// but without a predefined semantic meaning.
 ///
-/// = Example <example>
-/// ```example
-/// >>> #set page(width: auto)
-/// $ atop(a, b) $
+/// = Examples <examples>
+/// #example(
+///   title: [Using atop directly in math],
+///   open: true,
+///   ```
+///   >>> #set page(width: 120pt)
+///   $ atop(a, b) $
+///   ```
+/// )
 ///
-/// #let stirling(n, k, kind: 1) = {
-///   if kind == 1 {
-///     math.atop(n, k, delim: "[")
-///   } else if kind == 2 {
-///     math.atop(n, k, delim: "{")
+/// #example(
+///   title: [Defining a function for Stirling notation],
+///   open: true,
+///   ```
+///   >>> #set page(width: 120pt)
+///   #let stirling(n, k, kind: 1) = {
+///     if kind == 1 {
+///       math.atop(n, k, delim: "[")
+///     } else if kind == 2 {
+///       math.atop(n, k, delim: "{")
+///     }
 ///   }
-/// }
-/// $
-///   s(n,k) = stirling(n, k) \
-///   S(n,k) = stirling(n, k, kind: #2)
-/// $
-/// ```
+///
+///   $ c(n,k) = stirling(n, k) \
+///     S(n,k) = stirling(n, k, kind: #2) $
+///   ```
+/// )
 #[elem(since = "unreleased", keywords = ["over"], Mathy)]
 pub struct AtopElem {
     /// The upper expression.
