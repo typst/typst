@@ -1,6 +1,8 @@
 use kurbo::{Affine, BezPath, Line, ParamCurve};
 use ttf_parser::{GlyphId, OutlineBuilder};
-use typst_library::layout::{Abs, Em, Frame, FrameItem, Point, Rect, Size, Transform};
+use typst_library::layout::{
+    Abs, Corners, Em, Frame, FrameItem, Point, Rect, Rel, Sides, Size, Transform,
+};
 use typst_library::text::{
     BottomEdge, DecoLine, Decoration, Font, FontInstance, TextEdgeBounds, TextItem,
     TopEdge,
@@ -137,7 +139,7 @@ pub fn decorate(
 }
 
 // Return the top/bottom edge of the text given the metric of the font.
-fn determine_edges(
+pub(super) fn determine_edges(
     text: &TextItem,
     top_edge: TopEdge,
     bottom_edge: BottomEdge,
@@ -213,13 +215,29 @@ impl OutlineBuilder for BezPathBuilder {
 }
 
 #[derive(Debug, PartialEq)]
-pub struct DecoData {
+pub enum DecoData {
+    Line(LineDecoData),
+    Highlight(HighlightData),
+}
+
+#[derive(Debug, PartialEq)]
+pub struct LineDecoData {
     pub stroke: FixedStroke,
     pub offset: Abs,
     pub evade: bool,
     pub background: bool,
     pub gap_padding: Abs,
     pub min_width: Abs,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct HighlightData {
+    pub shift: Abs,
+    pub fill: Option<Paint>,
+    pub stroke: Sides<Option<FixedStroke>>,
+    pub top_edge: TopEdge,
+    pub bottom_edge: BottomEdge,
+    pub radius: Corners<Rel<Abs>>,
 }
 
 /// Initialize data required to layout the line.
@@ -229,13 +247,8 @@ pub fn init_decos(
     shift: Abs,
     text_size: Abs,
     text_fill: &Paint,
-) -> Option<DecoData> {
+) -> DecoData {
     let font_metrics = font.metrics();
-
-    if let DecoLine::Highlight { .. } = &deco.line {
-        // TODO...
-        todo!();
-    }
 
     let (stroke, metrics, offset, evade, background) = match &deco.line {
         DecoLine::Strikethrough { stroke, offset, background } => {
@@ -253,7 +266,16 @@ pub fn init_decos(
             //let metrics =
             //    LineMetrics { position: Em::new(0.25), thickness: Em::new(0.06) };
         }
-        _ => return None,
+        DecoLine::Highlight { fill, stroke, top_edge, bottom_edge, radius } => {
+            return DecoData::Highlight(HighlightData {
+                shift,
+                fill: fill.clone(),
+                stroke: stroke.clone(),
+                top_edge: *top_edge,
+                bottom_edge: *bottom_edge,
+                radius: *radius,
+            });
+        }
     };
 
     let offset = offset.unwrap_or(-metrics.position.at(text_size)) - shift;
@@ -265,7 +287,7 @@ pub fn init_decos(
     let gap_padding = Abs::zero(); // 0.08 * text_size;
     let min_width = Abs::pt(0.01); // 0.162 * text_size;
 
-    Some(DecoData {
+    DecoData::Line(LineDecoData {
         stroke,
         offset,
         evade,
@@ -433,13 +455,35 @@ pub fn deco_intersect_frames(
     }
 }
 
-pub fn deco_draw(
+pub fn highlight_draw(
+    output: &mut Frame,
+    deco: &Decoration,
+    pos: Point,
+    top: Abs,
+    bottom: Abs,
+    width: Abs,
+    shift: Abs,
+    fill: Option<&Paint>,
+    stroke: &Sides<Option<FixedStroke>>,
+    radius: &Corners<Rel<Abs>>,
+) {
+    let size = Size::new(width + 2.0 * deco.extent, top + bottom);
+    let sides = styled_rect(size, radius, fill.cloned(), stroke);
+    let origin = Point::new(pos.x - deco.extent, pos.y - top - shift);
+    output.push_multiple(
+        sides
+            .into_iter()
+            .map(|shape| (origin, FrameItem::Shape(shape, Span::detached()))),
+    );
+}
+
+pub fn line_deco_draw(
     pos: Point,
     width: Abs,
     frame: &mut Frame,
     baseline: Abs,
     deco: &Decoration,
-    data: &DecoData,
+    data: &LineDecoData,
     mut intersections: Vec<Abs>,
 ) {
     let start = pos.x - deco.extent;
