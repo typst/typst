@@ -280,9 +280,9 @@ pub fn families(styles: StyleChain<'_>) -> impl Iterator<Item = &'_ FontFamily> 
     styles.get_ref(TextElem::font).into_iter().chain(tail.iter())
 }
 
-/// A delimiter is a single character that is used to delimit a matrix, vector
-/// or cases. The character has to be a Unicode codepoint tagged as a math
-/// "opening", "closing" or "fence".
+/// A delimiter is a single character that is used to delimit a matrix, vector,
+/// or similar construct. The character has to be a Unicode codepoint tagged as
+/// a math "opening", "closing" or "fence".
 ///
 /// Typically, the delimiter is stretched to fit the height of whatever it
 /// delimits.
