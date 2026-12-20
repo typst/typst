@@ -28,8 +28,6 @@ impl Eval for ast::FuncCall<'_> {
         let span = self.span();
         let callee = self.callee();
 
-        vm.engine.route.check_call_depth().at(span)?;
-
         // Try to evaluate as a call to an associated function or field.
         if let ast::Expr::FieldAccess(access) = callee {
             let target_expr = access.target();
@@ -53,14 +51,14 @@ impl Eval for ast::FuncCall<'_> {
                 FieldCallee::Func(func) => {
                     let args = match maybe_args {
                         Some(args) => args,
-                        None => self.args().eval(vm)?.spanned(span),
+                        None => self.args().eval(vm)?,
                     };
                     call_func(vm, func, args, span)
                 }
                 FieldCallee::Method(func, target) => {
                     let mut args = match maybe_args {
                         Some(args) => args,
-                        None => self.args().eval(vm)?.spanned(span),
+                        None => self.args().eval(vm)?,
                     };
                     // Method calls pass the target as the first argument.
                     args.insert(0, target_expr.span(), target);
@@ -75,7 +73,7 @@ impl Eval for ast::FuncCall<'_> {
                 .cast::<Func>()
                 .map_err(|err| hint_if_shadowed_std(vm, &callee, err))
                 .at(callee.span())?;
-            let args = self.args().eval(vm)?.spanned(span);
+            let args = self.args().eval(vm)?;
             call_func(vm, func, args, span)
         }
     }
@@ -94,8 +92,6 @@ fn eval_math_call(vm: &mut Vm, math_call: ast::MathCall) -> SourceResult<Value> 
     let span = math_call.span();
     let callee = math_call.callee();
     let mut target_span = Span::detached();
-
-    vm.engine.route.check_call_depth().at(span)?;
 
     let math_call_result = match callee {
         ast::MathAccess::MathIdent(ident) => {
@@ -147,11 +143,11 @@ fn eval_math_call(vm: &mut Vm, math_call: ast::MathCall) -> SourceResult<Value> 
     let args = math_call.args();
     match math_call_result {
         FieldCallee::Func(func) => {
-            let args = args.eval(vm)?.spanned(span);
+            let args = args.eval(vm)?;
             call_func(vm, func, args, span)
         }
         FieldCallee::Method(func, target) => {
-            let mut args = args.eval(vm)?.spanned(span);
+            let mut args = args.eval(vm)?;
             // Method calls pass the target as the first argument.
             args.insert(0, target_span, target);
             call_func(vm, func, args, span)
@@ -165,15 +161,23 @@ fn eval_math_call(vm: &mut Vm, math_call: ast::MathCall) -> SourceResult<Value> 
 
 /// Call a function.
 fn call_func(vm: &mut Vm, func: Func, args: Args, span: Span) -> SourceResult<Value> {
+    let args = args.spanned(span);
     let func = func.spanned(span);
-    let f = || func.call(&mut vm.engine, vm.context, args, span);
+    let f = || {
+        // We check call depth after growing the stack since the check itself
+        // can use a lot of stack space.
+        vm.engine.route.check_call_depth().at(span)?;
+        func.call(&mut vm.engine, vm.context, args, span)
+    };
 
     // Stacker is broken on WASM.
     #[cfg(target_arch = "wasm32")]
     return f();
 
+    // We use 128KiB as our red zone since we've observed some call paths going
+    // through here that need more than 60KiB of stack space in debug builds.
     #[cfg(not(target_arch = "wasm32"))]
-    stacker::maybe_grow(32 * 1024, 2 * 1024 * 1024, f)
+    stacker::maybe_grow(128 * 1024, 2 * 1024 * 1024, f)
 }
 
 /// Attempt to resolve a mutating method call by evaluating args and then
