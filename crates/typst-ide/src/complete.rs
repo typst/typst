@@ -1441,22 +1441,29 @@ impl<'a> CompletionContext<'a> {
         let guard = self.binding_guard();
         let filter = |value: &Value| check_value_recursively(&guard, value, &filter_fn);
 
-        let mut defined = BTreeMap::<EcoString, Option<Value>>::new();
+        let mut defined =
+            BTreeMap::<EcoString, (Option<Value>, Option<CompletionKind>)>::new();
+
         named_items(self.world, self.leaf.clone(), |item| {
             let name = item.name();
+            let kind = match item {
+                crate::NamedItem::Fn(_) => Some(CompletionKind::Func),
+                _ => None,
+            };
+
             if !name.is_empty() && item.value().as_ref().is_none_or(filter) {
-                defined.insert(name.clone(), item.value());
+                defined.insert(name.clone(), (item.value(), kind));
             }
 
             None::<()>
         });
 
-        for (name, value) in &defined {
+        for (name, (value, kind)) in &defined {
             if let Some(value) = value {
                 self.value_completion(name.clone(), value);
             } else {
                 self.completions.push(Completion {
-                    kind: CompletionKind::Constant,
+                    kind: kind.clone().unwrap_or(CompletionKind::Constant),
                     label: name.clone(),
                     apply: None,
                     detail: None,
@@ -1598,6 +1605,7 @@ mod tests {
     trait CompletionExt {
         fn must_apply_as<'a>(&self, apply: impl Into<Option<&'a str>>) -> &Self;
         fn must_have_detail<'a>(&self, detail: impl Into<Option<&'a str>>) -> &Self;
+        fn must_be_of_kind(&self, kind: CompletionKind) -> &Self;
     }
 
     impl CompletionExt for Completion {
@@ -1610,6 +1618,12 @@ mod tests {
         #[track_caller]
         fn must_have_detail<'a>(&self, detail: impl Into<Option<&'a str>>) -> &Self {
             assert_eq!(self.detail.as_deref(), detail.into());
+            self
+        }
+
+        #[track_caller]
+        fn must_be_of_kind(&self, kind: CompletionKind) -> &Self {
+            assert_eq!(self.kind, kind);
             self
         }
     }
@@ -2107,7 +2121,17 @@ mod tests {
             .with_source("lib.typ", crate::tests::EXAMPLE_CLOSURE);
         let res = test(&world, -1);
         res.must_include(["foo"]);
-        res.at("foo").must_have_detail("A useful function.");
+        res.at("foo")
+            .must_have_detail("A useful function.")
+            .must_be_of_kind(CompletionKind::Func);
+    }
+
+    #[test]
+    fn test_autocomplete_local_user_function() {
+        let world = TestWorld::new("#let foo(bar) = [x]\n#fo");
+        let res = test(&world, -1);
+        res.must_include(["foo"]);
+        res.at("foo").must_be_of_kind(CompletionKind::Func);
     }
 
     #[test]
@@ -2116,7 +2140,11 @@ mod tests {
             .with_source("lib.typ", crate::tests::EXAMPLE_CLOSURE);
         let res = test(&world, -2);
         res.must_include(["forest", "tree"]);
-        res.at("forest").must_have_detail("More trees.");
-        res.at("tree").must_have_detail("Tree with three slashes.");
+        res.at("forest")
+            .must_have_detail("More trees.")
+            .must_be_of_kind(CompletionKind::Param);
+        res.at("tree")
+            .must_have_detail("Tree with three slashes.")
+            .must_be_of_kind(CompletionKind::Param);
     }
 }
