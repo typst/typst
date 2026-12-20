@@ -407,6 +407,11 @@ impl HtmlAttrs {
             .find(|&&mut (k, _)| k == attr)
             .map(|(_, v)| v)
     }
+
+    /// Removes the value for an attribute, if present.
+    pub fn remove(&mut self, attr: HtmlAttr) {
+        self.0.retain(|&mut (k, _)| k != attr);
+    }
 }
 
 impl Fold for HtmlAttrs {
