@@ -184,7 +184,7 @@ e936ad2781a6a43c39a97edf662d09c1 curve-multiple-non-closed
 b6cfc15b56cc8ea999c04fab69d76f7a curve-quad-mirror
 cad2402fe79dd3c1bd0b945c0c6c6192 curve-stroke-gradient
 2e40499ed4b91aeb66435b5d34dfd62d curve-stroke-gradient-sharp
-78b432dd6ad0b47a7255ef13ae466c43 decimal-display
+50a3d603c57db3869277a059445ea2c4 decimal-display
 ab26ff261d29ce644fbd387623fb0df5 decimal-display-round
 c4a0c67ade80373690e4e942a83d46ef destructuring-during-loop-continue
 5af879c97aba05ed186cf04128c8c303 dict-basic-syntax

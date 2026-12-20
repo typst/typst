@@ -960,14 +960,17 @@ impl Lexer<'_> {
         if ident == "_" { SyntaxKind::Underscore } else { SyntaxKind::Ident }
     }
 
-    /// Lex a single number, either an integer or a float, possibly with a
-    /// numeric suffix (`pt`, `deg`, `%`, etc.). Integers may also have a prefix
-    /// for binary, octal, or hexadecimal bases, but only base-10 integers can
-    /// have a numeric suffix (if so, they will be treated as floats in the
-    /// AST).
+    /// Lex a single number, either an integer, a decimal, or a float, possibly
+    /// with a numeric suffix (`pt`, `deg`, `%`, etc.). Integers may also have a
+    /// prefix for binary, octal, or hexadecimal bases, but only base-10
+    /// integers can have a numeric suffix (if so, they will be treated as
+    /// floats in the AST).
     ///
     /// Floating point numbers can use exponent notation with `e` or `E`, such
     /// as `5.0e-3in` for `0.005in`.
+    ///
+    /// Decimal numbers use the `d` suffix, but cannot currently use exponent
+    /// notation.
     fn number(&mut self, start: usize, first_c: char) -> SyntaxKind {
         // Handle alternative integer bases.
         let base = match first_c {
@@ -986,6 +989,7 @@ impl Lexer<'_> {
 
         // Read floating point digits and exponents.
         let mut is_float = false;
+        let mut has_exponent = false;
         if base.is_none() {
             // Read digits following a dot. Make sure not to confuse a spread
             // operator or a method call for the decimal separator.
@@ -1001,6 +1005,7 @@ impl Lexer<'_> {
 
             // Read the exponent.
             if !self.s.at("em") && self.s.eat_if(['e', 'E']) {
+                has_exponent = true;
                 is_float = true;
                 self.s.eat_if(['+', '-']);
                 self.s.eat_while(char::is_ascii_digit);
@@ -1010,19 +1015,36 @@ impl Lexer<'_> {
         let number = self.s.from(start);
         let suffix = self.s.eat_while(|c: char| c.is_ascii_alphanumeric() || c == '%');
 
+        enum NumberSuffix {
+            None,
+            Decimal,
+            Numeric,
+        }
+
         let mut suffix_result = if suffix.is_empty() {
-            Ok(None)
+            Ok(NumberSuffix::None)
+        } else if suffix == "d" {
+            Ok(NumberSuffix::Decimal)
         } else if suffix.parse::<ast::Unit>().is_ok() {
-            Ok(Some(()))
+            Ok(NumberSuffix::Numeric)
         } else {
             Err(eco_format!("invalid number suffix: `{suffix}`"))
         };
 
+        // If this is an `Err`, the suffix result is used as a hint.
         let number_result = if is_float {
-            if number.parse::<f64>().is_err() {
-                // The only invalid case should be when a float lacks digits after
-                // the exponent: e.g. `1.2e`, `2.3E-`, or `1EM`.
+            let float_parse = number.parse::<f64>();
+            if float_parse.is_err() {
+                // The only invalid case should be when a float lacks digits
+                // after the exponent: e.g. `1.2e`, `2.3E-`, or `1EM`.
                 Err(eco_format!("invalid floating point number: `{number}`"))
+            } else if matches!(suffix_result, Ok(NumberSuffix::Decimal)) && has_exponent {
+                // FUTURE: We would like to allow decimals to use exponent
+                // syntax as well, but it isn't supported by the `rust_decimal`
+                // crate. We should either ask them to add it or implement it
+                // ourselves. This would allow odd syntax like `1e-2d`, but we
+                // already allow `1e-2pt` so it's fine.
+                Err(eco_format!("decimal literals cannot use exponent notation"))
             } else {
                 Ok(())
             }
@@ -1034,7 +1056,7 @@ impl Lexer<'_> {
                 Ok(value) => {
                     if suffix_result.is_ok() {
                         suffix_result = Err(eco_format!(
-                            "try using a decimal number: `{value}{suffix}`"
+                            "try using a normal base 10 number: `{value}{suffix}`"
                         ));
                     }
                     Err(eco_format!("{name} numbers cannot have a suffix"))
@@ -1053,18 +1075,19 @@ impl Lexer<'_> {
                 Err(_) => Ok(()),
             }
         } else {
-            // Decimal integer errors are handled in the AST. Note that
-            // too-large decimal integers that have suffixes will be silently
-            // treated as floats.
+            // Base 10 integer errors are handled in the AST. Note that numeric
+            // suffix numbers will instead parse as a float, so values too
+            // large/small for an i64 won't produce errors for integers.
             Ok(())
         };
 
         // Return our number or write an error with helpful hints.
         match (number_result, suffix_result) {
             // Valid numbers :D
-            (Ok(()), Ok(None)) if is_float => SyntaxKind::Float,
-            (Ok(()), Ok(None)) => SyntaxKind::Int,
-            (Ok(()), Ok(Some(()))) => SyntaxKind::Numeric,
+            (Ok(()), Ok(NumberSuffix::None)) if is_float => SyntaxKind::Float,
+            (Ok(()), Ok(NumberSuffix::None)) => SyntaxKind::Int,
+            (Ok(()), Ok(NumberSuffix::Decimal)) => SyntaxKind::Decimal,
+            (Ok(()), Ok(NumberSuffix::Numeric)) => SyntaxKind::Numeric,
             // Invalid numbers :(
             (Err(number_err), Err(suffix_err)) => {
                 let error = self.error(number_err);
