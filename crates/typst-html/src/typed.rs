@@ -133,7 +133,7 @@ fn construct(element: &'static data::ElemInfo, args: &mut Args) -> SourceResult<
                 Some(s) => *s = string,
                 None => attrs.push(key, string),
             },
-            Ok(None) => attrs.0.retain(|(k, _)| *k != key),
+            Ok(None) => attrs.remove(key),
             Err(diags) => errors.extend(diags),
         }
 
