@@ -66,9 +66,9 @@ use crate::foundations::{Repr, Str, cast, func, repr, scope, ty};
 /// planned for the future.
 ///
 /// You can convert decimals to strings using the @str constructor:
-/// `{str(1.25d)}`. This can let you can post-process the displayed
-/// representation, e.g. to replace the period with a comma (as a stand-in for
-/// proper built-in localization to languages that use the comma).
+/// `{str(1.25d)}`. This can let you post-process the displayed representation,
+/// e.g. to replace the period with a comma (as a stand-in for proper built-in
+/// localization to languages that use the comma).
 ///
 /// = Precision and limits <precision-and-limits>
 /// A `decimal` number has a limit of 28 to 29 significant base-10 digits. This
@@ -292,7 +292,7 @@ impl Decimal {
     /// inherently imprecise.* It is easy to accidentally perform this cast by
     /// writing `{decimal(1.234)}` (note the lack of double quotes), which is
     /// why Typst will emit a warning in that case. You should write either
-    /// `1.234d` or `{decimal("1.234")}` instead.
+    /// `{1.234d}` or `{decimal("1.234")}` instead.
     ///
     /// Floats that are NaN or infinite cannot be cast to decimals and will
     /// raise an error.
@@ -313,8 +313,7 @@ impl Decimal {
                 Self::from_str(&fixed_str)
                     .map_err(|message| {
                         let mut err = HintedString::new(message);
-                        if fixed_str.ends_with("d")
-                            && let no_suffix = fixed_str.trim_end_matches("d")
+                        if let Some(no_suffix) = fixed_str.strip_suffix("d")
                             && Self::from_str(no_suffix).is_ok()
                         {
                             err.hint(eco_format!(
@@ -354,7 +353,7 @@ fn warn_on_float_literal(float: f64, engine: &mut Engine, span: Span) -> Option<
         } else if float_text.ends_with('.') {
             // Avoid producing invalid syntax with a trailing dot like `123.d`
             // by just removing the dot: `123d`. This is due to our overly
-            // flexibile float syntax rather than an imprecise input.
+            // flexible float syntax rather than an imprecise input.
             float_text.pop();
         }
         // Note that `number_text` can still fail `Decimal::from_str`, e.g. if
