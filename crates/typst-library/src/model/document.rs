@@ -189,14 +189,33 @@ pub struct DocumentElem {
     pub keywords: OneOrMultiple<EcoString>,
 
     /// A revision identifier for the document.
-    /// When exported to PDF, it is embedded in the file's metadata.
     ///
-    /// Use a non-empty string for a revision label, or a structured version
-    /// such as: `{version(0, 0, 7)}`. For example, to label a draft report:
+    /// Can be either a structured @version or a non-empty string.
     ///
-    /// ```typ
-    /// #set document(version: "first-draft")
-    /// ```
+    /// When exporting to PDF, the version is embedded in the file's metadata.
+    /// Note that this parameter defines the _document's_ version identifier,
+    /// which is not to be confused with the
+    /// @pdf.standard:pdf-versions[PDF version] of the exported file.
+    ///
+    /// #example(
+    ///   title: [Structured form],
+    ///   ```
+    ///   #set document(version: version(1, 2))
+    ///
+    ///   #title[Spec v#context document.version]
+    ///   This specification sets forth ...
+    ///   ```
+    /// )
+    ///
+    /// #example(
+    ///   title: [String form],
+    ///   ```
+    ///   #set document(version: "2025/Q4")
+    ///
+    ///   #title[Product catalog]
+    ///   #emph[Revision #context document.version]
+    ///   ```
+    /// )
     pub version: Option<DocumentVersion>,
 
     /// The document's creation date.
