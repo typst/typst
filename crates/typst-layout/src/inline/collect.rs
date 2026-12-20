@@ -337,42 +337,43 @@ pub fn collect<'e, 'a: 'e>(
                         let size = styles.resolve(TextElem::size);
                         let fill = styles.get_cloned(TextElem::fill);
                         let shift = styles.resolve(TextElem::baseline);
-                        if let Some(data) =
-                            deco::init_decos(&deco_marker.deco, &font, shift, size, &fill)
+                        let data = deco::init_decos(
+                            &deco_marker.deco,
+                            &font,
+                            shift,
+                            size,
+                            &fill,
+                        );
+
+                        let deco = event_arena.alloc(EventData::Deco(
+                            location,
+                            // TODO: consider using arc to not clone?
+                            deco_marker.deco.clone(),
+                            data,
+                        ));
+
+                        collector.push_event(Event::Start(deco));
+                        events.active.push(deco);
+
+                        // Structure of 'shared_decos':
+                        // `[
+                        //      outer par 1, outer par 2,
+                        //      | this par 1, this par 2
+                        // ]`
+                        // We basically search for position "|".
+                        if let Some(shared_pos) =
+                            events.shared_decos.iter().position(|d| d.origin == location)
                         {
-                            let deco = event_arena.alloc(EventData::Deco(
-                                location,
-                                // TODO: consider using arc to not clone?
-                                deco_marker.deco.clone(),
-                                data,
-                            ));
-
-                            collector.push_event(Event::Start(deco));
-                            events.active.push(deco);
-
-                            // Structure of 'shared_decos':
-                            // `[
-                            //      outer par 1, outer par 2,
-                            //      | this par 1, this par 2
-                            // ]`
-                            // We basically search for position "|".
-                            if let Some(shared_pos) = events
-                                .shared_decos
-                                .iter()
-                                .position(|d| d.origin == location)
-                            {
-                                // Deco starts inside the paragraph, so don't
-                                // apply it separately unnecessarily, as we
-                                // already pushed an event for it.
-                                //
-                                // Use `swap_remove` for efficiency as,
-                                // logically, all decoration markers from this
-                                // point onwards should be in this paragraph, so
-                                // they will all be removed, and therefore
-                                // ordering doesn't matter from this index
-                                // onwards.
-                                events.shared_decos.swap_remove(shared_pos);
-                            }
+                            // Deco starts inside the paragraph, so don't apply
+                            // it separately unnecessarily, as we already pushed
+                            // an event for it.
+                            //
+                            // Use `swap_remove` for efficiency as, logically,
+                            // all decoration markers from this point onwards
+                            // should be in this paragraph, so they will all be
+                            // removed, and therefore ordering doesn't matter
+                            // from this index onwards.
+                            events.shared_decos.swap_remove(shared_pos);
                         }
                     }
                 }
@@ -406,9 +407,16 @@ pub fn collect<'e, 'a: 'e>(
                             && let Some([.., deco]) = prev_styles.get_cloned(TextElem::deco).as_deref()
                             && deco.origin == *location
                             && !styles.get(HideElem::hidden)
-                            // TODO(decos): should decodata be per-line?
-                            && let Some(data) = deco::init_decos(&deco.deco, &config.font, config.shift, config.font_size, &config.fill)
                         {
+                            // TODO(decos): should decodata be per-line?
+                            let data = deco::init_decos(
+                                &deco.deco,
+                                &config.font,
+                                config.shift,
+                                config.font_size,
+                                &config.fill,
+                            );
+
                             let deco = event_arena.alloc(EventData::Deco(
                                 deco.origin,
                                 deco.deco.clone(),
@@ -455,21 +463,17 @@ pub fn collect<'e, 'a: 'e>(
         for deco in events.shared_decos {
             // TODO(decos): this uses deco information from the beginning of the
             // paragraph...
-            if let Some(data) = deco::init_decos(
+            let data = deco::init_decos(
                 &deco.deco,
                 &config.font,
                 config.shift,
                 config.font_size,
                 &config.fill,
-            ) {
-                let deco = event_arena.alloc(EventData::Deco(
-                    deco.origin,
-                    deco.deco.clone(),
-                    data,
-                ));
-                events.initial.push(deco);
-                collector.push_event(Event::End(deco));
-            }
+            );
+            let deco =
+                event_arena.alloc(EventData::Deco(deco.origin, deco.deco.clone(), data));
+            events.initial.push(deco);
+            collector.push_event(Event::End(deco));
         }
     }
 

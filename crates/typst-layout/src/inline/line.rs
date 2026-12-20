@@ -5,7 +5,7 @@ use ecow::EcoVec;
 use typst_library::engine::Engine;
 use typst_library::introspection::{SplitLocator, Tag, TagFlags};
 use typst_library::layout::{
-    Abs, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point, Transform,
+    Abs, Axes, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point, Transform,
 };
 use typst_library::model::ParLineMarker;
 use typst_library::text::{Decoration, FontInstance, Lang, TextElem, families, variant};
@@ -508,10 +508,19 @@ struct LinkRenderInfo {
 
 /// Accumulates metrics of a decoration that may span multiple items.
 #[derive(Debug, Default)]
-struct DecoRenderInfo {
+struct LineDecoRenderInfo {
     left: Abs,
     right: Abs,
     intersections: Vec<Abs>,
+}
+
+/// Accumulates metrics of a highlight decoration.
+#[derive(Debug, Default)]
+struct HighlightRenderInfo {
+    left: Abs,
+    right: Abs,
+    top: Abs,
+    bottom: Abs,
 }
 
 struct RenderInfo<'a> {
@@ -523,7 +532,8 @@ struct RenderInfo<'a> {
 
 enum EventRenderInfo<'a> {
     Link(&'a Linkage, LinkRenderInfo),
-    Deco(&'a Decoration, &'a deco::DecoData, DecoRenderInfo),
+    LineDeco(&'a Decoration, &'a deco::LineDecoData, LineDecoRenderInfo),
+    Highlight(&'a Decoration, &'a deco::HighlightData, HighlightRenderInfo),
 }
 
 impl LinkRenderInfo {
@@ -532,7 +542,13 @@ impl LinkRenderInfo {
     }
 }
 
-impl DecoRenderInfo {
+impl LineDecoRenderInfo {
+    fn new(left: Abs) -> Self {
+        Self { left, right: left, ..Default::default() }
+    }
+}
+
+impl HighlightRenderInfo {
     fn new(left: Abs) -> Self {
         Self { left, right: left, ..Default::default() }
     }
@@ -694,7 +710,7 @@ pub fn commit<'l>(
     // during introspection and thus things like counters.
     frames.sort_unstable_by_key(|(_, _, idx, _, _)| *idx);
 
-    build_output(p, active_events, remaining, top, frames, &mut output);
+    build_output(p, active_events, remaining, top, size, frames, &mut output);
 
     Ok(output)
 }
@@ -707,6 +723,7 @@ fn build_output<'a>(
     active_events: &mut Vec<&'a EventData>,
     remaining: Abs,
     top: Abs,
+    size: Axes<Abs>,
     frames: Vec<(Abs, Option<Frame>, LogicalIndex, Option<usize>, &'a ItemEntry<'_>)>,
     output: &mut Frame,
 ) {
@@ -717,6 +734,10 @@ fn build_output<'a>(
     let mut event_stack: Vec<(&EventData, Option<RenderInfo>)> =
         active_events.iter().map(|&l| (l, None)).collect();
 
+    // For items whose frames go before all others.
+    let mut bg_output = Frame::soft(size);
+    bg_output.set_baseline(top);
+
     // Construct the line's frame.
     let align_offset = p.config.align.position(remaining);
     for (offset, frame, _, frame_index, item) in frames {
@@ -724,12 +745,14 @@ fn build_output<'a>(
         let mut frame_top = Abs::zero();
         let mut frame_bottom = Abs::zero();
         let x = offset + align_offset;
+        let mut y = top;
 
         if let Some(frame) = &frame {
             // Make this information available without matching later.
             frame_width = frame.width();
             frame_top = frame.baseline();
             frame_bottom = frame.height() - frame.baseline();
+            y = top - frame.baseline();
         }
 
         // Only process links if this frame has a visual index (in particular,
@@ -742,8 +765,20 @@ fn build_output<'a>(
                             EventRenderInfo::Link(&link, LinkRenderInfo::new(offset))
                         }
 
-                        EventData::Deco(_, deco, data) => {
-                            EventRenderInfo::Deco(deco, data, DecoRenderInfo::new(offset))
+                        EventData::Deco(_, deco, deco::DecoData::Line(data)) => {
+                            EventRenderInfo::LineDeco(
+                                deco,
+                                data,
+                                LineDecoRenderInfo::new(offset),
+                            )
+                        }
+
+                        EventData::Deco(_, deco, deco::DecoData::Highlight(data)) => {
+                            EventRenderInfo::Highlight(
+                                deco,
+                                data,
+                                HighlightRenderInfo::new(offset),
+                            )
                         }
                     };
 
@@ -764,11 +799,24 @@ fn build_output<'a>(
                             *info = LinkRenderInfo::new(offset);
                         }
 
-                        EventRenderInfo::Deco(deco, data, info) => {
+                        EventRenderInfo::LineDeco(deco, data, info) => {
                             let info =
-                                std::mem::replace(info, DecoRenderInfo::new(offset));
+                                std::mem::replace(info, LineDecoRenderInfo::new(offset));
 
-                            render_deco(top, output, align_offset, deco, data, info);
+                            render_line_deco(top, output, align_offset, deco, data, info);
+                        }
+
+                        EventRenderInfo::Highlight(deco, data, info) => {
+                            let info =
+                                std::mem::replace(info, HighlightRenderInfo::new(offset));
+
+                            render_highlight_deco(
+                                &mut bg_output,
+                                align_offset,
+                                deco,
+                                data,
+                                info,
+                            );
                         }
                     };
                 }
@@ -787,7 +835,7 @@ fn build_output<'a>(
                             leading.set_max(text.styles.resolve(ParElem::leading));
                         }
                     }
-                    EventRenderInfo::Deco(_, data, info) => {
+                    EventRenderInfo::LineDeco(_, data, info) => {
                         info.left.set_min(offset);
                         info.right.set_max(offset + frame_width);
 
@@ -814,12 +862,35 @@ fn build_output<'a>(
                             );
                         }
                     }
+                    EventRenderInfo::Highlight(_, data, info) => {
+                        info.left.set_min(offset);
+                        info.right.set_max(offset + frame_width);
+
+                        if let Item::Text(_) = &**item
+                            && let Some(frame) = &frame
+                            && let Some((_, FrameItem::Text(text))) = frame.items().next()
+                        {
+                            // We can assume the first item in a text frame is
+                            // text, unless `hide` was applied, then we don't do
+                            // anything.
+                            let (text_top, text_bottom) = deco::determine_edges(
+                                text,
+                                data.top_edge,
+                                data.bottom_edge,
+                            );
+
+                            info.top.set_max(text_top - frame_top);
+                            info.bottom.set_max(text_bottom + frame_top);
+                        } else {
+                            info.top.set_max(frame_top);
+                            info.bottom.set_max(frame_bottom);
+                        }
+                    }
                 };
             }
         }
 
         if let Some(frame) = frame {
-            let y = top - frame.baseline();
             output.push_frame(Point::new(x, y), frame);
         }
 
@@ -847,8 +918,18 @@ fn build_output<'a>(
                         );
                     }
 
-                    Some(EventRenderInfo::Deco(deco, data, info)) => {
-                        render_deco(top, output, align_offset, deco, data, info);
+                    Some(EventRenderInfo::LineDeco(deco, data, info)) => {
+                        render_line_deco(top, output, align_offset, deco, data, info);
+                    }
+
+                    Some(EventRenderInfo::Highlight(deco, data, info)) => {
+                        render_highlight_deco(
+                            &mut bg_output,
+                            align_offset,
+                            deco,
+                            data,
+                            info,
+                        );
                     }
 
                     // Only render an event if there was at least one item within it.
@@ -870,22 +951,49 @@ fn build_output<'a>(
             EventRenderInfo::Link(dest, link_info) => {
                 push_link_frame(output, dest, &link_info, p.config, remaining, top);
             }
-            EventRenderInfo::Deco(deco, data, info) => {
-                render_deco(top, output, align_offset, deco, data, info);
+            EventRenderInfo::LineDeco(deco, data, info) => {
+                render_line_deco(top, output, align_offset, deco, data, info);
+            }
+            EventRenderInfo::Highlight(deco, data, info) => {
+                render_highlight_deco(&mut bg_output, align_offset, deco, data, info);
             }
         }
     }
+
+    // Apply background items, such as highlights.
+    output.prepend_frame(Point::zero(), bg_output);
 }
 
-fn render_deco(
+fn render_highlight_deco(
+    bg_output: &mut Frame,
+    align_offset: Abs,
+    deco: &Decoration,
+    data: &deco::HighlightData,
+    info: HighlightRenderInfo,
+) {
+    deco::highlight_draw(
+        bg_output,
+        deco,
+        Point::with_x(info.left + align_offset),
+        info.top,
+        info.bottom,
+        info.right - info.left,
+        data.shift,
+        data.fill.as_ref(),
+        &data.stroke,
+        &data.radius,
+    );
+}
+
+fn render_line_deco(
     top: Abs,
     output: &mut Frame,
     align_offset: Abs,
     deco: &Decoration,
-    data: &deco::DecoData,
-    info: DecoRenderInfo,
+    data: &deco::LineDecoData,
+    info: LineDecoRenderInfo,
 ) {
-    deco::deco_draw(
+    deco::line_deco_draw(
         Point::with_x(info.left + align_offset),
         info.right - info.left,
         output,
