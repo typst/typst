@@ -109,6 +109,11 @@ impl Ratio {
         Self::new(self.get().abs())
     }
 
+    /// Returns a number that represent the sign of this length
+    pub fn signum(self) -> f64 {
+        self.get().signum()
+    }
+
     /// Return the ratio of the given `whole`.
     pub fn of<T: Numeric>(self, whole: T) -> T {
         let resolved = whole * self.get();
