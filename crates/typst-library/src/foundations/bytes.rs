@@ -143,7 +143,7 @@ impl Bytes {
     /// - If these bytes were created via `Bytes::from_string`, but from a
     ///   different type of string, UTF-8 validation is still skipped.
     pub fn to_str(&self) -> Result<Str, Utf8Error> {
-        match (self.inner() as &dyn Any).downcast_ref::<Str>() {
+        match self.to_underlying_string::<Str>() {
             Some(string) => Ok(string.clone()),
             None => self.as_str().map(Into::into),
         }
@@ -501,5 +501,15 @@ mod tests {
         let s = b"hello world\xFF";
         let err = Bytes::new(Vec::from(s)).into_string().unwrap_err();
         assert_eq!(err.bytes.as_slice(), s);
+    }
+
+    /// Round-tripping a `Str` should retain the same string.
+    #[test]
+    fn test_bytes_to_str_from_str() {
+        let s1 = Str::from("hello world, this is a long string");
+        let p1 = s1.as_ptr();
+        let s2 = Bytes::from_string(s1).to_str().unwrap();
+        let p2 = s2.as_ptr();
+        assert!(std::ptr::eq(p1, p2));
     }
 }
