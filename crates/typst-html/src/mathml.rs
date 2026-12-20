@@ -463,6 +463,13 @@ impl<'v, 'e> MathContext<'v, 'e> {
     /// Dispatch each child to the element handler, tagging it with its
     /// position among siblings. For a single-child item, `only` is the form
     /// preference.
+    ///
+    /// In MathML Core, an operator only gets form `prefix` or `postfix` from
+    /// being the first or last child if there is more than one child when
+    /// ignoring space-like children. Otherwise, as for a lone item, it gets
+    /// form `infix`. See [§ 3.2.4.2 Dictionary-based attributes][dict].
+    ///
+    /// [dict]: https://www.w3.org/TR/mathml-core/#dictionary-based-attributes
     fn handle_into_self(
         &mut self,
         item: &MathItem,
@@ -470,8 +477,12 @@ impl<'v, 'e> MathContext<'v, 'e> {
     ) -> SourceResult<()> {
         let items = item.as_slice();
         let len = items.len();
+        let non_space_like_len = items
+            .iter()
+            .filter(|item| !item.is_ignorant() && !is_space_like(item))
+            .count();
         for (i, item) in items.iter().enumerate() {
-            let position = if len == 1 {
+            let position = if non_space_like_len <= 1 {
                 NodePosition::Only(only)
             } else if i == 0 {
                 NodePosition::Start
