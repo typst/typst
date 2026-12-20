@@ -562,19 +562,25 @@ pub enum ButtonAction {
 ///   [Yes], [Down], `{form.widget.where(checked: true, state: "down")}`,
 /// )
 ///
-/// By default, the checkmark symbol in the checked widgets uses the
-/// `DejaVu Sans Mono` font to ensure its appearance remains consistent
-/// regardless of available fonts. You can change this behavior by replacing the
-/// contents of the widget through a show rule, or by explicitly setting the
-/// font of the symbol through a show-set rule, as shown:
+/// By default, the checkmark symbol in the checked widgets uses the font
+/// `DejaVu Sans Mono` to ensure a consistent appearance regardless of available
+/// fonts. You can change this behavior by replacing the contents of the widget
+/// using a show rule, or by explicitly setting the font of the symbol through a
+/// show-set rule, as demonstrated below:
 ///
 /// ```example
 /// >>> #form[
-/// #show form.checkbox: it => {
-///   show sym.checkmark: set text(font: "New Computer Modern Math")
-///   it
-/// }
-/// #form.checkbox(checked: true)
+/// #table(
+///   columns: 2,
+///   [DejaVu Sans Mono], form.checkbox(checked: true),
+///   [New Computer Modern Math], {
+///     show form.checkbox: it => {
+///       show sym.checkmark: set text(font: "New Computer Modern Math")
+///       it
+///     }
+///     form.checkbox(checked: true)
+///   },
+/// )
 /// >>> ]
 /// ```
 #[elem(name = "checkbox", since = "unreleased", Locatable, Tagged, ShowSet)]

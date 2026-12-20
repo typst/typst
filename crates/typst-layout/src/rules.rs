@@ -776,8 +776,8 @@ const FORM_WIDGET_RULE: ShowFn<FormWidget> = |elem, _, styles| {
                 [
                     HElem::new(Spacing::Fr(Fr::one())).pack().spanned(span),
                     SymbolElem::packed("▾")
-                        // force font since the default font (Libertinus Serif)
-                        // does not have this glyph
+                        // Force font since the default font (Libertinus Serif)
+                        // does not have this glyph.
                         .set(
                             TextElem::font,
                             FontList(vec![FontFamily::new("DejaVu Sans Mono")]),
@@ -817,7 +817,8 @@ fn checkbox_widget_rule(checked: bool, span: Span) -> Content {
         .aligned(HAlignment::Center + VAlignment::Horizon)
         .set(HideElem::hidden, !checked)
         .set(TextElem::size, TextSize(Em::new(0.8).into()))
-        // force font since the default font (Libertinus Serif) does not have this glyph
+        // Force font since the default font (Libertinus Serif) does not have
+        // this glyph.
         .set(TextElem::font, FontList(vec![FontFamily::new("DejaVu Sans Mono")]))
         .spanned(span);
     RectElem::new()
