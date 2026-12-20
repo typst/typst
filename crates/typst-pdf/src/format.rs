@@ -91,7 +91,7 @@ const ATTACH_RULE: ShowFn<AttachElem> = |_, _, _| Ok(Content::empty());
 ///
 /// This element contains some functions without a final API. They are designed
 /// to enhance accessibility for documents with complex tables. This includes
-/// @[`table-summary`], @pdf.header-cell[`header-cell`], and
+/// @pdf.table-summary[`table-summary`], @pdf.header-cell[`header-cell`], and
 /// @pdf.data-cell[`data-cell`]. All of these functions will be removed in a
 /// future Typst release, either through integration into table functions or
 /// through full removal. You can enable these functions by passing `--features
