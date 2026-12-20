@@ -331,8 +331,9 @@ fn eval_mapped(
     typst_eval::eval_string(
         engine.world,
         engine.library,
-        TrackedMut::reborrow_mut(&mut engine.sink),
         EmptyIntrospector.track(),
+        TrackedMut::reborrow_mut(&mut engine.sink),
+        engine.route.track(),
         Context::none().track(),
         &text,
         spans,
