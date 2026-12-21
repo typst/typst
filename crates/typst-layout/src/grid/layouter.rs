@@ -1325,15 +1325,68 @@ impl<'a> GridLayouter<'a> {
             };
 
             let locator = self.cell_locator(parent, disambiguator);
-            let frames = layout_cell(
-                cell,
-                engine,
-                locator,
-                self.styles,
-                pod,
-                self.row_state.is_being_repeated,
-            )?
-            .into_frames();
+            let frames = if breakable && rowspan == 1 {
+                // Trim trailing backlog entries equal to `last`, which don't
+                // affect the region sequence.
+                let mut trimmed = backlog;
+                while !trimmed.is_empty()
+                    && trimmed.last().copied() == measurement_data.last
+                {
+                    trimmed = &trimmed[..trimmed.len() - 1];
+                }
+                let pod = Regions { backlog: trimmed, ..pod };
+                if !trimmed.is_empty() {
+                    // Probe without the trailing backlog first so cells that
+                    // fit in the current region don't miss memoization when
+                    // later regions change height (e.g. due to footnotes).
+                    let probe = Regions {
+                        backlog: &[],
+                        last: trimmed.first().copied().or(measurement_data.last),
+                        ..pod
+                    };
+                    let probe_frames = layout_cell(
+                        cell,
+                        engine,
+                        locator.relayout(),
+                        self.styles,
+                        probe,
+                        self.row_state.is_being_repeated,
+                    )?;
+                    if probe_frames.len() == 1 {
+                        probe_frames.into_frames()
+                    } else {
+                        layout_cell(
+                            cell,
+                            engine,
+                            locator,
+                            self.styles,
+                            pod,
+                            self.row_state.is_being_repeated,
+                        )?
+                        .into_frames()
+                    }
+                } else {
+                    layout_cell(
+                        cell,
+                        engine,
+                        locator,
+                        self.styles,
+                        pod,
+                        self.row_state.is_being_repeated,
+                    )?
+                    .into_frames()
+                }
+            } else {
+                layout_cell(
+                    cell,
+                    engine,
+                    locator,
+                    self.styles,
+                    pod,
+                    self.row_state.is_being_repeated,
+                )?
+                .into_frames()
+            };
 
             // HACK: Also consider frames empty if they only contain tags. Table
             // and grid cells need to be locatable for pdf accessibility, but
