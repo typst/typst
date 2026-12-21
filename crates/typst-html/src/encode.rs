@@ -9,8 +9,8 @@ use typst_library::model::{Document, LateLinkResolver};
 use typst_syntax::Span;
 
 use crate::{
-    HtmlDocument, HtmlElement, HtmlFormat, HtmlFormatOptions, HtmlFrame, HtmlNode,
-    HtmlTag, attr, charsets, property, tag,
+    HtmlComment, HtmlDocument, HtmlElement, HtmlFormat, HtmlFormatOptions, HtmlFrame,
+    HtmlNode, HtmlTag, attr, charsets, property, tag,
 };
 
 /// Settings for HTML export.
@@ -99,6 +99,7 @@ fn write_node(w: &mut Writer, node: &HtmlNode, escape_text: bool) -> SourceResul
     match node {
         HtmlNode::Tag(_) => {}
         HtmlNode::Text(text, span) => write_text(w, text, *span, escape_text)?,
+        HtmlNode::Comment(comment) => write_comment(w, comment)?,
         HtmlNode::Element(element) => write_element(w, element)?,
         HtmlNode::Frame(frame) => write_frame(w, frame),
     }
@@ -114,6 +115,31 @@ fn write_text(w: &mut Writer, text: &str, span: Span, escape: bool) -> SourceRes
             w.buf.push(c);
         }
     }
+    Ok(())
+}
+
+/// Encodes an HTML comment into the writer.
+fn write_comment(w: &mut Writer, comment: &HtmlComment) -> SourceResult<()> {
+    w.buf.push_str("<!-- ");
+    if comment.escape {
+        for c in comment.content.chars() {
+            if !matches!(c, '&' | '<' | '>' | '"' | '\'')
+                && charsets::is_valid_in_normal_element_text(c)
+            {
+                w.buf.push(c);
+            } else {
+                write_escape(w, c).at(comment.span)?;
+            }
+        }
+    } else {
+        for c in comment.content.chars() {
+            if !charsets::is_w3c_text_char(c) {
+                return Err(unencodable(c)).at(comment.span);
+            }
+            w.buf.push(c);
+        }
+    }
+    w.buf.push_str(" -->");
     Ok(())
 }
 
@@ -193,7 +219,7 @@ fn write_children(w: &mut Writer, element: &HtmlElement) -> SourceResult<()> {
         let pretty_around = match c {
             HtmlNode::Tag(_) => continue,
             HtmlNode::Element(child) => w.pretty && wants_pretty_around(child),
-            HtmlNode::Text(..) | HtmlNode::Frame(_) => false,
+            HtmlNode::Text(..) | HtmlNode::Comment(_) | HtmlNode::Frame(_) => false,
         };
 
         if core::mem::take(&mut indent) || pretty_around {
@@ -285,7 +311,8 @@ fn walk_raw_text(
         match c {
             HtmlNode::Tag(_) => {}
             HtmlNode::Text(text, span) => f(text, *span)?,
-            HtmlNode::Element(HtmlElement { span, .. })
+            HtmlNode::Comment(HtmlComment { span, .. })
+            | HtmlNode::Element(HtmlElement { span, .. })
             | HtmlNode::Frame(HtmlFrame { span, .. }) => {
                 bail!(*span, "HTML raw text element cannot have non-text children")
             }

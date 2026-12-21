@@ -123,6 +123,7 @@ fn walk_html(
                 }
             }
             HtmlNode::Text(text, _) => indexer.index_str(text),
+            HtmlNode::Comment(_) => {}
             HtmlNode::Element(elem) => walk_html(indexer, elem, introspector)?,
             HtmlNode::Frame(_) => {}
         }

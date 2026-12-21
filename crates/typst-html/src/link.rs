@@ -87,7 +87,7 @@ fn traverse(
 
             // When visiting text and the queue is non-empty, we generate a span
             // and assign an ID.
-            HtmlNode::Text(..) => {
+            HtmlNode::Text(..) | HtmlNode::Comment(_) => {
                 work.drain(|label| {
                     let mut element =
                         HtmlElement::new(tag::span).with_children(eco_vec![node.clone()]);

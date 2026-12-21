@@ -167,7 +167,10 @@ mod jump_from_document_sealed {
 
                         current_node = child;
                     }
-                    HtmlNode::Tag(_) | HtmlNode::Text(_, _) | HtmlNode::Frame(_) => {
+                    HtmlNode::Tag(_)
+                    | HtmlNode::Text(_, _)
+                    | HtmlNode::Comment(_)
+                    | HtmlNode::Frame(_) => {
                         return None;
                     }
                 }
@@ -443,7 +446,7 @@ fn find_in_elem(
 
     for (child, dom_index) in elem.children.iter_with_dom_indices() {
         match child {
-            HtmlNode::Tag(_) => {}
+            HtmlNode::Tag(_) | HtmlNode::Comment(_) => {}
             HtmlNode::Element(e) => {
                 current_position.push(dom_index);
                 result.extend(find_in_elem(e, span, current_position));
