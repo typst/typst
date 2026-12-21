@@ -17,7 +17,6 @@ use typst_library::layout::{FrameItem, Point};
 use typst_library::model::DocumentInfo;
 use typst_library::routines::{Arenas, Pair, RealizationKind};
 use typst_library::{Library, World};
-use typst_syntax::Spanned;
 use typst_utils::{LazyHash, Protected};
 
 use self::collect::{Item, collect};
@@ -158,8 +157,7 @@ fn layout_document_common(
     let mut info = DocumentInfo::default();
     info.populate(styles);
     info.populate_locale(styles);
-    let mut options = DocumentFormatOptions::new(&library.formats);
-    options.populate(Spanned::detached(styles));
+    let mut options = DocumentFormatOptions::new(&library.formats, styles);
 
     let mut children = (engine.library.routines.realize)(
         RealizationKind::Document { info: &mut info, options: &mut options },

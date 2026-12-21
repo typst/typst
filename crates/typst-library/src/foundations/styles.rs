@@ -369,6 +369,11 @@ impl Property {
     pub fn wrap(self) -> LazyHash<Style> {
         Style::Property(self).wrap()
     }
+
+    /// The span of the set rule the property stems from.
+    pub fn span(&self) -> Span {
+        self.span
+    }
 }
 
 impl Debug for Property {

@@ -19,7 +19,7 @@
 //! use typst_library::diag::{SourceResult, bail};
 //! use typst_library::engine::Engine;
 //! use typst_library::format::{Complete, Fields, Format, FormatElement, Populate};
-//! use typst_library::foundations::{Args, Construct, Content, StyleChain, elem};
+//! use typst_library::foundations::{Args, Construct, Content, Property, StyleChain, elem};
 //! use typst_library::model::Document;
 //! use typst_syntax::Spanned;
 //!
@@ -47,10 +47,10 @@
 //! }
 //!
 //! impl Populate for EpubFormatOptions {
-//!     fn populate(&mut self, styles: Spanned<StyleChain>) {
+//!     fn populate(&mut self, styles: StyleChain, prop: &Property) {
 //!         // The `SpannedValue::populate` call automatically stores the span
 //!         // of the specific set rule.
-//!         self.pretty.populate(styles);
+//!         self.pretty.populate(styles, prop);
 //!     }
 //! }
 //!
@@ -82,8 +82,8 @@ use typst_syntax::{Span, Spanned};
 
 use crate::Feature;
 use crate::foundations::{
-    Element, Field, Module, NativeElement, NativeRuleMap, Scope, SettableProperty,
-    StyleChain,
+    Element, Field, Module, NativeElement, NativeRuleMap, Property, Scope,
+    SettableProperty, StyleChain,
 };
 
 /// The global `format` module on which all registered formats will be defined.
@@ -161,12 +161,12 @@ pub trait FormatElement: NativeElement {
 ///
 /// This is used inside [`FormatOptions`].
 pub trait Populate: Debug + Any + Send + Sync + 'static {
-    /// Populate this type with details from the given local styles.
-    fn populate(&mut self, styles: Spanned<StyleChain>);
+    /// Populate this type with the stylechain for the given property.
+    fn populate(&mut self, styles: StyleChain, prop: &Property);
 }
 
 impl Populate for () {
-    fn populate(&mut self, _: Spanned<StyleChain>) {}
+    fn populate(&mut self, _: StyleChain, _: &Property) {}
 }
 
 trait Bounds: Populate {
@@ -197,9 +197,16 @@ where
 pub struct DocumentFormatOptions(EcoVec<FormatOptions>);
 
 impl DocumentFormatOptions {
-    /// Initialize default format options from a list of formats.
-    pub fn new(formats: &[Format]) -> Self {
-        Self(formats.iter().map(Format::default_options).collect())
+    /// Initialize format options from a list of formats and the default stylechain.
+    pub fn new(formats: &[Format], styles: StyleChain) -> Self {
+        let options = formats.iter().map(|format| {
+            let mut options = Format::default_options(format);
+            for prop in styles.entries().filter_map(|s| s.property()) {
+                options.populate(styles, prop);
+            }
+            options
+        });
+        Self(options.collect())
     }
 
     /// Get a concrete format option type.
@@ -224,9 +231,9 @@ impl DocumentFormatOptions {
     }
 
     /// Populate the format options with details from the given styles.
-    pub fn populate(&mut self, styles: Spanned<StyleChain>) {
+    pub fn populate(&mut self, styles: StyleChain, prop: &Property) {
         for o in self.0.make_mut() {
-            o.populate(styles);
+            o.populate(styles, prop);
         }
     }
 }
@@ -238,8 +245,8 @@ pub struct FormatOptions(Box<dyn Bounds>);
 
 impl FormatOptions {
     /// Populate these options from the spanned styles.
-    pub fn populate(&mut self, styles: Spanned<StyleChain>) {
-        self.0.populate(styles);
+    pub fn populate(&mut self, styles: StyleChain, prop: &Property) {
+        self.0.populate(styles, prop);
     }
 
     /// Attempt to downcast this option to a concrete format option type.
@@ -332,10 +339,10 @@ where
 
     /// Populate this value from the given local styles.
     /// If the field has been set, this will also update the span.
-    pub fn populate(&mut self, styles: Spanned<StyleChain>) {
-        if styles.v.has(Field::<E, I>::new()) {
-            *self =
-                SpannedValue::new(styles.v.get_cloned(Field::<E, I>::new()), styles.span);
+    pub fn populate(&mut self, styles: StyleChain, prop: &Property) {
+        if prop.is(E::ELEM, I) {
+            self.v = styles.get_cloned(Field::<E, I>::new());
+            self.span = prop.span();
         }
     }
 }

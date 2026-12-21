@@ -1,9 +1,8 @@
 use typst_library::diag::{SourceResult, bail};
 use typst_library::engine::Engine;
 use typst_library::format::{Complete, Fields, Format, FormatElement, Partial, Populate};
-use typst_library::foundations::{Args, Construct, Content, StyleChain};
+use typst_library::foundations::{Args, Construct, Content, Property, StyleChain};
 use typst_macros::elem;
-use typst_syntax::Spanned;
 
 /// The format element for registering the SVG format.
 pub const FORMAT: Format = Format::new::<SvgFormat>();
@@ -98,8 +97,8 @@ impl SvgFormatOptions<Partial> {
 }
 
 impl Populate for SvgFormatOptions {
-    fn populate(&mut self, styles: Spanned<StyleChain>) {
+    fn populate(&mut self, styles: StyleChain, prop: &Property) {
         // VOLATILE: This must be updated when adding more fields.
-        self.pretty.populate(styles);
+        self.pretty.populate(styles, prop);
     }
 }
