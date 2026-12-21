@@ -342,6 +342,30 @@
 // Error: 17-21 expected either `start` or `end`
 #"abc".trim(at: left)
 
+--- string-pad eval ---
+#test("7".pad(3, fill: "0"), "007")
+#test("7".pad(3, fill: "0", at: end), "700")
+#test("ab".pad(4), "  ab")
+#test("ab".pad(4, at: end), "ab  ")
+#test("abc".pad(2), "abc")
+#test("abc".pad(3, fill: "0"), "abc")
+#test("".pad(3, fill: "0"), "000")
+#test("abc".pad(0), "abc")
+#test("é".pad(2, fill: "-"), "-é")
+#test("7".pad(2, fill: "👨‍👩‍👧‍👦"), "👨‍👩‍👧‍👦7")
+
+--- string-pad-bad-fill eval ---
+// Error: 2-24 fill must be exactly one grapheme cluster
+#"7".pad(3, fill: "10")
+
+--- string-pad-empty-fill eval ---
+// Error: 2-22 fill must be exactly one grapheme cluster
+#"7".pad(3, fill: "")
+
+--- string-pad-at-bad-alignment eval ---
+// Error: 17-21 expected either `start` or `end`
+#"7".pad(3, at: left)
+
 --- string-regex-backslash eval ---
 // Using single/double backslash will change semantical meaning of a valid
 // string escape sequence (ES).
