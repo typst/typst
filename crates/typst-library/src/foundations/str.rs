@@ -659,7 +659,7 @@ impl Str {
     /// #"é".pad(3, fill: "0") \
     /// #"abc".pad(2)
     /// ```
-    #[func(since = "0.16.0")]
+    #[func(since = "unreleased")]
     pub fn pad(
         &self,
         /// The minimum length of the result, in grapheme clusters.
