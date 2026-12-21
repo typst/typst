@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use bumpalo::Bump;
 use comemo::Tracked;
 use icu_properties::CodePointMapDataBorrowed;
 use icu_properties::props::CanonicalCombiningClass;
@@ -242,21 +241,20 @@ const ACCENTS: &[(char, &[&str])] = &[
 
 /// Lazily created accent functions.
 static FUNCS: LazyLock<HashMap<Accent, NativeFuncData>> = LazyLock::new(|| {
-    let bump = Box::leak(Box::new(Bump::new()));
     ACCENTS
         .iter()
         .copied()
-        .map(|(accent, _)| (Accent(accent), create_accent_func_data(accent, bump)))
+        .map(|(accent, _)| (Accent(accent), create_accent_func_data(accent)))
         .collect()
 });
 
 /// Creates metadata for an accent wrapper function.
-fn create_accent_func_data(accent: char, bump: &'static Bump) -> NativeFuncData {
-    let title = bumpalo::format!(in bump, "Accent ({})", accent).into_bump_str();
-    let docs = bumpalo::format!(in bump, "Adds the accent {} on an expression.", accent)
-        .into_bump_str();
+fn create_accent_func_data(accent: char) -> NativeFuncData {
+    let title: &'static str = Box::leak(format!("Accent ({accent})").into_boxed_str());
+    let docs: &'static str =
+        Box::leak(format!("Adds the accent {accent} on an expression.").into_boxed_str());
     NativeFuncData {
-        function: NativeFuncPtr(bump.alloc(
+        function: NativeFuncPtr(Box::leak(Box::new(
             move |_: &mut Engine, _: Tracked<Context>, args: &mut Args| {
                 let base = args.expect("base")?;
                 let size = args.named("size")?;
@@ -270,7 +268,7 @@ fn create_accent_func_data(accent: char, bump: &'static Bump) -> NativeFuncData 
                 }
                 Ok(elem.pack().into_value())
             },
-        )),
+        ))),
         name: "(..) => ..",
         title,
         since: None,
