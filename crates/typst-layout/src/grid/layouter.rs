@@ -1329,7 +1329,9 @@ impl<'a> GridLayouter<'a> {
                 // Trim trailing backlog entries equal to `last`, which don't
                 // affect the region sequence.
                 let mut trimmed = backlog;
-                while !trimmed.is_empty() && trimmed.last().copied() == measurement_data.last {
+                while !trimmed.is_empty()
+                    && trimmed.last().copied() == measurement_data.last
+                {
                     trimmed = &trimmed[..trimmed.len() - 1];
                 }
                 let pod = Regions { backlog: trimmed, ..pod };
