@@ -21,6 +21,9 @@ use crate::layout::{Abs, Em};
 /// - Inches: `{1in}`
 /// - Relative to font size: `{2.5em}`
 ///
+/// Inches is a special case as `{in}` is the containment keyword. Used with
+/// whitespace, it will be parsed as an operator.
+///
 /// You can multiply lengths with and divide them by integers and floats.
 ///
 /// = Example <example>

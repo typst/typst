@@ -320,7 +320,7 @@ The following table lists all available unary and binary operators with effect, 
   [4],
 
   [`{in}`],
-  [Check if in collection],
+  [Check if in collection; acts as the inches @length unit when directly following a number],
   [Binary],
   [4],
 
