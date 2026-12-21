@@ -459,6 +459,24 @@ fn test_path_to_package() {
 }
 
 #[test]
+fn test_package_malformed_manifest() {
+    let package = tempfs();
+    let project = tempfs();
+    let main = project.write("main.typ", "#import \"@local/demo:0.1.0\": f; #f()");
+    package.write("local/demo/0.1.0/typst.toml", "[package");
+    let output = exec()
+        .arg("compile")
+        .arg(&main)
+        .arg("--package-path")
+        .arg(package.path())
+        .must_fail();
+    output
+        .stderr
+        .must_contain("error: package manifest is malformed")
+        .must_contain("hint: try updating to the latest Typst version");
+}
+
+#[test]
 fn test_template_path_escapes() {
     let package = tempfs();
     package.write(
