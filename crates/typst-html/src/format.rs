@@ -3,10 +3,9 @@ use typst_library::Feature;
 use typst_library::diag::{SourceResult, bail};
 use typst_library::engine::Engine;
 use typst_library::format::{Complete, Fields, Format, FormatElement, Partial, Populate};
-use typst_library::foundations::{Args, Construct, Content, Scope, StyleChain};
+use typst_library::foundations::{Args, Construct, Content, Property, Scope, StyleChain};
 use typst_library::introspection::Location;
 use typst_macros::{elem, scope};
-use typst_syntax::Spanned;
 
 use crate::{HtmlAttr, HtmlAttrs, HtmlTag, css};
 
@@ -165,9 +164,9 @@ pub struct HtmlFormatOptions<F: Fields = Complete> {
 }
 
 impl Populate for HtmlFormatOptions {
-    fn populate(&mut self, styles: Spanned<StyleChain>) {
+    fn populate(&mut self, styles: StyleChain, prop: &Property) {
         // VOLATILE: This must be updated when adding more fields.
-        self.pretty.populate(styles);
+        self.pretty.populate(styles, prop);
     }
 }
 

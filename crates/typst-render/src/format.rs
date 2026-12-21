@@ -1,9 +1,8 @@
 use typst_library::diag::{SourceResult, bail};
 use typst_library::engine::Engine;
 use typst_library::format::{Complete, Fields, Format, FormatElement, Partial, Populate};
-use typst_library::foundations::{Args, Construct, Content, StyleChain};
+use typst_library::foundations::{Args, Construct, Content, Property, StyleChain};
 use typst_macros::elem;
-use typst_syntax::Spanned;
 use typst_utils::Scalar;
 
 /// The format element for registering the PNG format.
@@ -102,9 +101,9 @@ pub struct PngFormatOptions<F: Fields = Complete> {
 }
 
 impl Populate for PngFormatOptions {
-    fn populate(&mut self, styles: Spanned<StyleChain>) {
+    fn populate(&mut self, styles: StyleChain, prop: &Property) {
         // VOLATILE: This must be updated when adding more fields.
-        self.ppi.populate(styles);
+        self.ppi.populate(styles, prop);
     }
 }
 

@@ -15,7 +15,7 @@ use typst_library::engine::Engine;
 use typst_library::format::{Complete, Fields, Format, FormatElement, Partial, Populate};
 use typst_library::foundations::{
     Args, Array, Bytes, Construct, Content, Derived, IntoValue, NativeElement,
-    NativeRuleMap, PathOrStr, ShowFn, Smart, StyleChain, Target, Value,
+    NativeRuleMap, PathOrStr, Property, ShowFn, Smart, StyleChain, Target, Value,
 };
 use typst_library::layout::PageRanges;
 use typst_library::model::{
@@ -848,12 +848,12 @@ pub struct PdfFormatOptions<F: Fields = Complete> {
 }
 
 impl Populate for PdfFormatOptions {
-    fn populate(&mut self, styles: Spanned<StyleChain>) {
+    fn populate(&mut self, styles: StyleChain, prop: &Property) {
         // VOLATILE: This must be updated when adding more fields.
-        self.pages.populate(styles);
-        self.standard.populate(styles);
-        self.tagged.populate(styles);
-        self.pretty.populate(styles);
+        self.pages.populate(styles, prop);
+        self.standard.populate(styles, prop);
+        self.tagged.populate(styles, prop);
+        self.pretty.populate(styles, prop);
     }
 }
 
