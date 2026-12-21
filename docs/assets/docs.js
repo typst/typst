@@ -807,6 +807,12 @@ async function setUpGlobalSearch() {
     }
   });
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const query = urlParams.get("s");
+  if (query) {
+    textBox.value = query;
+  }
+
   if (textBox.value != "") {
     search();
   }
