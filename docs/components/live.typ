@@ -7,6 +7,7 @@
 )
 #import "example.typ": example
 #import "figure.typ": docs-figure
+#import "hayagriva.typ": hayagriva-format
 #import "table.typ": docs-table
 
 // The definitions that are available in Rust doc comments.
@@ -16,6 +17,7 @@
   docs-table: docs-table,
   example: example,
   folding-details: folding-details,
+  hayagriva-format: hayagriva-format,
   info: info,
   insertion: insertion,
   short-or-long: short-or-long,

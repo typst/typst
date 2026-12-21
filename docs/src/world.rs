@@ -33,7 +33,7 @@ use crate::live::RangePair;
 
 /// Virtual root that resolves to the repository root.
 ///
-/// Used to load doc comments from Rust sources.
+/// Used to load doc comments (from Rust sources) and the dependency lockfile.
 pub const REPO_ROOT: PackageSpec = PackageSpec {
     namespace: EcoString::inline("typst"),
     name: EcoString::inline("repo"),
@@ -246,6 +246,13 @@ fn stdx_module(is_dev_version: bool) -> Module {
     scope.define("raw-langs", crate::reflect::raw_langs());
     scope.define("commit", display_commit(typst_utils::version().commit()));
     scope.define("is-dev-version", is_dev_version);
+    scope.define(
+        "cargo-lock",
+        RootedPath::new(
+            VirtualRoot::Package(REPO_ROOT),
+            VirtualPath::new("Cargo.lock").unwrap(),
+        ),
+    );
     Module::new("stdx", scope)
 }
 
