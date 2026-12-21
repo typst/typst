@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use bumpalo::Bump;
 use comemo::Tracked;
 
 use crate::engine::Engine;
@@ -198,27 +197,27 @@ const DELIMS: &[(char, char)] = &[
 
 /// Lazily created left/right wrapper functions.
 static FUNCS: LazyLock<HashMap<char, NativeFuncData>> = LazyLock::new(|| {
-    let bump = Box::leak(Box::new(Bump::new()));
     DELIMS
         .iter()
         .copied()
-        .map(|(l, r)| (l, create_lr_func_data(l, r, bump)))
+        .map(|(l, r)| (l, create_lr_func_data(l, r)))
         .collect()
 });
 
 /// Creates metadata for an L/R wrapper function.
-fn create_lr_func_data(left: char, right: char, bump: &'static Bump) -> NativeFuncData {
-    let title = bumpalo::format!(in bump, "{}{} Left/Right", left, right).into_bump_str();
-    let docs = bumpalo::format!(in bump, "Wraps an expression in {}{}.", left, right)
-        .into_bump_str();
+fn create_lr_func_data(left: char, right: char) -> NativeFuncData {
+    let title: &'static str =
+        Box::leak(format!("{left}{right} Left/Right").into_boxed_str());
+    let docs: &'static str =
+        Box::leak(format!("Wraps an expression in {left}{right}.").into_boxed_str());
     NativeFuncData {
-        function: NativeFuncPtr(bump.alloc(
+        function: NativeFuncPtr(Box::leak(Box::new(
             move |_: &mut Engine, _: Tracked<Context>, args: &mut Args| {
                 let size = args.named("size")?;
                 let body = args.expect("body")?;
                 Ok(delimited(body, left, right, size).into_value())
             },
-        )),
+        ))),
         name: "(..) => ..",
         title,
         since: None,
