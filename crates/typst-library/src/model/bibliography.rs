@@ -1498,9 +1498,10 @@ fn show_math(ctx: &ShowCtx, math: &str) -> Content {
     (library.routines.eval_string)(
         ctx.world,
         library,
+        EmptyIntrospector.track(),
         // TODO: propagate warnings
         Sink::new().track_mut(),
-        EmptyIntrospector.track(),
+        Route::default().track(),
         Context::none().track(),
         math,
         SpanMode::Uniform(ctx.span),

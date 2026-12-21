@@ -3,7 +3,35 @@ use std::fmt::{self, Debug, Formatter};
 use ecow::EcoString;
 
 use crate::foundations::{Repr, Smart, cast};
-use crate::visualize::{Color, Gradient, RelativeTo, Tiling};
+use crate::visualize::{Color, Gradient, RelativeTo, Shape, Tiling};
+
+/// An object that paint is applied to.
+#[derive(Copy, Clone, Eq, PartialEq, Hash)]
+pub enum ShapeOrText<'a> {
+    Shape(&'a Shape),
+    Text,
+}
+
+impl ShapeOrText<'_> {
+    /// Whether the object is text.
+    pub fn is_text(&self) -> bool {
+        matches!(self, Self::Text)
+    }
+}
+
+/// Whether the paint is used as a stroke or as a fill.
+#[derive(Copy, Clone, Eq, PartialEq, Hash)]
+pub enum StrokeOrFill {
+    Stroke,
+    Fill,
+}
+
+impl StrokeOrFill {
+    /// Whether the paint is used as a stroke.
+    pub fn is_stroke(self) -> bool {
+        matches!(self, Self::Stroke)
+    }
+}
 
 /// How a fill or stroke should be painted.
 #[derive(Clone, Eq, PartialEq, Hash)]

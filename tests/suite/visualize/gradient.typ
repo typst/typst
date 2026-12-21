@@ -366,6 +366,29 @@
   fill: gradient.conic(..color.map.rainbow, space: color.hsv, angle: 90deg),
 )
 
+--- gradient-conic-angled-negative-dimensions paged ---
+#let grad = gradient.conic(center: (20%, 20%), angle: 90deg, ..color.map.rainbow)
+#let negative-rect(width, height) = block(
+  width: calc.abs(width),
+  height: calc.abs(height),
+  pad(
+    left: calc.max(-width, 0pt),
+    top: calc.max(-height, 0pt),
+    rect(
+      width: width,
+      height: height,
+      fill: grad
+    ),
+  ),
+)
+#grid(
+  columns: 2,
+  gutter: 5pt,
+  negative-rect(-70pt, -70pt),
+  negative-rect(25pt, -70pt),
+  negative-rect(-70pt, 25pt),
+)
+
 --- gradient-linear-angled-aspect-ratio paged ---
 #let grad = gradient.linear(angle: 135deg, ..color.map.inferno).sharp(6)
 #grid(
@@ -479,11 +502,17 @@
 #set text(fill: gradient.conic(red, blue, angle: 45deg))
 #lorem(30)
 
---- gradient-text-bad-relative eval ---
+--- gradient-text-bad-relative-fill eval ---
 // Make sure they don't work when `relative: "self"`.
 // Hint: 17-61 make sure to set `relative: auto` on your text fill
 // Error: 17-61 gradients and tilings on text must be relative to the parent
 #set text(fill: gradient.linear(red, blue, relative: "self"))
+
+--- gradient-text-bad-relative-stroke eval ---
+// Make sure they don't work when `relative: "self"`.
+// Hint: 19-63 make sure to set `relative: auto` on your text stroke
+// Error: 19-63 gradients and tilings on text must be relative to the parent
+#set text(stroke: gradient.linear(red, blue, relative: "self"))
 
 --- gradient-text-global paged ---
 // Test that gradient fills on text work for globally defined gradients.
@@ -521,6 +550,18 @@ Hello, #box[World]!
 Hello #underline[World]! \
 Hello #overline[World]! \
 Hello #strike[World]! \
+
+--- gradient-text-container-negative-dimensions paged ---
+#pad(
+  top: 10pt,
+  left: 20pt,
+  box(
+    width: -20pt,
+    height: -10pt,
+    fill: gradient.linear(red, blue),
+    text(fill: gradient.linear(red, blue), size: 8pt)[abc],
+  )
+)
 
 --- gradient-transformed paged ---
 // Test whether gradients work well when they are contained within a transform.

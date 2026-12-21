@@ -640,7 +640,9 @@ fn assemble(
                 .to_em(part.end_connector_length.min(next.start_connector_length))
                 .at(base.item.size);
             advance -= max_overlap;
-            advance += ratio * (max_overlap - min_overlap);
+            // In case we have that max_overlap < min_overlap, ensure we don't
+            // shrink the advance (consistent with `growable` above).
+            advance += ratio * (max_overlap - min_overlap).max(Abs::zero());
         }
         let (x_advance, y_advance, y_offset) = match axis {
             Axis::X => (Em::from_abs(advance, base.item.size), Em::zero(), Em::zero()),

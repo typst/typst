@@ -561,6 +561,28 @@ pub enum ButtonAction {
 ///   [Yes], [Hovered], `{form.widget.where(checked: true, state: "hovered")}`,
 ///   [Yes], [Down], `{form.widget.where(checked: true, state: "down")}`,
 /// )
+///
+/// By default, the checkmark symbol in the checked widgets uses the font
+/// `DejaVu Sans Mono` to ensure a consistent appearance regardless of available
+/// fonts. You can change this behavior by replacing the contents of the widget
+/// using a show rule, or by explicitly setting the font of the symbol through a
+/// show-set rule, as demonstrated below:
+///
+/// ```example
+/// >>> #form[
+/// #table(
+///   columns: 2,
+///   [DejaVu Sans Mono], form.checkbox(checked: true),
+///   [New Computer Modern Math], {
+///     show form.checkbox: it => {
+///       show sym.checkmark: set text(font: "New Computer Modern Math")
+///       it
+///     }
+///     form.checkbox(checked: true)
+///   },
+/// )
+/// >>> ]
+/// ```
 #[elem(name = "checkbox", since = "unreleased", Locatable, Tagged, ShowSet)]
 pub struct FormCheckbox {
     /// The name of this field.
@@ -1092,15 +1114,15 @@ pub enum TextboxKind {
 ///
 /// // Dropdown
 /// #form.choice(
-///    options: options,
-///    value: "Chocolate",
+///   options: options,
+///   value: "Chocolate",
 /// )
 ///
 /// // Listbox
 /// #form.choice(
-///    options: options,
-///    multiple: true,
-///    value: ("Chocolate", "Raspberry"),
+///   options: options,
+///   multiple: true,
+///   value: ("Chocolate", "Raspberry"),
 /// )
 /// >>> ]
 /// ```

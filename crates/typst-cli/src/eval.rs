@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use comemo::Track;
 use ecow::eco_format;
 use typst::diag::{FileResult, HintedStrResult, SourceResult, Warned, bail};
-use typst::engine::Sink;
+use typst::engine::{Route, Sink};
 use typst::foundations::{
     Bytes, Context, Datetime, Duration, Output, Scope, StyleChain, Value,
 };
@@ -146,8 +146,9 @@ fn evaluate_expression(
     eval_string(
         world.track(),
         library,
-        sink.track_mut(),
         introspector.track(),
+        sink.track_mut(),
+        Route::default().track(),
         Context::new(None, Some(StyleChain::new(&library.styles))).track(),
         expression,
         spans,

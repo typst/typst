@@ -277,6 +277,28 @@ OFFSET OFFSET
 
 #lorem(20)
 
+--- tiling-text-container-negative-dimensions paged ---
+#let t = tiling(
+  size: (4pt, 4pt),
+  relative: "parent",
+  {
+    square(size: 4pt, fill: blue.lighten(60%))
+    place(top + left, line(stroke: 1pt, start: (2pt, 0pt), end: (2pt, 100%)))
+    place(top + left, line(stroke: 1pt, start: (0pt, 2pt), end: (100%, 2pt)))
+  },
+)
+
+#pad(
+  top: 10pt,
+  left: 20pt,
+  box(
+    width: -20pt,
+    height: -10pt,
+    fill: t,
+    text(fill: t, size: 8pt)[abc],
+  )
+)
+
 --- tiling-with-different-size paged ---
 #let content = place(dx: 5pt, dy: 5pt, circle(radius: 5pt, fill: blue))
 #let pat1 = tiling(size: (20pt, 20pt), content)

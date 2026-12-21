@@ -56,8 +56,9 @@ routines! {
     fn eval_string(
         world: Tracked<dyn World + '_>,
         library: &LazyHash<Library>,
-        sink: TrackedMut<Sink>,
         introspector: Tracked<dyn Introspector + '_>,
+        sink: TrackedMut<Sink>,
+        route: Tracked<Route>,
         context: Tracked<Context>,
         string: &str,
         spans: SpanMode,

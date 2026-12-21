@@ -79,7 +79,10 @@ pub fn render_merged(
             0,
             y as i32,
             pixmap.as_ref(),
-            &sk::PixmapPaint::default(),
+            &sk::PixmapPaint {
+                blend_mode: sk::BlendMode::Source,
+                ..Default::default()
+            },
             sk::Transform::identity(),
             None,
         );

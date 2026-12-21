@@ -98,6 +98,11 @@ impl Point {
     pub fn to_size(self) -> Size {
         Size::new(self.x, self.y)
     }
+
+    /// Convert to a translation transform.
+    pub fn to_transform(self) -> Transform {
+        Transform::translate(self.x, self.y)
+    }
 }
 
 impl Numeric for Point {

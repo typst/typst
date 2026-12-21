@@ -36,10 +36,59 @@
 #let f(x) = if x != none { f(none) } else { "world" }
 #test(f(1), "world")
 
---- recursion-maximum-depth eval ---
-// Error: 15-21 maximum function call depth exceeded
-#let rec(n) = rec(n) + 1
-#rec(1)
+--- recursion-depth-below-max-call eval ---
+#let count(n) = if n == 0 { 0 } else { count(n - 1) + 1 }
+#test(79, count(79))
+
+--- recursion-depth-max-call eval ---
+// Error: 40-52 maximum function call depth exceeded
+#let count(n) = if n == 0 { 0 } else { count(n - 1) + 1 }
+#count(80)
+
+--- recursion-depth-below-max-field-call eval ---
+#let count(n) = if n == 0 { 0 } else { (n - 1,).map(count).at(0) + 1 }
+#test(79, count(79))
+
+--- recursion-depth-max-field-call eval ---
+// Error: 40-59 maximum function call depth exceeded
+#let count(n) = if n == 0 { 0 } else { (n - 1,).map(count).at(0) + 1 }
+#count(80)
+
+--- recursion-depth-below-max-math-call eval ---
+#let count(n) = if n == 0 { 0 } else {
+  int($std.str(count(#(n - 1)))$.body.text) + 1
+}
+#test(79, count(79))
+
+--- recursion-depth-max-math-call eval ---
+#let count(n) = if n == 0 { 0 } else {
+  // Error: 16-31 maximum function call depth exceeded
+  int($std.str(count(#(n - 1)))$.body.text) + 1
+}
+#count(80)
+
+--- recursion-depth-below-max-math-call-unparsing eval ---
+#let nonfunc = none
+#let count(n) = if n == 0 { 0 } else {
+  let prev = $nonfunc(nonfunc(nonfunc(std.str(count(#(n - 1))))))$.body
+  for _ in range(3) {
+    prev = prev.children.last().body.children.at(1)
+  }
+  int(prev.text) + 1
+}
+#test(79, count(79))
+
+--- recursion-depth-max-math-call-unparsing eval ---
+#let nonfunc = none
+#let count(n) = if n == 0 { 0 } else {
+  // Error: 47-62 maximum function call depth exceeded
+  let prev = $nonfunc(nonfunc(nonfunc(std.str(count(#(n - 1))))))$.body
+  for _ in range(3) {
+    prev = prev.children.last().body.children.at(1)
+  }
+  int(prev.text) + 1
+}
+#count(80)
 
 --- recursion-via-include-in-layout paged ---
 // Test cyclic imports during layout.

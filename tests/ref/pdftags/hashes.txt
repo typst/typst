@@ -19,6 +19,8 @@ a435ca208442488e4e2aabe6e6099ba0 disable-tags-artifact
 5d6260377cd49d4dea5f6e9657c23990 disable-tags-hide
 3aac7b296f56f38b0fcc052600ee7f4e disable-tags-partially-hidden-list
 43634e3eaf8b049944de5d91b422d4f4 disable-tags-tiling
+98a66b0fbf18213150385bd502c454e7 document-set-version
+230f0601992eacf952005dac54b153e5 document-set-version-string
 859ace8e2c8a260057c11b2977712425 enum-number-override-nested
 9c0f9599408bfaaba63dccf83734ecff figure-basic
 cb9571403237411f8d62aa142f1f5c80 figure-tags-additional-caption-inside-body
@@ -38,8 +40,8 @@ d30d960cd017a77c60260a7386df8266 figure-tags-with-alt-flatten-content-basic
 391168aecaeb8a71614762b111a4a4ae footnote-tags-basic
 42e50074b03bacfff6b4b3fc33f95c56 footnote-tags-different-lang
 ddedb364445863b5ea2190f440daeab7 footnote-tags-ref-to-other-footnote
-c8fcd9de83cc4fe611c71c70f000fa4b form-basic-pdf-a-3a
-60d328f1f0eda2814e12b0e2fd62dd44 form-basic-pdf-ua-1
+b505abd36f93a9334972bcc249866ded form-basic-pdf-a-3a
+bbdd736285b97f7c1a3c218c985c416d form-basic-pdf-ua-1
 f8f644b3633e6cb2715f102820ec8170 form-tagged-in-button
 b9975da5407ffc5c283fe6fa5a5d94ff form-tagged-in-label
 aedfe180f59a9463e715ae5587a5ef34 grid-headers
@@ -113,7 +115,7 @@ fe293e846c491aa08f5bb6073649b523 table-tags-show-rule
 60d057d99899f6c2a13e66f64f36d618 table-tags-unset-bottom-line
 60dffc17451532b755c36045d1f21cf9 table-tags-unstable-functions
 06a04f07d3efc428b7b320ff4ee86d3d terms-constructor
-8f55bdb9a5fedb916b5c219b96cf2342 text-lang
+4c5c10ad1c097360c65795c43501bb5d text-lang
 3e725717389b2cabeb6957a717200e87 text-lang-region
-a53fba13c95b8e72750f7411508563dd text-lang-unknown-region
+ea7714c06772abac063f1e9a8acd349e text-lang-unknown-region
 eb79dc52157378c3db1a6e7f99a7190f title

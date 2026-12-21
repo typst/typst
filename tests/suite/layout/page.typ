@@ -70,9 +70,8 @@
 
 --- page-fill-none paged ---
 // Test disabling page fill.
-// The PNG is filled with black anyway due to the test runner.
 #set page(fill: none)
-#rect(fill: green)
+#rect(fill: rgb(0, 255, 0, 64))
 
 --- page-margin-uniform paged ---
 // Set all margins at once.
@@ -210,6 +209,7 @@ Z
 
 // Pre: ほ, Pre: ろ, Pre: は, Pre: に. No style opt. Uses prefix field entirely.
 // Counter update without numbering change.
+#set text(font: ("Libertinus Serif", "Noto Serif CJK JP"))
 #set page(numbering: "Pre: い")
 #filler
 #pagebreak()

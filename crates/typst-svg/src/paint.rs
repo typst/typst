@@ -5,8 +5,10 @@ use typst_library::layout::{
     Abs, Angle, Axes, Frame, Point, Quadrant, Ratio, Size, Transform,
 };
 use typst_library::visualize::{
-    Color, FillRule, Gradient, GradientStop, Paint, ProcessColor, RatioOrAngle, Tiling,
+    Color, FillRule, Gradient, GradientStop, Paint, ProcessColor, RatioOrAngle,
+    RelativeTo, ShapeOrText, StrokeOrFill, Tiling,
 };
+use typst_utils::Numeric;
 use xmlwriter::XmlWriter;
 
 use crate::path::SvgPathBuilder;
@@ -19,6 +21,57 @@ use crate::{DedupId, SVGRenderer, State};
 const NUM_CONIC_SEGMENTS: usize = 360;
 
 impl SVGRenderer<'_> {
+    /// Calculate the transform of the shape's fill or stroke.
+    pub(super) fn paint_transform(
+        &self,
+        state: &State,
+        paint: &Paint,
+        shape_or_text: ShapeOrText,
+        stroke_or_fill: StrokeOrFill,
+    ) -> (Ratio, Transform) {
+        match paint {
+            Paint::Solid(_) => (Ratio::one(), Transform::identity()),
+            Paint::Gradient(gradient) => {
+                let relative = gradient.unwrap_relative(shape_or_text);
+                let (base_transform, size) = match relative {
+                    RelativeTo::Self_ => {
+                        let (offset, size) = match shape_or_text {
+                            ShapeOrText::Shape(shape) => {
+                                shape.gradient_bounds(stroke_or_fill)
+                            }
+                            ShapeOrText::Text => {
+                                unreachable!("gradients on text must be parent relative")
+                            }
+                        };
+                        (offset.to_transform(), size)
+                    }
+                    RelativeTo::Parent => (state.transform.invert().unwrap(), state.size),
+                };
+
+                // Handle zero sized dimensions.
+                let size = size.map(|val| if val.is_zero() { Abs::pt(1.0) } else { val });
+
+                // Gradient coordinates are normalized, so stretch them to the size
+                // of the bounding box.
+                let transform = base_transform.pre_concat(Transform::scale(
+                    Ratio::new(size.x.to_pt()),
+                    Ratio::new(size.y.to_pt()),
+                ));
+
+                (size.aspect_ratio(), transform)
+            }
+            Paint::Tiling(tiling) => {
+                let relative = tiling.unwrap_relative(shape_or_text);
+                let base_transform = match relative {
+                    RelativeTo::Self_ => Transform::identity(),
+                    RelativeTo::Parent => state.transform.invert().unwrap(),
+                };
+                let transform = base_transform.pre_concat(tiling.transform());
+                (Ratio::one(), transform)
+            }
+        }
+    }
+
     /// Render a frame to a string.
     pub(super) fn render_tiling_frame(&mut self, state: &State, frame: &Frame) -> String {
         let mut xml = XmlWriter::new(xmlwriter::Options::default());
@@ -35,18 +88,18 @@ impl SVGRenderer<'_> {
         fill: &Paint,
         fill_rule: FillRule,
         aspect_ratio: Ratio,
-        ts: Transform,
+        transform: Transform,
     ) {
         match fill {
             Paint::Solid(color) => {
                 svg.attr("fill", color);
             }
             Paint::Gradient(gradient) => {
-                let id = self.push_gradient(gradient, aspect_ratio, ts);
+                let id = self.push_gradient(gradient, aspect_ratio, transform);
                 svg.attr("fill", SvgUrl(id));
             }
             Paint::Tiling(tiling) => {
-                let id = self.push_tiling(tiling, ts);
+                let id = self.push_tiling(tiling, transform);
                 svg.attr("fill", SvgUrl(id));
             }
         }
@@ -67,27 +120,30 @@ impl SVGRenderer<'_> {
         &mut self,
         gradient: &Gradient,
         aspect_ratio: Ratio,
-        ts: Transform,
+        transform: Transform,
     ) -> DedupId {
         let gradient_id = self
             .gradients
             .insert_with((gradient, aspect_ratio), || (gradient.clone(), aspect_ratio));
 
-        if ts.is_identity() {
+        if transform.is_identity() {
             return gradient_id;
         }
 
-        self.gradient_refs.insert_with(&(gradient_id, ts), || GradientRef {
-            id: gradient_id,
-            kind: gradient.into(),
-            transform: ts,
-        })
+        self.gradient_refs
+            .insert_with(&(gradient_id, transform), || GradientRef {
+                id: gradient_id,
+                kind: gradient.into(),
+                transform,
+            })
     }
 
-    pub(super) fn push_tiling(&mut self, tiling: &Tiling, ts: Transform) -> DedupId {
+    pub(super) fn push_tiling(
+        &mut self,
+        tiling: &Tiling,
+        transform: Transform,
+    ) -> DedupId {
         let tiling_size = tiling.size() + tiling.spacing();
-        let tiling_offset = tiling.offset();
-        let tiling_angle = tiling.angle();
         // Unfortunately due to a limitation of `xmlwriter`, we need to
         // render the frame twice: once to allocate all of the resources
         // that it needs and once to actually render it.
@@ -95,20 +151,14 @@ impl SVGRenderer<'_> {
 
         // Use the rendered SVG and the tiling's properties as a key, since the
         // `Tiling` itself includes `Location`s which aren't stable.
-        let tiling_id = self.tilings.insert_with(
-            (tiling_size, tiling_offset, tiling_angle, rendered.as_str()),
-            || tiling.clone(),
-        );
+        let tiling_id = self
+            .tilings
+            .insert_with((tiling_size, rendered.as_str()), || tiling.clone());
 
-        if ts.is_identity() {
+        if transform.is_identity() {
             return tiling_id;
         }
 
-        // The tiling reference is written as a SVG `pattern` with a `href`
-        // attribute, which will overwrite the `patternTransform` of the
-        // referenced pattern. Thus any pre-existing `patternTransform` of the
-        // referenced pattern needs to be concatenated.
-        let transform = ts.pre_concat(tiling.transform());
         let tiling_ref = TilingRef { id: tiling_id, transform };
         self.tiling_refs.insert_with(tiling_ref, || tiling_ref)
     }
@@ -355,7 +405,6 @@ impl SVGRenderer<'_> {
                 .attr("width", size.x.to_pt())
                 .attr("height", size.y.to_pt())
                 .attr("patternUnits", "userSpaceOnUse")
-                .attr("patternTransform", SvgTransform(tiling.transform()))
                 .attr_with("viewBox", |attr| {
                     attr.push_nums([0.0, 0.0, size.x.to_pt(), size.y.to_pt()]);
                 })

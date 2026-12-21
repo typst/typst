@@ -76,7 +76,7 @@
 )
 
 --- stroke-text paged ---
-#set text(size: 20pt)
+#set text(size: 20pt, font: ("Libertinus Serif", "Noto Serif CJK SC"))
 #set page(width: auto)
 #let v = [测试字体Test]
 
@@ -89,6 +89,12 @@
 #text(stroke: (paint: blue, thickness: 1pt, dash: "dashed"), v)
 
 #text(stroke: 1pt + gradient.linear(..color.map.rainbow), v)
+
+--- stroke-text-unset paged ---
+#set text(size: 30pt, stroke: red)
+
+#text(fill: blue)[a]
+#text(fill: blue, stroke: none)[b]
 
 --- stroke-folding paged ---
 // Test stroke folding.
