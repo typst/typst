@@ -54,9 +54,12 @@
   ###
 }
 
---- code-syntax-bad-boolean-ops eval ---
+--- code-syntax-bad-ops eval ---
 // Test writing invalid boolean operators:
 #{
+  // Error: 3-5 `**` is not valid in code
+  // Hint: 3-5 in Typst, `^` is used for exponentiation
+  **
   // Error: 3-5 `&&` is not valid in code
   // Hint: 3-5 in Typst, `and` is used for logical AND
   &&
