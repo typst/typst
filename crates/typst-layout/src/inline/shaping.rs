@@ -674,7 +674,8 @@ impl<'a> ShapedText<'a> {
         let mut idx = match found {
             Ok(idx) => idx,
             Err(idx) => {
-                // Handle the special case where we break before a '\n'
+                // Handle the special case where we break before a '\n' or '\u{2028}'
+                // (the line separator used for justified linebreaks).
                 //
                 // For example: (assume `a` is a CJK character with three bytes)
                 // text:  " a     \n b  "
@@ -689,7 +690,8 @@ impl<'a> ShapedText<'a> {
                 // - text[3] == '\n'
                 return (idx > 0
                     && self.glyphs[idx - 1].range.end == text_index
-                    && self.text[text_index - self.base..].starts_with('\n'))
+                    && self.text[text_index - self.base..]
+                        .starts_with(['\n', '\u{2028}']))
                 .then_some(idx);
             }
         };
@@ -964,7 +966,7 @@ fn shape_segment<'a>(
     // Don't try shaping newlines, tabs, or default ignorables.
     if text
         .chars()
-        .all(|c| c == '\n' || c == '\t' || is_default_ignorable(c))
+        .all(|c| matches!(c, '\n' | '\u{2028}' | '\t') || is_default_ignorable(c))
     {
         return;
     }
