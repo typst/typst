@@ -1,5 +1,6 @@
 use ecow::EcoString;
-use ttf_parser::GlyphId;
+use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions};
+use read_fonts::types::GlyphId;
 use typst_library::layout::{Abs, Ratio, Transform};
 use typst_library::text::TextItem;
 use typst_library::text::color::{
@@ -41,7 +42,7 @@ impl SVGRenderer<'_> {
         let mut x = Abs::pt(0.0);
         let mut y = Abs::pt(0.0);
         for glyph in &text.glyphs {
-            let id = GlyphId(glyph.id);
+            let id = glyph.id;
             let x_offset = x + glyph.x_offset.at(text.size);
             let y_offset = y + glyph.y_offset.at(text.size);
 
@@ -68,8 +69,13 @@ impl SVGRenderer<'_> {
             let key = (&text.font, glyph_id, scale);
             let (id, path) = self.glyphs.insert_with_val(key, || {
                 let mut builder = SvgPathBuilder::with_scale(scale);
-                text.font.ttf().outline_glyph(glyph_id, &mut builder)?;
-                Some(RenderedGlyph::Path(builder.finish()))
+                text.font
+                    .read()
+                    .outline_glyphs()
+                    .get(glyph_id)?
+                    .draw(&DrawOptions::default(), DrawMemory::Scratch, &mut builder)
+                    .ok()?;
+                (!builder.is_empty()).then(|| RenderedGlyph::Path(builder.finish()))
             });
 
             if path.is_some() {
@@ -81,7 +87,7 @@ impl SVGRenderer<'_> {
             // per text size is a bit of a waste.
             let key = (&text.font, glyph_id);
             let (id, frame) = self.glyphs.insert_with_val(key, || {
-                let frame = glyph_frame(&text.font, glyph_id.0)?;
+                let frame = glyph_frame(&text.font, glyph_id)?;
                 Some(RenderedGlyph::Frame(frame))
             });
 

@@ -5,8 +5,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use ecow::{EcoString, eco_format};
-use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::font::{FontData, FontQuery, StandardFont};
+use hayro::hayro_interpret::{InterpreterSettings, RenderContent};
 use hayro_svg::{RenderCache, SvgRenderSettings};
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
@@ -319,7 +319,7 @@ fn pdf_to_svg(bytes: &[u8]) -> String {
         }),
         cmap_resolver: Arc::new(|_| None),
         warning_sink: Arc::new(|_| {}),
-        render_annotations: false,
+        render_content: RenderContent::PAGE,
     };
 
     let cache = RenderCache::new();
