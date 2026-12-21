@@ -517,9 +517,13 @@ struct LineDecoRenderInfo {
 /// Accumulates metrics of a highlight decoration.
 #[derive(Debug, Default)]
 struct HighlightRenderInfo {
+    /// Distance of the left of the highlight from the beginning of the line.
     left: Abs,
+    /// Distance of the right of the highlight from the beginning of the line.
     right: Abs,
+    /// Distance of the top of the highlight upwards from the baseline.
     top: Abs,
+    /// Distance of the bottom of the highlight downward from the baseline.
     bottom: Abs,
 }
 
@@ -816,6 +820,7 @@ fn build_output<'a>(
                                 deco,
                                 data,
                                 info,
+                                top,
                             );
                         }
                     };
@@ -868,20 +873,23 @@ fn build_output<'a>(
 
                         if let Item::Text(_) = &**item
                             && let Some(frame) = &frame
-                            && let Some((_, FrameItem::Text(text))) = frame.items().next()
+                            && !frame.is_empty()
                         {
-                            // We can assume the first item in a text frame is
-                            // text, unless `hide` was applied, then we don't do
-                            // anything.
-                            let (text_top, text_bottom) = deco::determine_edges(
-                                text,
+                            // Respect 'top-edge', 'bottom-edge' settings.
+                            let (top, bottom) = deco::determine_text_frame_edges(
+                                frame,
                                 data.top_edge,
                                 data.bottom_edge,
                             );
 
-                            info.top.set_max(text_top - frame_top);
-                            info.bottom.set_max(text_bottom + frame_top);
+                            info.top.set_max(top);
+                            info.bottom.set_max(bottom);
                         } else {
+                            // TODO: if the frame isn't a text item, maybe
+                            // setting top-edge to e.g. `x-height` or other
+                            // fixed font metrics should override this
+                            // calculation and use fixed metrics calculated
+                            // using styles at the beginning of the highlight.
                             info.top.set_max(frame_top);
                             info.bottom.set_max(frame_bottom);
                         }
@@ -929,6 +937,7 @@ fn build_output<'a>(
                             deco,
                             data,
                             info,
+                            top,
                         );
                     }
 
@@ -955,7 +964,14 @@ fn build_output<'a>(
                 render_line_deco(top, output, align_offset, deco, data, info);
             }
             EventRenderInfo::Highlight(deco, data, info) => {
-                render_highlight_deco(&mut bg_output, align_offset, deco, data, info);
+                render_highlight_deco(
+                    &mut bg_output,
+                    align_offset,
+                    deco,
+                    data,
+                    info,
+                    top,
+                );
             }
         }
     }
@@ -970,14 +986,14 @@ fn render_highlight_deco(
     deco: &Decoration,
     data: &deco::HighlightData,
     info: HighlightRenderInfo,
+    top: Abs,
 ) {
     deco::highlight_draw(
         bg_output,
         deco,
-        Point::with_x(info.left + align_offset),
-        info.top,
-        info.bottom,
+        Point::new(info.left + align_offset, top - info.top),
         info.right - info.left,
+        info.top + info.bottom,
         data.shift,
         data.fill.as_ref(),
         &data.stroke,
