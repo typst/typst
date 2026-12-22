@@ -226,7 +226,9 @@ impl Frame {
     /// Whether the given frame should be inlined.
     fn should_inline(&self, frame: &Frame) -> bool {
         // We do not inline big frames and hard frames.
-        frame.kind().is_soft() && (self.items.is_empty() || frame.items.len() <= 5)
+        frame.kind().is_soft()
+            && Arc::strong_count(&frame.items) == 1
+            && (self.items.is_empty() || frame.items.len() <= 5)
     }
 
     /// Inline a frame at the given layer.
