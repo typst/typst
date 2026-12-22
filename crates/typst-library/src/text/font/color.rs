@@ -109,7 +109,7 @@ fn draw_glyph(font: &FontInstance, upem: Abs, glyph_id: GlyphId) -> Option<Glyph
         .glyph_raster_image(glyph_id, u16::MAX)
         .filter(|img| img.format == ttf_parser::RasterImageFormat::PNG)
     {
-        draw_raster_glyph(font, upem, raster_image)
+        draw_raster_glyph(font, upem, glyph_id, raster_image)
     } else if ttf.is_color_glyph(glyph_id) {
         draw_colr_glyph(font, glyph_id)
     } else if ttf.glyph_svg_image(glyph_id).is_some() {
@@ -144,6 +144,7 @@ fn draw_fallback_tofu(font: &FontInstance, upem: Abs, glyph_id: GlyphId) -> Glyp
 fn draw_raster_glyph(
     font: &FontInstance,
     upem: Abs,
+    glyph_id: GlyphId,
     raster_image: ttf_parser::RasterGlyphImage,
 ) -> Option<GlyphFrameItem> {
     let data = Bytes::new(raster_image.data.to_vec());
@@ -153,8 +154,25 @@ fn draw_raster_glyph(
     let image_width = scale * image.width();
     let image_height = scale * image.height();
 
-    let x_offset = scale * raster_image.x as f64;
-    let mut y_offset = scale * raster_image.y as f64;
+    // For sbix, the bitmap origin is relative to the lower-left corner of the
+    // glyph's bounding box when the glyph has a contour.
+    let ttf = font.ttf();
+    let (bbox_x, bbox_y) = if ttf.tables().sbix.is_some() {
+        if let Some(outline_bbox) = ttf.glyph_bounding_box(glyph_id) {
+            let bbox = ttf
+                .tables()
+                .glyf
+                .and_then(|glyf| glyf.bbox(glyph_id))
+                .unwrap_or(outline_bbox);
+            (Abs::pt(bbox.x_min as f64), Abs::pt(bbox.y_min as f64))
+        } else {
+            (Abs::zero(), Abs::zero())
+        }
+    } else {
+        (Abs::zero(), Abs::zero())
+    };
+    let x_offset = scale * raster_image.x as f64 + bbox_x;
+    let mut y_offset = scale * raster_image.y as f64 + bbox_y;
     // Apple Color emoji doesn't provide offset information (or at least
     // not in a way ttf-parser understands), so we artificially shift their
     // baseline to make it look good.
