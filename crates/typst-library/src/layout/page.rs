@@ -565,7 +565,7 @@ pub struct PagebreakElem {
     /// If given, ensures that the next physical page will have the specified
     /// parity, with an empty page in between if necessary. A common use case is
     /// to make sure that chapters start on odd pages, as in many printed books.
-    /// 
+    ///
     /// Note that the parity of the physical page number `{here().page()}` does
     /// not necessarily match the parity of `{counter(page)}`.
     ///
