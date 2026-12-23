@@ -42,7 +42,6 @@ it is:
  <img alt="Example" width="900" src="https://user-images.githubusercontent.com/17899797/228031796-ced0e452-fcee-4ae9-92da-b9287764ff25.png">
 </p>
 
-
 Let's dissect what's going on:
 
 - We use _set rules_ to configure element properties like the size of pages or
