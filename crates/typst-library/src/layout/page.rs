@@ -562,8 +562,12 @@ pub struct PagebreakElem {
     #[default(false)]
     pub weak: bool,
 
-    /// If given, ensures that the next page will be an even/odd page, with an
-    /// empty page in between if necessary.
+    /// If given, ensures that the next physical page will have the specified
+    /// parity, with an empty page in between if necessary. A common use case is
+    /// to make sure that chapters start on odd pages, as in many printed books.
+    /// 
+    /// Note that the parity of the physical page number `{here().page()}` does
+    /// not necessarily match the parity of `{counter(page)}`.
     ///
     /// ```example
     /// #set page(height: 30pt)
