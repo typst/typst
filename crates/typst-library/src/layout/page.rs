@@ -218,7 +218,7 @@ pub struct PageElem {
     #[ghost]
     pub bleed: Margin<Rel<Length>>,
 
-    /// On which side the pages will be bound.
+    /// On which side the physical stack of pages will be bound.
     ///
     /// - `{auto}`: Equivalent to `left` if the @text.dir[text direction] is
     ///   left-to-right and `right` if it is right-to-left.
