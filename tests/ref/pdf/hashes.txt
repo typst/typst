@@ -27,9 +27,9 @@ f84706865f652964f1da3b268213bc2d bibliography-basic
 b217f407d7dfb15fcdeb4081997d12f0 bibliography-csl-display
 e5a6a21b75276862f71b356cdeb3d2e9 bibliography-custom-title
 1a28fe13f579eed875cab462f2c700ff bibliography-full
-a2d2d8a343f3147f71455ad75ba116e3 bibliography-grid-par
+1a04011efa6937b2852119d16f7858b6 bibliography-grid-par
 53feb59dec8b0564722e929016df9a02 bibliography-hanging-indent
-84d9698279458e8e606f532e8e8576bf bibliography-indent-par
+79fb9a239669c7922275483dc5c22262 bibliography-indent-par
 e5432446c62366d841e8c10d03756449 bibliography-math
 f139b5984163e9c7b3346f21c13709d6 bibliography-multiple-files
 b3d16099cc758359c3712960f7385c2c bibliography-no-title
@@ -644,12 +644,12 @@ acf1adf85c7090e2d3e1887b564a10a9 hide-line
 dca7ba3d7cd65d9855d700e8b52856da hide-rect
 4673361c67f5a2ef58b2c08fa696fcbd hide-table
 d2c6c4b5b889af6b70e5f4f4eb548703 hide-text
-729218fde704d3b14c4b2e245ef80e74 highlight
-ec6d57fa9591beaa9c55198e2a2384bd highlight-bounds
-0c9f3d6678263ca43349d414fbcf0be4 highlight-edges
-2bbd46ba4bfe0fdca732748a83bcc789 highlight-edges-bounds
-c83d9a655827adb30b42fa188a2ad3ed highlight-radius
-3ae3be9daacb3da427b7280fbb2883aa highlight-stroke
+eb6d751ed155a6d27c869c8d89b66647 highlight
+3d3348508c9cea321d1b18100d6e9973 highlight-bounds
+6a55249e6e3304cb95626ac4ec30b91c highlight-edges
+752615000cd7614d5fbf6a98c0e5e513 highlight-edges-bounds
+78f4f5b699cccdba55ef17135d305641 highlight-radius
+468442c3d57a7d2c639ff28b54cf09de highlight-stroke
 50b34a479ba0c264b928eee2475c8fd4 html-frame-in-layout
 ffa040cf926dbb00ef49cec59ed015b3 hyphenate
 1f268ceca973b37e67cec886b3cdf411 hyphenate-between-shape-runs
@@ -780,7 +780,7 @@ d47b9c31580468d4e4baf8c6aaf5a39a issue-3658-math-size
 f3eed43b1db1b470221853feb799412d issue-3696-equation-rtl
 010d169507a930120155b086a559761f issue-3699-cite-twice-et-al
 adb4032329d2bcce725c379ce8fc86c7 issue-3700-deformed-stroke
-f07c5e7c02a628a8f6c9b06523ad829a issue-3726-query-show-set
+681faeab8fd1efa24eab45109b67a606 issue-3726-query-show-set
 044df5b442d5fd96ef24ac6f6f5c1de6 issue-3733-dpi-svg
 032d2d59170b88913c000b148a808674 issue-3774-math-call-empty-2d-args
 d5b8db62bc2e0522351f728102c27a54 issue-3820-raw-space-when-end-with-backtick
@@ -963,7 +963,7 @@ b168604ecb5350e867adf55ba72b71eb justify-whitespace-adjustment
 ba64292813e0d587d3af18573516be97 label-after-expression
 0d31df79aabe0eaf713d476635c2a562 label-after-parbreak
 ad0f5df544366cf4a48b7489185ef089 label-dynamic-show-set
-344293864005eeb766845179f1141595 label-in-block
+67c2654d6b2ec7c498322a4253982bad label-in-block
 5396d95390931c96c300845c391ded8e label-show-where-selector
 2782d038ae43c618c4eeb415b053541f label-unclosed-is-text
 b84d1ab19daf70c5acbdc500e6ce1d07 layout-in-fixed-size-block
@@ -1015,7 +1015,7 @@ a916de3be55bf531fc0c396b7f7c444e linebreak-manual-trailing-multiple
 e9d4a9920f4ccef049299a36f53d4321 linebreak-overflow-double
 86fcc8e4ddf31fa3d0e2fbedc82184ef linebreak-shape-run
 1966a6d246924f106de9f3efde403a0a linebreak-thai
-19c0ee9ac5b7aa8fae87d15e1fa68e17 linebreak-whitespace-trimming
+136daba32021d72dff2246a8c1638e54 linebreak-whitespace-trimming
 4e87f40f1eebfc5afcf6a9d704440e67 link-basic
 df8fb54597ddc95086354ca4e6d194ab link-bracket-balanced
 05d66e154488a7747721bfb1512682c5 link-bracket-unbalanced-closing
@@ -1023,7 +1023,7 @@ e9eb2df27b5f5e163a82647fe28309d6 link-dir-rtl
 d65203a419f9184dc873a6651c1a6292 link-dir-rtl-linebreak
 13a4b3e1f520acee6e7910f906c886bb link-empty-block
 93c6c004ccb0ef0e34688e5551ca4807 link-on-block
-9568a3c7cb0c8b983e75b0199b05c711 link-show
+a22a8a17d21a3115b4008c099ba4933b link-show
 46a32869db0459bdad690c05d804293f link-to-label
 2ada1a9bf56b8ef0d63be4df2937b016 link-to-page
 8968025f78c03ed784848f76207f772e link-trailing-period
@@ -1630,7 +1630,7 @@ e354ec9465a70f1181c9e47d24db8c77 quote-dir-align
 f3939ecc00401a2267ced9435b16a797 quote-inline
 a1b8a9c96267200d814671c57dd1603d quote-nesting
 d0a5647f5b76ed18ed0cffe300fb543c quote-nesting-custom
-e5461703645a68bdc4d52aaa36802626 quote-par
+26ceabb5cce59388c272991d53026b57 quote-par
 e53e0d30b464ec3a3d0ad97a7fed1910 raw-align-default
 8f8469e61556ebd448927111ccb3b6ff raw-align-specified
 559f2d1568deef17135f71711d099622 raw-block-no-parbreaks
@@ -1733,9 +1733,9 @@ abb976e77df535750dedf11e30a9e3ee show-in-show
 b09c2c83a52b4d326fd803dc9cd6bfdc show-rule-in-function
 0e29b24f92c25e7bbd4c9387e804b064 show-selector-basic
 1f688796804028b60f91268bc204c9d1 show-selector-discard
-664fc148535ce35217265979184daf21 show-selector-element-or-label
+c71d40063291a929e4c03ae207f5e173 show-selector-element-or-label
 2665680c6cb78d7681bc8deb96914f75 show-selector-or-elements-with-set
-48044342036e10f4cf3e01c238652441 show-selector-realistic
+ba97e2d1fac5c00425ad070019e20203 show-selector-realistic
 1492a87727d6e81559039edfe2f44d69 show-selector-replace
 6aced7c972127ac8eae4c27edc367408 show-selector-replace-and-show-set
 aced7d1b5e3a162599c822530ffc6217 show-selector-shadowed-builtin-with-std
@@ -1891,8 +1891,8 @@ f283c18be90cb4089c21a57dbce8c372 strong-delta
 6a0ee0d29a3cb03638e4f8243e91a3bd sub-super-italic-compensation
 0baa186a1c643f0f0a626f5afc0fb95e sub-super-non-typographic
 42d63351ae6c0f919ab6aa331d28515b sub-super-typographic
-512c589cb950e1270e12e0172f84b5e9 super-highlight
-4e6ed3542dcc35832fd9ffa02bb70f19 super-underline
+0b4428a67c4a4b4e91ae6e1745339a7d super-highlight
+ad6331ea4501a7dafc260dc4e4c06554 super-underline
 8a6fb7195e879a90124745c590ca1598 symbol
 dd8e546b60e20d7db0eee7b249fbbcf5 symbol-constructor
 7c861d3d86aae28769520786f8e690b5 table-align-array
@@ -1921,7 +1921,7 @@ f95348d40c168122149f218da6e07bc3 terms-built-in-loop
 5ae6cee010e0d170c056523516788578 terms-constructor
 1e2914ff5f2a08f9bbb3b2fe348c0dd4 terms-grid
 abb230a3f8bec13e82cae653683f3d18 terms-multiline
-37062b9258c16a6cb984d0a9b0aafefc terms-par
+e970620f391dd99b8a78c81e5b70dfd1 terms-par
 a1264fffb308e4fcd22dcce027de946f terms-rtl
 6fc8fcdfaaeb9993db2ed1628246baa7 terms-style-change-interrupted
 109e24ccb91f143488dc6831d7458cad terms-syntax-edge-cases
