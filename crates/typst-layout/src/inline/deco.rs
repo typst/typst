@@ -9,6 +9,7 @@ use typst_library::text::{
 };
 use typst_library::visualize::{FixedStroke, Geometry, Paint};
 use typst_syntax::Span;
+use typst_utils::Numeric;
 
 use crate::shapes::styled_rect;
 
@@ -501,6 +502,11 @@ pub fn highlight_draw(
     stroke: &Sides<Option<FixedStroke>>,
     radius: &Corners<Rel<Abs>>,
 ) {
+    if width.is_zero() || height.is_zero() {
+        // Only skippable items were spanned.
+        return;
+    }
+
     let size = Size::new(width + 2.0 * deco.extent, height);
     let sides = styled_rect(size, radius, fill.cloned(), stroke);
     let origin = Point::new(pos.x - deco.extent, pos.y - shift);
@@ -520,6 +526,11 @@ pub fn line_deco_draw(
     data: &LineDecoData,
     mut intersections: Vec<Abs>,
 ) {
+    if width.is_zero() {
+        // Only skippable items were spanned.
+        return;
+    }
+
     let start = pos.x - deco.extent;
     let end = pos.x + width + deco.extent;
 
