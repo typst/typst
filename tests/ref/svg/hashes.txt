@@ -186,6 +186,7 @@ e7af866fa2c601617dd5c4d7d56172bb curve-multiple-non-closed
 a02dda17a55fda5817c22c2db241567a curve-stroke-gradient-sharp
 023d4cf52b72e13ab177ba9951e85f7b decimal-display
 35ffb103f7858ccbf7d9102cadcf3dde decimal-display-round
+f7f076b34aac5860d6af5349780297e2 deco-hide
 edcf01ad5404e29bac6a0b7d15ba85fb destructuring-during-loop-continue
 78db1356f9ab1b21ea080f383a569550 dict-basic-syntax
 ed541270c7ac5a39f22df2347b0ef814 divider-basic
@@ -262,7 +263,8 @@ e8046657931a2ab3c5d25158905f7b64 flow-heading-orphan-forced-with-footnote
 f06422603ad4fe05d85cdecbd166ac50 flow-par-no-orphan-and-widow-lines
 b40ce458a7e03f9fbf21e865fcd6e85b flow-widow-forced
 041d4c50d19b11dfdc8ba6519d463707 fold-vec-order-meta
-c52ecd7b30dc141f38f8113f7fd1a6a9 fold-vec-order-text-decos
+2a222cc5265b5184f5a001e4e0a38306 fold-vec-order-text-decos
+2bf1d22bb2f4a1cc841d78db32f43517 fold-vec-order-text-decos-multi-par
 5c064dbc85bdcc6e7e21501ac3c28c4e fold-vec-order-text-features
 54fbdba7a0218136416a3575bf223995 footnote-basic
 d622944c646e1e4350f7ce068ffdb3ee footnote-block-at-end
@@ -735,6 +737,7 @@ df7389f1ef0245aee8178dd1cfb6b9dc issue-2128-block-width-box
 3fd3758d8ecefb25e81909dd13ea35e0 issue-2162-pagebreak-set-style
 62f8304a63bf4ecab5e77c9224759a4a issue-2199-place-spacing-bottom
 3a214027c3487f9e6eb18d0b5d256a21 issue-2199-place-spacing-default
+deb25a478dca2b8e5e5229cd47eee9e6 issue-2200-deco-equation
 2a14a1963c36e8b8bd9c5a132874f0b2 issue-2213-align-fr
 e3cf07b2d0add6f46fb349c411ffdaf8 issue-2214-baseline-math
 c41d51f569dcf27f881bd7d3d3648396 issue-2259-raw-color-overwrite
@@ -758,6 +761,7 @@ cc994a121f12a9f7d6516ffd4323b7fc issue-2902-gradient-oklab-panic
 a9105f7f971e283401f9f48b47b45303 issue-2902-gradient-oklch-panic
 eaaa06c8e167f5fdfea3c6d6831aebfb issue-2914-block-fill-skip-nested
 ff102c53b834a8acae02afb92785cadb issue-2914-block-height-cut-off
+8fbc933417174b57efeb78e17a6da2fb issue-2939-highlight-extent-on-text
 f59ee4760323b4b20f4a64e57fe9c603 issue-3082-chinese-punctuation
 5e8ab9eb8d25bf1ed2c42be4556d91fc issue-3191-raw-justify
 73e7bf50598a376cfc5ef9c3ea5c7b7f issue-3191-raw-normal-paragraphs-still-shrink
@@ -765,6 +769,7 @@ f59ee4760323b4b20f4a64e57fe9c603 issue-3082-chinese-punctuation
 c0a6a6a589c036a0ad93fe0cff20bd47 issue-3264-rect-negative-dimensions
 8b65299ecb0648e0f938027256bbb975 issue-3355-metadata-weak-spacing
 747a10ab27c505cac2b227cc08e360c5 issue-3363-json-large-number
+79958f6efea90ab65352090f55341971 issue-3391-decos-sub-super
 9f59611ac0c849f98fe078fefe81131b issue-3481-cite-location
 233725901b9628035ecb431e1453df69 issue-3586-figure-caption-separator
 c34ae7bba2e0f2e02551e712d8f7307e issue-3601-empty-raw
@@ -826,6 +831,7 @@ c8e8e2aea5517f5ec70d0451f601fc58 issue-529-list-center-alignment
 0503560df7372c18e277dddf5bc88ea4 issue-5296-block-sticky-in-block-at-top
 66814482e317fb5de92e3a00ca9ed09e issue-5296-block-sticky-spaced-from-top-of-page
 b0761d0e28a02af9f744d1d2e2304d09 issue-5296-block-sticky-weakly-spaced-from-top-of-page
+868dc58b76584165cdfb54097bb55d19 issue-5324-highlight-with-languages
 8f2a39f57ca9f08db673c62c595b53d1 issue-5354-footnote-empty-frame-infinite-loop
 d8822b3d024cdc489028fde3ca8e6e60 issue-5359-column-override-stays-inside-footer
 d8822b3d024cdc489028fde3ca8e6e60 issue-5359-column-override-stays-inside-header
@@ -846,6 +852,7 @@ a1266392fcdf3dcda426424b0725d49b issue-5503-cite-in-align
 a26ab7273a83d4bd26e90f6a77a132a9 issue-5503-terms-in-align
 318226769a79d34229586175963cc235 issue-5536-quote-inline-quotes-false
 83b458a5dcfb6d7a8188e7a578e5724b issue-5705-gradient-border-stroke
+8d1d92b529b15cf0ad68e4de34c56adf issue-5717-underline-inside
 fe611e9a2e921e8b024aad4f965ff635 issue-5719-enum-nested
 4589f13fb15caf56e19fb163091b6b09 issue-5719-heading-nested
 c62230fcfc0a0dd93374239167d6c990 issue-5719-list-nested
@@ -857,9 +864,11 @@ ba0e8810c7ad60c84b51571ffff5d0f6 issue-5775-cite-order-rtl
 9bfbf8349fcde29722fd88ad6315192d issue-5855-misaligned-descender
 e64bd4f095019171640cf663cdd0300f issue-5930-symbol-label
 5cbe863a14e78402653348c042378d19 issue-5940-text-negative-size-panic
+9da168a4db83d16fe0b520ee8814fbf0 issue-5972-underline-under-italics
 ee35235d48d2352af289a98a6e31aa9f issue-6062-justify-cjk-latin-spacing
 eecb1f35dc96526cf029829a7184c812 issue-6068-curve-stroke-gradient
 5902fe492756934a934cb15211ca57f9 issue-6090-math-overhang
+1b7fb269f3c4defba0ec7b7cf00dccd9 issue-6112-underline-evade-with-extent
 1da011c9de357c5b57ff4bfa8f00aee9 issue-6125-block-place-width-limited
 721b3b8eb9514a3edfba119933e2179a issue-6162-coincident-gradient-stops-export-png
 3f86dce18527ceaf8cf8365000a86648 issue-6170-equation-stroke
@@ -900,6 +909,7 @@ f47e8b81aae825ddeedb7f35123ae9be issue-7991-show-text-symbol-grapheme-sliced
 787eee28e0ecf53513948ef24d29556d issue-80-emoji-linebreak
 853132687f26819ca27e065d149969b9 issue-8058-show-text-grapheme-sliced
 50d824346c6467c57430c9249576382e issue-8130-overhang-in-show-rule
+1b76dc3745506583888d38365956b216 issue-8145-deco-font-change
 1813985408c07fa8619377d9eead4083 issue-8261-string-as-ellipsis
 5e076d36931fe54b76edb4ac596f3109 issue-8261-string-as-empty
 e757b359586c26a3453ab45df86c1591 issue-8261-string-as-non-numeric
@@ -2013,6 +2023,9 @@ d38c6a9c7b5c68dfa53a5288be44e74e transform-skew-both-axes
 e32d85331a6c4dff9620a3eb6e282a2b trim-weak-space-line-beginning
 93780a58828acfb4110a6f0fa75acb3d trim-weak-space-line-end
 4311737a0624a61d849dfce4acd7c2bd underline-background
-abf98f030b9cc97dc81d075902b9be71 underline-overline-strike
+43097cc682b3768d1c276d84cf827d5f underline-evade-transforms
+a7f563b8d5e6268fffc80bc5607dff7c underline-overline-strike
+1852a0ab58df2f2ee0fb1109d6b4e26b underline-rtl-dir
+8ed462fc18dcc12629df89c8039637e6 underline-rtl-script
 4ab4c41007ef9353d9ad6fac2bf1b2c8 underline-stroke-folding
 7bfad4ad0b834cb8f02d003e75bbad6c while-loop-basic
