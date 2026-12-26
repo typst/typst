@@ -4,8 +4,7 @@ use typst_library::layout::{
     Abs, Corners, Em, Frame, FrameItem, Point, Rect, Rel, Sides, Size, Transform,
 };
 use typst_library::text::{
-    BottomEdge, DecoLine, Decoration, Font, FontInstance, TextEdgeBounds, TextItem,
-    TopEdge,
+    BottomEdge, DecoLine, Decoration, FontInstance, TextEdgeBounds, TextItem, TopEdge,
 };
 use typst_library::visualize::{FixedStroke, Geometry, Paint};
 use typst_syntax::Span;
@@ -209,22 +208,12 @@ pub fn deco_intersect(
     intersections: &mut Vec<Abs>,
     transform: Transform,
 ) {
-    let width = // if transform.is_identity() {
-        // TODO: what about infinity?
-        // dbg!(transform);
-        // dbg!(text.bbox());
-        // dbg!(parallelogram_width(transform_rect(text.bbox(), transform)))
-        parallelogram_width(transform_rect(text.bbox(), &transform));
-    // } else {
-    // Cheaper...
-    //     text.width()
-    // };
-
     let mut x = Abs::zero();
     let font_metrics = text.font.metrics();
+    let line_y = Abs::raw(deco_line.p1.y);
+    debug_assert_eq!(deco_line.p0.y, deco_line.p1.y);
 
     for glyph in text.glyphs.iter() {
-        // TODO: is y_offset necessary too? Didn't make a difference in basic tests.
         let dx = glyph.x_offset.at(text.size) + x;
 
         let mut builder =
@@ -233,76 +222,52 @@ pub fn deco_intersect(
         let bbox = text.font.ttf().outline_glyph(GlyphId(glyph.id), &mut builder);
         let mut path = builder.finish();
 
-        // if !transform.is_identity() {
-        // TODO: clean this up (remnants from my peek at typst-render)
-        // let scale = Ratio::new(text.size.to_pt() / text.font.units_per_em());
-        // &transform.pre_concat(Transform::translate(Abs::zero(), -dy)),
         path.apply_affine(affine_from_transform(&transform));
-        // }
 
         x += glyph.x_advance.at(text.size);
 
         // Only do the costly segments intersection test if the line
-        // intersects the bounding box.
-        // let intersect = bbox.is_some_and(|bbox| {
-        //     let mut y_min = -text.font.to_em(bbox.y_max).at(text.size);
-        //     let mut y_max = -text.font.to_em(bbox.y_min).at(text.size);
-        //
-        //     // if !transform.is_identity() {
-        //     let x_min = -text.font.to_em(bbox.x_max).at(text.size);
-        //     let x_max = -text.font.to_em(bbox.x_min).at(text.size);
-        //     let rect = Rect::new(Point::new(x_min, y_min), Point::new(x_max, y_max));
-        //     let parallelogram = transform_rect(rect, &transform);
-        //     y_max = parallelogram.iter().max_by_key(|p| p.y).unwrap().y;
-        //     y_min = parallelogram.iter().min_by_key(|p| p.y).unwrap().y;
-        //     // }
-        //
-        //     offset >= y_min && offset <= y_max
-        // });
+        // intersects the bounding box. Important, as most glyphs don't have
+        // lines intersecting with the baseline (for example), such as
+        // descenders.
+        let intersect = bbox.is_some_and(|bbox| {
+            // Only need the 'y' positions of the transformed bounding box for
+            // the test, so calculate them directly using the matrix
+            // multiplication formula:
+            //
+            // new_y = tr.kx * x0 + tr.sy * y0 + tr.ty
+            //
+            // Inspired by a similar approach used in Vello.
 
-        // TODO: use transform to compute whether intersect can happen...
-        // if intersect || !transform.is_identity() {
-        // Find all intersections of segments with the line.
-        intersections.extend(
-            // TODO: Sanity check if number of intersection is even.
-            path.segments()
-                .flat_map(|seg| seg.intersect_line(deco_line))
-                .map(|is| Abs::raw(deco_line.eval(is.line_t).x))
-                .collect::<Vec<_>>(), // TODO: remove this
-        );
-        // }
+            let scaled_x_min = transform.kx.of(text.font.to_em(bbox.x_min).at(text.size));
+            let scaled_y_min =
+                transform.sy.of(-text.font.to_em(bbox.y_max).at(text.size));
+            let scaled_x_max = transform.kx.of(text.font.to_em(bbox.x_max).at(text.size));
+            let scaled_y_max =
+                transform.sy.of(-text.font.to_em(bbox.y_min).at(text.size));
+
+            // Carefully pick min and max at each step, as the transform might change orientation.
+            let new_y_min = scaled_x_min.min(scaled_x_max)
+                + scaled_y_min.min(scaled_y_max)
+                + transform.ty;
+            let new_y_max = scaled_x_min.max(scaled_x_max)
+                + scaled_y_min.max(scaled_y_max)
+                + transform.ty;
+
+            line_y >= new_y_min && line_y <= new_y_max
+        });
+
+        if intersect {
+            // Find all intersections of segments with the line.
+            intersections.extend(
+                // TODO: Sanity check if number of intersection is even.
+                path.segments()
+                    .flat_map(|seg| seg.intersect_line(deco_line))
+                    .map(|is| Abs::raw(deco_line.eval(is.line_t).x))
+                    .collect::<Vec<_>>(), // TODO: remove this
+            );
+        }
     }
-}
-
-/// Transform a rectangle's 4 corners (might become a parallelogram).
-fn transform_rect(rect: Rect, transform: &Transform) -> [Point; 4] {
-    // (min) ------------- (min.y, max.x)
-    //   |                   |
-    //   |                   |
-    // (min.x, max.y) ---- (max)
-    let mut corners = [
-        rect.min,
-        Point::new(rect.min.y, rect.max.x),
-        rect.max,
-        Point::new(rect.min.x, rect.max.y),
-    ];
-
-    for corner in &mut corners {
-        *corner = corner.transform_inf(*transform);
-    }
-    corners
-}
-
-fn parallelogram_width(corners: [Point; 4]) -> Abs {
-    let max_x = corners.iter().max_by_key(|p| p.x).unwrap();
-    let min_x = corners.iter().min_by_key(|p| p.x).unwrap();
-    max_x.x - min_x.x
-}
-
-fn parallelogram_height(corners: [Point; 4]) -> Abs {
-    let max_y = corners.iter().max_by_key(|p| p.y).unwrap();
-    let min_y = corners.iter().min_by_key(|p| p.y).unwrap();
-    max_y.y - min_y.y
 }
 
 /// Convert a Typst [`Transform`] into an equivalent [`Affine`] transform.
