@@ -263,13 +263,28 @@ pub fn deco_intersect(
             path.apply_affine(affine_from_transform(&transform));
 
             // Find all intersections of segments with the line.
-            intersections.extend(
-                // TODO: Sanity check if number of intersection is even.
-                path.segments()
-                    .flat_map(|seg| seg.intersect_line(deco_line))
-                    .map(|is| Abs::raw(deco_line.eval(is.line_t).x))
-                    .collect::<Vec<_>>(), // TODO: remove this
-            );
+            let mut hits = path
+                .segments()
+                .flat_map(|seg| seg.intersect_line(deco_line))
+                .map(|is| Abs::raw(deco_line.eval(is.line_t).x))
+                .collect::<Vec<_>>();
+
+            // Attempt to avoid some bugs in kurbo's intersection calculations.
+            // A double intersection happens with the letter "d" on Libertinus
+            // Serif, for example.
+            hits.dedup();
+
+            // Amount of hits should not be odd: go in then out of the glyph. If
+            // this happens, means there was a tangential hit. While this can be
+            // mitigated by checking the derivative (per typst#5727), it's not a
+            // guarantee, so have this measure as a last resort (if the
+            // underline looks wrong, at least that only happens within this
+            // glyph).
+            if hits.len() % 2 == 1 {
+                // Must not be odd.
+                hits.push(*hits.last().unwrap());
+            }
+            intersections.extend(hits);
         }
     }
 }
