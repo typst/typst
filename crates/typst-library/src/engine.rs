@@ -420,11 +420,12 @@ impl<'a> Route<'a> {
         match self.outer {
             Some(_) if depth < self.len => false,
             Some(outer) => {
-                let within = outer.within(depth - self.len);
-                if within && depth < upper {
+                let outer_depth = depth - self.len;
+                let within = outer.within(outer_depth);
+                if within {
                     // We don't want to accidentally increase the upper bound,
-                    // hence the compare-exchange.
-                    self.upper.compare_exchange(upper, depth, Relaxed, Relaxed).ok();
+                    // hence `fetch_min`.
+                    self.upper.fetch_min(outer_depth, Relaxed);
                 }
                 within
             }
@@ -447,5 +448,41 @@ impl Clone for Route<'_> {
             len: self.len,
             upper: AtomicUsize::new(self.upper.load(Ordering::Relaxed)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_route_within_upper_bound() {
+        let root = Route::root();
+        let r1 = Route::extend(root.track());
+        let r2 = Route::extend(r1.track());
+        let mut r3 = Route::extend(r2.track());
+
+        // Proving `within(80)` establishes `len(outer) <= 79` (not 80),
+        // so the fast path `upper + self.len <= depth` hits on repeated calls.
+        assert!(r3.within(80));
+        assert_eq!(r3.upper.load(Ordering::Relaxed), 79);
+        assert_eq!(r2.upper.load(Ordering::Relaxed), 78);
+        assert_eq!(r1.upper.load(Ordering::Relaxed), 77);
+
+        // Increasing `self.len` invalidates `79 + 2 <= 80` and tightens `upper`.
+        r3.increase();
+        assert!(r3.within(80));
+        assert_eq!(r3.upper.load(Ordering::Relaxed), 78);
+        r3.decrease();
+
+        // Exact boundary and failure must keep the tightest valid bound.
+        assert!(r3.within(3));
+        assert_eq!(r3.upper.load(Ordering::Relaxed), 2);
+        assert!(!r3.within(2));
+        assert_eq!(r3.upper.load(Ordering::Relaxed), 2);
+
+        // A looser check must never increase `upper`.
+        assert!(r3.within(80));
+        assert_eq!(r3.upper.load(Ordering::Relaxed), 2);
     }
 }
