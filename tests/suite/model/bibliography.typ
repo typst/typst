@@ -235,7 +235,7 @@ onto a second line.
 
 #bibliography("/assets/bib/works_too.bib", full: true)
 
---- bibliography-group-mixed-styles html ---
+--- bibliography-group-mixed-styles html pdftags ---
 // Test that a bibliography with a non-numeric style does not consume
 // numbers from the shared numbering.
 @Zee04

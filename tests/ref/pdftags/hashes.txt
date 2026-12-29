@@ -1,4 +1,5 @@
 876f43b90183175619b72e53119115a4 bibliography-basic
+c79fedd75cb1ca035d65bb5b2257d27f bibliography-group-mixed-styles
 4dc2bde1b1da93b64329630ce762a73e break-tags-nested-parbreak
 6d34e0ac5df1025260fe1c06bb178f27 break-tags-nested-parbreak-with-nested-groups
 5c4f805cf0adecbc82fbaeaf0afd791b deco-tags-different-color
