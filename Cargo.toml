@@ -135,7 +135,7 @@ typed-arena = "2"
 unicode_names2 = "3.1"
 unicode-bidi = "0.3.18"
 unicode-ident = "1.0"
-unicode-math-class = "0.1"
+unicode-math-class = { git = "https://github.com/typst/unicode-math-class", rev = "68bbd16" }
 unicode-normalization = "0.1.24"
 unicode-script = "0.5"
 unicode-segmentation = "1"
