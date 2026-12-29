@@ -3817,8 +3817,7 @@ checksum = "a210d160f08b701c8721ba1c726c11662f877ea6b7094007e1ca9a1041945034"
 [[package]]
 name = "unicode-math-class"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d246cf599d5fae3c8d56e04b20eb519adb89a8af8d0b0fbcded369aa3647d65"
+source = "git+https://github.com/typst/unicode-math-class?rev=68bbd16#68bbd16e69334630760e2d694014fc44e7a5c75a"
 
 [[package]]
 name = "unicode-normalization"

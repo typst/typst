@@ -5,6 +5,10 @@ use unicode_math_class::MathClass;
 /// This is determined by the Unicode math class, with some manual overrides.
 pub fn default_math_class(c: char) -> Option<MathClass> {
     match c {
+        // Roll back to Normal, like in was in revision 15.
+        // https://github.com/typst/typst/pull/9209
+        '!' => Some(MathClass::Normal),
+
         // Better spacing.
         // https://github.com/typst/typst/commit/2e039cb052fcb768027053cbf02ce396f6d7a6be
         ':' => Some(MathClass::Relation),
