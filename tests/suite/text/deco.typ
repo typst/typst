@@ -29,6 +29,27 @@
   #box(skew(ax: 30deg, ay: 30deg, reflow: true)[good])
 ]
 
+--- overline-evade-transforms paged ---
+#overline(stroke: blue)[
+  good
+  #box(baseline: 0.5em)[good]
+  // #box(move(dy: 0.5em)[good])
+  #box(rotate(-30deg)[good]) \
+  #box(scale(200%, reflow: true)[d])
+  g
+
+  ggg
+  // #box(scale(x: -100%, reflow: true)[good])
+  // #box(skew(ax: 30deg, ay: 30deg, reflow: true)[good])
+]
+
+--- overline-d-intersection paged ---
+// For some reason, kurbo returns a duplicate intersection here, which can cause
+// bugs.
+#overline(stroke: red, evade: true)[
+  #box(scale(200%, reflow: true)[d])
+]
+
 --- strike-with paged ---
 #let redact = strike.with(stroke: 10pt, extent: 0.05em)
 #let highlight-custom = strike.with(stroke: 10pt + rgb("abcdef88"), extent: 0.05em)
