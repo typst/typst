@@ -22,6 +22,7 @@ use typst_utils::{Numeric, SliceExt};
 use unicode_bidi::{BidiInfo, Level as BidiLevel};
 use unicode_script::{Script, UnicodeScript};
 
+use super::linebreak::is_mandatory_break;
 use super::{Item, Range, SpanMapper, decorate};
 use crate::modifiers::FrameModifyText;
 
@@ -674,7 +675,8 @@ impl<'a> ShapedText<'a> {
         let mut idx = match found {
             Ok(idx) => idx,
             Err(idx) => {
-                // Handle the special case where we break before a '\n'
+                // Handle the special case where we break before a mandatory
+                // linebreak (the line separator used for justified linebreaks).
                 //
                 // For example: (assume `a` is a CJK character with three bytes)
                 // text:  " a     \n b  "
@@ -689,7 +691,8 @@ impl<'a> ShapedText<'a> {
                 // - text[3] == '\n'
                 return (idx > 0
                     && self.glyphs[idx - 1].range.end == text_index
-                    && self.text[text_index - self.base..].starts_with('\n'))
+                    && self.text[text_index - self.base..]
+                        .starts_with(is_mandatory_break))
                 .then_some(idx);
             }
         };
@@ -961,10 +964,11 @@ fn shape_segment<'a>(
     text: &str,
     mut families: impl Iterator<Item = &'a FontFamily> + Clone,
 ) {
-    // Don't try shaping newlines, tabs, or default ignorables.
+    // Don't try shaping mandatory linebreaks (they are always trimmed), tabs,
+    // or default ignorables.
     if text
         .chars()
-        .all(|c| c == '\n' || c == '\t' || is_default_ignorable(c))
+        .all(|c| c == '\t' || is_mandatory_break(c) || is_default_ignorable(c))
     {
         return;
     }
