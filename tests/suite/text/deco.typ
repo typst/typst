@@ -38,9 +38,9 @@
   #box(scale(200%, reflow: true)[d])
   g
 
-  ggg
-  // #box(scale(x: -100%, reflow: true)[good])
-  // #box(skew(ax: 30deg, ay: 30deg, reflow: true)[good])
+  #box(baseline: -0.5em)[ggg]
+  #box(scale(x: -100%, y: 150%, reflow: true)[good])
+  #box(skew(ax: 30deg, ay: 30deg, reflow: true)[good])
 ]
 
 --- overline-d-intersection paged ---

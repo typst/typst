@@ -1515,6 +1515,8 @@ f702ef4e62a5556b89fd563a0300aa2f overhang-dash
 73c3da2049ce106d94f04d98aa48ae8a overhang-label
 ff1586db99d20f8b20c10cb203040d0f overhang-lone
 302283e2c93828531899c613f872e167 overline-background
+0915be6894c023dc847ad90d7886494c overline-d-intersection
+3f45e294e994197d8a24d8d5f55a5c6c overline-evade-transforms
 6876e7daecaea02757fbaae14938ecbd pad-basic
 a4aad4446bf61e9b41e4ed286e7f7278 pad-expanding-contents
 2450ba39ae33bba90fc06a7225e6c5f9 pad-followed-by-content
