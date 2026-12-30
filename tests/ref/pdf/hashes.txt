@@ -858,6 +858,7 @@ c92fe1da64b97f685e6ad6f0df5df47a issue-5831-par-constructor-args
 d033f3d61093301ef276eb34442f242e issue-5930-symbol-label
 533f4d74979e338ea9f2a352ce4aa648 issue-5940-text-negative-size-panic
 9f5c17e21f3adc1b28bbf7f69b71a349 issue-5990-linebreak-justify-zws
+bd934b01dfc8ed2a48d837e026717715 issue-5990-linebreak-mandatory-zws
 6b5c508e5cdacebb92f6dc86edba565c issue-6062-justify-cjk-latin-spacing
 9dd701f70af92d1eee89275c7c49c189 issue-6068-curve-stroke-gradient
 6f3cb0f00500c9c2108b47605fcb0144 issue-6090-math-overhang

@@ -186,6 +186,17 @@ pleasing way.
 Hello #linebreak(justify: true)
 #sym.zws World
 
+--- issue-5990-linebreak-mandatory-zws paged ---
+// The same holds for all other mandatory linebreaks, even if the font has no
+// glyph for the linebreak character.
+#set text(fallback: false)
+#grid(
+  columns: 4,
+  gutter: 8pt,
+  ..("\n", "\r", "\r\n", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}")
+    .map(c => "A" + c + "\u{200B}B"),
+)
+
 --- issue-1920-linebreak-guillemets paged ---
 // In languages like French and German, manually added spaces before and after
 // guillemets should not be breakable.
