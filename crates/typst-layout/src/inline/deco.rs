@@ -1,4 +1,4 @@
-use kurbo::{Affine, BezPath, Line, ParamCurve};
+use kurbo::{Affine, BezPath, Line, ParamCurve, Shape};
 use ttf_parser::{GlyphId, OutlineBuilder};
 use typst_library::layout::{
     Abs, Corners, Em, Frame, FrameItem, Point, Rel, Sides, Size, Transform,
@@ -6,7 +6,7 @@ use typst_library::layout::{
 use typst_library::text::{
     BottomEdge, DecoLine, Decoration, FontInstance, TextEdgeBounds, TextItem, TopEdge,
 };
-use typst_library::visualize::{FixedStroke, Geometry, Paint};
+use typst_library::visualize::{Curve, CurveItem, FixedStroke, Geometry, Paint};
 use typst_syntax::Span;
 use typst_utils::Numeric;
 
@@ -203,7 +203,7 @@ pub fn init_decos(
 
 /// Compute intersections between a line at the given y-offset and each glyph
 /// of a text item.
-pub fn deco_intersect(
+pub fn deco_intersect_text(
     text: &TextItem,
     deco_line: Line,
     intersections: &mut Vec<Abs>,
@@ -262,29 +262,7 @@ pub fn deco_intersect(
             let mut path = builder.finish();
             path.apply_affine(affine_from_transform(&transform));
 
-            // Find all intersections of segments with the line.
-            let mut hits = path
-                .segments()
-                .flat_map(|seg| seg.intersect_line(deco_line))
-                .map(|is| Abs::raw(deco_line.eval(is.line_t).x))
-                .collect::<Vec<_>>();
-
-            // Attempt to avoid some bugs in kurbo's intersection calculations.
-            // A double intersection happens with the letter "d" on Libertinus
-            // Serif, for example.
-            hits.dedup();
-
-            // Amount of hits should not be odd: go in then out of the glyph. If
-            // this happens, means there was a tangential hit. While this can be
-            // mitigated by checking the derivative (per typst#5727), it's not a
-            // guarantee, so have this measure as a last resort (if the
-            // underline looks wrong, at least that only happens within this
-            // glyph).
-            if hits.len() % 2 == 1 {
-                // Must not be odd.
-                hits.push(*hits.last().unwrap());
-            }
-            intersections.extend(hits);
+            intersect_with_path(deco_line, intersections, &path);
         }
     }
 }
@@ -315,28 +293,129 @@ pub fn deco_intersect_frames(
     transform: Transform,
 ) {
     for (pos, item) in frame.items() {
+        let translated_transform = transform.pre_concat(Transform::translate_point(*pos));
+
         match item {
             FrameItem::Text(text) => {
-                deco_intersect(
-                    text,
-                    deco_line,
-                    intersections,
-                    transform.pre_concat(Transform::translate_point(*pos)),
-                );
+                deco_intersect_text(text, deco_line, intersections, translated_transform);
             }
             FrameItem::Group(group) => {
                 deco_intersect_frames(
                     &group.frame,
                     deco_line,
                     intersections,
-                    transform
-                        .pre_concat(Transform::translate_point(*pos))
-                        .pre_concat(group.transform),
+                    translated_transform.pre_concat(group.transform),
                 );
+            }
+            FrameItem::Shape(shape, _) => {
+                let mut path = convert_geometry_to_path(&shape.geometry);
+                path.apply_affine(affine_from_transform(&translated_transform));
+
+                intersect_with_path(deco_line, intersections, &path);
+            }
+            FrameItem::Image(_, size, _) => {
+                let mut path = BezPath::new();
+                kurbo_rect(&mut path, *size);
+                path.apply_affine(affine_from_transform(&translated_transform));
+
+                intersect_with_path(deco_line, intersections, &path);
             }
             _ => {}
         }
     }
+}
+
+/// Add the horizontal offsets of intersections between the given line and the
+/// given path to the intersections vector.
+fn intersect_with_path(deco_line: Line, intersections: &mut Vec<Abs>, path: &BezPath) {
+    // Find all intersections of segments with the line.
+    // TODO(decos): If transforms have reflow: false, the line might be too
+    // short to pick up all intersections correctly, especially for shapes
+    // (which can only be lines or rectangles - curves are normalized to
+    // rectangles). Might need to make the line temporarily larger, then strip
+    // any intersections that are too far away later.
+    let mut hits = path
+        .segments()
+        .flat_map(|seg| seg.intersect_line(deco_line))
+        .map(|is| Abs::raw(deco_line.eval(is.line_t).x))
+        .collect::<Vec<_>>();
+
+    // Attempt to avoid some bugs in kurbo's intersection calculations.
+    // A double intersection happens with the letter "d" on Libertinus
+    // Serif, for example.
+    hits.dedup();
+
+    // Amount of hits should not be odd: go in then out of the glyph. If
+    // this happens, means there was a tangential hit. While this can be
+    // mitigated by checking the derivative (per typst#5727), it's not a
+    // guarantee, so have this measure as a last resort (if the
+    // underline looks wrong, at least that only happens within this
+    // glyph).
+    if hits.len() % 2 == 1 {
+        // Must not be odd.
+        hits.push(*hits.last().unwrap());
+    }
+    intersections.extend(hits);
+}
+
+/// Convert a geometry to a kurbo path. Inspired by a similar function in
+/// `typst-svg`. The main difference is that curves are treated as rectangles
+/// for intersection purposes.
+#[comemo::memoize]
+fn convert_geometry_to_path(geometry: &Geometry) -> BezPath {
+    let mut path = BezPath::new();
+    match geometry {
+        &Geometry::Line(t) => {
+            path.move_to(kurbo::Point::ZERO);
+            path.line_to(kurbo_point(t));
+        }
+        &Geometry::Rect(size) => {
+            kurbo_rect(&mut path, size);
+        }
+        Geometry::Curve(p) => {
+            // Curves can be complicated and have no interior, which would screw
+            // up the intersection algorithm, so treat them as rectangles and
+            // dodge entirely. (Also, for some reason, using `p.bbox` directly
+            // doesn't work here... Need to use kurbo's own thing.)
+            let curve_path = convert_curve(p);
+
+            // Choice of 0.0 for tolerance here is arbitrary as it doesn't
+            // matter for kurbo rectangles.
+            return curve_path.bounding_box().to_path(0.0);
+        }
+    }
+    path
+}
+
+/// Draw a rectangle in the given kurbo path.
+fn kurbo_rect(path: &mut BezPath, size: Size) {
+    path.move_to(kurbo::Point::ZERO);
+    path.line_to(kurbo_point(Point::with_y(size.y)));
+    path.line_to(kurbo_point(size.to_point()));
+    path.line_to(kurbo_point(Point::with_x(size.x)));
+    path.close_path();
+}
+
+/// Converts a typst-library curve to a kurbo path.
+fn convert_curve(curve: &Curve) -> kurbo::BezPath {
+    let mut path = BezPath::new();
+    for item in &curve.0 {
+        match *item {
+            CurveItem::Move(pos) => path.move_to(kurbo_point(pos)),
+            CurveItem::Line(pos) => path.line_to(kurbo_point(pos)),
+            CurveItem::Cubic(p1, p2, p3) => {
+                path.curve_to(kurbo_point(p1), kurbo_point(p2), kurbo_point(p3));
+            }
+            CurveItem::Close => path.close_path(),
+        }
+    }
+    path
+}
+
+// TODO(decos): maybe this could be a method on Point.
+#[inline]
+fn kurbo_point(point: Point) -> kurbo::Point {
+    kurbo::Point::new(point.x.to_raw(), point.y.to_raw())
 }
 
 pub fn highlight_draw(
