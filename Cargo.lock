@@ -3581,6 +3581,7 @@ dependencies = [
  "infer",
  "krilla",
  "krilla-svg",
+ "moxcms",
  "rustc-hash",
  "serde",
  "smallvec",
