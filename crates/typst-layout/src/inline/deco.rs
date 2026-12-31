@@ -1,7 +1,7 @@
 use kurbo::{Affine, BezPath, Line, ParamCurve, Shape};
 use ttf_parser::{GlyphId, OutlineBuilder};
 use typst_library::layout::{
-    Abs, Corners, Em, Frame, FrameItem, Point, Rel, Sides, Size, Transform,
+    Abs, Corners, Em, Frame, FrameItem, Point, Rect, Rel, Sides, Size, Transform,
 };
 use typst_library::text::{
     BottomEdge, DecoLine, Decoration, FontInstance, TextEdgeBounds, TextItem, TopEdge,
@@ -211,7 +211,6 @@ pub fn deco_intersect_text(
 ) {
     let mut x = Abs::zero();
     let font_metrics = text.font.metrics();
-    let line_y = Abs::raw(deco_line.p1.y);
     debug_assert_eq!(deco_line.p0.y, deco_line.p1.y);
 
     for glyph in &text.glyphs {
@@ -227,37 +226,23 @@ pub fn deco_intersect_text(
         // the bounding box. Important, as most glyphs don't have lines
         // intersecting with the baseline (for example), such as descenders.
         let intersect = bbox.is_some_and(|bbox| {
-            // Only need the 'y' positions of the transformed bounding box for
-            // the test, so calculate them directly using the formula from
-            // 'Point::transform':
-            //
-            // new_y = tr.ky * x0 + tr.sy * y0 + tr.ty
-            //
-            // Inspired by a similar approach used in Vello.
-
-            // Add dx as the bounding box alone doesn't account for the glyph's
-            // displacement in the full text item.
-            let scaled_x_min =
-                transform.ky.of(text.font.to_em(bbox.x_min).at(text.size) + dx);
-            let scaled_y_min =
-                transform.sy.of(-text.font.to_em(bbox.y_max).at(text.size));
-            let scaled_x_max =
-                transform.ky.of(text.font.to_em(bbox.x_max).at(text.size) + dx);
-            let scaled_y_max =
-                transform.sy.of(-text.font.to_em(bbox.y_min).at(text.size));
-
-            // Carefully pick min and max at each step, as the transform might
-            // change orientation.
-            let new_y_min = scaled_x_min.min(scaled_x_max)
-                + scaled_y_min.min(scaled_y_max)
-                + transform.ty;
-            let new_y_max = scaled_x_min.max(scaled_x_max)
-                + scaled_y_min.max(scaled_y_max)
-                + transform.ty;
-
-            line_y >= new_y_min && line_y <= new_y_max
+            check_bbox_for_intersections(
+                &transform,
+                &deco_line,
+                // Add dx as the bounding box alone doesn't account for the glyph's
+                // displacement in the full text item.
+                Rect::new(
+                    Point::new(
+                        text.font.to_em(bbox.x_min).at(text.size) + dx,
+                        -text.font.to_em(bbox.y_min).at(text.size),
+                    ),
+                    Point::new(
+                        text.font.to_em(bbox.x_max).at(text.size) + dx,
+                        -text.font.to_em(bbox.y_max).at(text.size),
+                    ),
+                ),
+            )
         });
-
         if intersect {
             let mut path = builder.finish();
             path.apply_affine(affine_from_transform(&transform));
@@ -265,6 +250,33 @@ pub fn deco_intersect_text(
             intersect_with_path(deco_line, intersections, &path);
         }
     }
+}
+
+/// Verify if a line could possibly intersect a shape within a certain bounding
+/// box, before actually computing the intersections (which is more expensive).
+fn check_bbox_for_intersections(transform: &Transform, line: &Line, bbox: Rect) -> bool {
+    // Only need the 'y' positions of the transformed bounding box for
+    // the test, so calculate them directly using the formula from
+    // 'Point::transform':
+    //
+    // new_y = tr.ky * x0 + tr.sy * y0 + tr.ty
+    //
+    // Inspired by a similar approach used in Vello.
+    let line_y = Abs::raw(line.p1.y);
+
+    let scaled_x_min = transform.ky.of(bbox.min.x);
+    let scaled_x_max = transform.ky.of(bbox.max.x);
+    let scaled_y_min = transform.sy.of(bbox.min.y);
+    let scaled_y_max = transform.sy.of(bbox.max.y);
+
+    // Carefully pick min and max at each step, as the transform might
+    // change orientation.
+    let new_y_min =
+        scaled_x_min.min(scaled_x_max) + scaled_y_min.min(scaled_y_max) + transform.ty;
+    let new_y_max =
+        scaled_x_min.max(scaled_x_max) + scaled_y_min.max(scaled_y_max) + transform.ty;
+
+    line_y >= new_y_min && line_y <= new_y_max
 }
 
 /// Convert a Typst [`Transform`] into an equivalent [`Affine`] transform.
@@ -308,17 +320,23 @@ pub fn deco_intersect_frames(
                 );
             }
             FrameItem::Shape(shape, _) => {
-                let mut path = convert_geometry_to_path(&shape.geometry);
-                path.apply_affine(affine_from_transform(&translated_transform));
+                let bbox = shape.bbox(false);
+                if check_bbox_for_intersections(&transform, &deco_line, bbox) {
+                    let mut path = convert_geometry_to_path(&shape.geometry);
+                    path.apply_affine(affine_from_transform(&translated_transform));
 
-                intersect_with_path(deco_line, intersections, &path);
+                    intersect_with_path(deco_line, intersections, &path);
+                }
             }
             FrameItem::Image(_, size, _) => {
-                let mut path = BezPath::new();
-                kurbo_rect(&mut path, *size);
-                path.apply_affine(affine_from_transform(&translated_transform));
+                let bbox = Rect::from_pos_size(Point::zero(), *size);
+                if check_bbox_for_intersections(&transform, &deco_line, bbox) {
+                    let mut path = BezPath::new();
+                    kurbo_rect(&mut path, *size);
+                    path.apply_affine(affine_from_transform(&translated_transform));
 
-                intersect_with_path(deco_line, intersections, &path);
+                    intersect_with_path(deco_line, intersections, &path);
+                }
             }
             _ => {}
         }
