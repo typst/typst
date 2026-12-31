@@ -1,13 +1,15 @@
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use ecow::eco_format;
 use image::{DynamicImage, EncodableLayout, GenericImageView, Rgba};
+use krilla::configure::PdfVersion;
 use krilla::image::{BitsPerComponent, CustomImage, ImageColorspace};
 use krilla::pdf::PdfDocument;
 use krilla::surface::Surface;
 use krilla_svg::{SurfaceExt, SvgSettings};
-use typst_library::diag::{At, SourceResult};
+use moxcms::{ColorProfile, Layout, ToneReprCurve, TransformOptions};
+use typst_library::diag::{At, SourceResult, warning};
 use typst_library::foundations::Smart;
 use typst_library::layout::{Abs, Angle, Ratio, Size, Transform};
 use typst_library::visualize::{
@@ -19,6 +21,20 @@ use typst_utils::defer;
 use crate::convert::{FrameContext, GlobalContext};
 use crate::tags;
 use crate::util::{SizeExt, TransformExt};
+
+static SRGB_PROFILE: LazyLock<ColorProfile> = LazyLock::new(ColorProfile::new_srgb);
+
+static SGREY_PROFILE: LazyLock<ColorProfile> = LazyLock::new(|| {
+    let mut profile = ColorProfile::new_gray_with_gamma(1.0);
+    profile.gray_trc = Some(ToneReprCurve::Parametric(vec![
+        2.4,
+        1.0 / 1.055,
+        0.055 / 1.055,
+        1.0 / 12.92,
+        0.04045,
+    ]));
+    profile
+});
 
 #[typst_macros::time(name = "handle image")]
 pub(crate) fn handle_image(
@@ -45,13 +61,42 @@ pub(crate) fn handle_image(
 
     match image.kind() {
         ImageKind::Raster(raster) => {
-            let (exif_transform, new_size) = exif_transform(raster, size);
+            let pdf_version = gc.options.version();
+            let (image, is_raw_jpeg, icc_fallback) =
+                convert_raster(raster.clone(), interpolate, pdf_version)
+                    .map_err(|err| eco_format!("failed to process image ({err})"))
+                    .at(span)?;
+
+            if let Some((major, minor, converted_to)) = icc_fallback {
+                let target = pdf_version.as_str();
+                let hint = if (major, minor) <= (4, 3) {
+                    "raise the export target PDF version to preserve the original ICC profile"
+                } else {
+                    "convert the image to an earlier ICC profile to embed it directly"
+                };
+                let diag = match converted_to {
+                    Some(space) => warning!(
+                        span,
+                        "ICC {major}.{minor} profile is not supported in {target}, converted image to {space}";
+                        hint: "{hint}";
+                    ),
+                    None => warning!(
+                        span,
+                        "ICC {major}.{minor} profile is not supported in {target} and was omitted";
+                        hint: "colors may appear inaccurate in the exported PDF";
+                        hint: "{hint}";
+                    ),
+                };
+                gc.warn(diag);
+            }
+
+            let (exif_transform, new_size) = if is_raw_jpeg {
+                exif_transform(raster, size)
+            } else {
+                (Transform::identity(), size)
+            };
             surface.push_transform(&exif_transform.to_krilla());
             let mut surface = defer(surface, |s| s.pop());
-
-            let image = convert_raster(raster.clone(), interpolate)
-                .map_err(|err| eco_format!("failed to process image ({err})"))
-                .at(span)?;
 
             if !gc.image_to_spans.contains_key(&image) {
                 gc.image_to_spans.insert(image.clone(), span);
@@ -88,6 +133,9 @@ struct PdfRasterImage(Arc<PdfRasterImageInner>);
 struct PdfRasterImageInner {
     /// The original, underlying raster image.
     raster: RasterImage,
+    /// Pre-converted 8-bit color samples when the ICC profile is unsupported by
+    /// the target PDF version.
+    converted_color: Option<Vec<u8>>,
     /// The alpha channel of the raster image, if existing.
     alpha_channel: OnceLock<Option<Vec<u8>>>,
     /// A (potentially) converted version of the dynamic image stored `raster` that is
@@ -98,9 +146,10 @@ struct PdfRasterImageInner {
 
 impl PdfRasterImage {
     /// Wraps a raster image.
-    pub fn new(raster: RasterImage) -> Self {
+    pub fn new(raster: RasterImage, converted_color: Option<Vec<u8>>) -> Self {
         Self(Arc::new(PdfRasterImageInner {
             raster,
+            converted_color,
             alpha_channel: OnceLock::new(),
             actual_dynamic: OnceLock::new(),
         }))
@@ -109,14 +158,20 @@ impl PdfRasterImage {
 
 impl Hash for PdfRasterImage {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        // `alpha_channel` and `actual_dynamic` are generated from the underlying `RasterImage`,
-        // so this is enough. Since `raster` is prehashed, this is also very cheap.
+        // `alpha_channel` and `actual_dynamic` are generated from the underlying
+        // `RasterImage`, and `converted_color` is deterministically derived from
+        // `raster` when present. Since `raster` is prehashed, this is very cheap.
         self.0.raster.hash(state);
+        self.0.converted_color.is_some().hash(state);
     }
 }
 
 impl CustomImage for PdfRasterImage {
     fn color_channel(&self) -> &[u8] {
+        if let Some(converted) = &self.0.converted_color {
+            return converted;
+        }
+
         self.0
             .actual_dynamic
             .get_or_init(|| {
@@ -162,13 +217,11 @@ impl CustomImage for PdfRasterImage {
     }
 
     fn icc_profile(&self) -> Option<&[u8]> {
-        if matches!(
-            self.0.raster.dynamic().as_ref(),
-            DynamicImage::ImageLuma8(_)
-                | DynamicImage::ImageLumaA8(_)
-                | DynamicImage::ImageRgb8(_)
-                | DynamicImage::ImageRgba8(_)
-        ) {
+        if self.0.converted_color.is_some() {
+            return None;
+        }
+
+        if has_embeddable_custom_icc(self.0.raster.dynamic()) {
             self.0.raster.icc().map(|b| b.as_bytes())
         } else {
             // In all other cases, the dynamic will be converted into RGB8 or LUMA8, so the ICC
@@ -187,27 +240,143 @@ impl CustomImage for PdfRasterImage {
     }
 }
 
+fn has_embeddable_custom_icc(dynamic: &DynamicImage) -> bool {
+    matches!(
+        dynamic,
+        DynamicImage::ImageLuma8(_)
+            | DynamicImage::ImageLumaA8(_)
+            | DynamicImage::ImageRgb8(_)
+            | DynamicImage::ImageRgba8(_)
+    )
+}
+
+type IccFallback = (u8, u8, Option<&'static str>);
+
 #[comemo::memoize]
 fn convert_raster(
     raster: RasterImage,
     interpolate: bool,
-) -> Result<krilla::image::Image, String> {
-    if let RasterFormat::Exchange(ExchangeFormat::Jpg) = raster.format() {
+    pdf_version: PdfVersion,
+) -> Result<(krilla::image::Image, bool, Option<IccFallback>), String> {
+    let is_jpg = raster.format() == RasterFormat::Exchange(ExchangeFormat::Jpg);
+    let mut icc_fallback = None;
+    let mut strip_icc = false;
+
+    if let Some(icc_bytes) = raster.icc()
+        && (is_jpg || has_embeddable_custom_icc(raster.dynamic()))
+        && let Some((major, minor, components)) = parse_icc_header(icc_bytes.as_bytes())
+        && (major, minor) > max_icc_version(pdf_version)
+    {
+        let target_space = match (components, raster.dynamic().color().has_color()) {
+            (3, true) => Some(ImageColorspace::Rgb),
+            (1, false) => Some(ImageColorspace::Luma),
+            (4, _) if is_jpg => Some(ImageColorspace::Cmyk),
+            _ => None,
+        };
+
+        if let Some(space) = target_space {
+            if let Some(converted) =
+                convert_to_fallback(raster.dynamic(), icc_bytes.as_bytes(), space)
+            {
+                let name = match space {
+                    ImageColorspace::Rgb => "sRGB",
+                    ImageColorspace::Luma => "sGrey",
+                    ImageColorspace::Cmyk => unreachable!(),
+                };
+                let image = krilla::image::Image::from_custom(
+                    PdfRasterImage::new(raster, Some(converted)),
+                    interpolate,
+                )?;
+                return Ok((image, false, Some((major, minor, Some(name)))));
+            }
+
+            strip_icc = true;
+            icc_fallback = Some((major, minor, None));
+        }
+    }
+
+    if is_jpg {
         let image_data: Arc<dyn AsRef<[u8]> + Send + Sync> =
             Arc::new(raster.data().clone());
-        let icc_profile = raster.icc().map(|i| {
+        let icc_profile = (!strip_icc).then(|| raster.icc()).flatten().map(|i| {
             let i: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(i.clone());
-            i
+            i.into()
         });
 
-        krilla::image::Image::from_jpeg_with_icc(
+        let image = krilla::image::Image::from_jpeg_with_icc(
             image_data.into(),
-            icc_profile.map(|i| i.into()),
+            icc_profile,
             interpolate,
-        )
+        )?;
+        Ok((image, true, icc_fallback))
     } else {
-        krilla::image::Image::from_custom(PdfRasterImage::new(raster), interpolate)
+        let image = krilla::image::Image::from_custom(
+            PdfRasterImage::new(raster, None),
+            interpolate,
+        )?;
+        Ok((image, false, icc_fallback))
     }
+}
+
+/// Parses `(major, minor, components)` from an ICC header, matching krilla.
+fn parse_icc_header(data: &[u8]) -> Option<(u8, u8, u8)> {
+    let major = *data.get(8)?;
+    let minor = *data.get(9)? >> 4;
+    let components = match data.get(16..20)? {
+        b"GRAY" | b"1CLR" => 1,
+        b"XYZ " | b"Lab " | b"Luv " | b"YCbr" | b"Yxy " | b"LMS " | b"RGB " | b"HSV "
+        | b"HLS " | b"CMY " | b"3CLR" => 3,
+        b"CMYK" | b"4CLR" => 4,
+        _ => return None,
+    };
+    Some((major, minor, components))
+}
+
+/// Maximum ICC `(major, minor)` version supported per PDF version (matches krilla).
+fn max_icc_version(pdf_version: PdfVersion) -> (u8, u8) {
+    match pdf_version {
+        PdfVersion::Pdf14 => (2, 3),
+        PdfVersion::Pdf15 => (4, 0),
+        PdfVersion::Pdf16 => (4, 1),
+        PdfVersion::Pdf17 => (4, 2),
+        PdfVersion::Pdf20 => (4, 3),
+    }
+}
+
+/// Converts 8-bit image color samples to krilla's fallback sRGB or sGrey space.
+fn convert_to_fallback(
+    dynamic: &DynamicImage,
+    icc: &[u8],
+    color_space: ImageColorspace,
+) -> Option<Vec<u8>> {
+    let src = ColorProfile::new_from_slice(icc).ok()?;
+    let (dst, layout) = match color_space {
+        ImageColorspace::Rgb => (&*SRGB_PROFILE, Layout::Rgb),
+        ImageColorspace::Luma => (&*SGREY_PROFILE, Layout::Gray),
+        ImageColorspace::Cmyk => return None,
+    };
+    let transform = src
+        .create_transform_8bit(layout, dst, layout, TransformOptions::default())
+        .ok()?;
+
+    let buf;
+    let input = match (color_space, dynamic) {
+        (ImageColorspace::Rgb, DynamicImage::ImageRgb8(img)) => img.as_raw(),
+        (ImageColorspace::Rgb, _) => {
+            buf = DynamicImage::ImageRgb8(dynamic.to_rgb8());
+            buf.as_bytes()
+        }
+        (ImageColorspace::Luma, DynamicImage::ImageLuma8(img)) => img.as_raw(),
+        (ImageColorspace::Luma, _) => {
+            buf = DynamicImage::ImageLuma8(dynamic.to_luma8());
+            buf.as_bytes()
+        }
+        (ImageColorspace::Cmyk, _) => return None,
+    };
+
+    let mut output = vec![0_u8; input.len()];
+    transform.transform(input, &mut output).ok()?;
+    Some(output)
 }
 
 #[comemo::memoize]
@@ -262,5 +431,84 @@ fn exif_transform(image: &RasterImage, size: Size) -> (Transform, Size) {
         Some(7) => with_flipping(true, true),
         Some(8) => with_flipping(true, false),
         _ => no_flipping(false, false),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use typst_library::foundations::Bytes;
+    use typst_library::visualize::{PixelEncoding, PixelFormat};
+
+    use super::*;
+
+    fn linear_icc(gray: bool, major: u8, minor: u8) -> Bytes {
+        let profile = if gray {
+            ColorProfile::new_gray_with_gamma(1.0)
+        } else {
+            let mut p = ColorProfile::new_srgb();
+            let linear = ToneReprCurve::Parametric(vec![1.0]);
+            p.red_trc = Some(linear.clone());
+            p.green_trc = Some(linear.clone());
+            p.blue_trc = Some(linear);
+            p.cicp = None;
+            p
+        };
+        let mut bytes = profile.encode().unwrap();
+        bytes[8] = major;
+        bytes[9] = minor << 4;
+        Bytes::new(bytes)
+    }
+
+    fn pixel_raster(encoding: PixelEncoding, pixel: &[u8], icc: Bytes) -> RasterImage {
+        RasterImage::new(
+            Bytes::new(pixel.to_vec()),
+            PixelFormat { encoding, width: 1, height: 1 },
+            Smart::Custom(icc),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn icc_version_fallback_and_conversion() {
+        // ICC 4.2 fits in PDF 1.7; ICC 4.3 converts to sRGB (128 -> 188) in PDF 1.7
+        // and stays untouched in PDF 2.0.
+        let rgb42 = pixel_raster(PixelEncoding::Rgb8, &[128; 3], linear_icc(false, 4, 2));
+        let rgb43 = pixel_raster(PixelEncoding::Rgb8, &[128; 3], linear_icc(false, 4, 3));
+        assert_eq!(convert_raster(rgb42, false, PdfVersion::Pdf17).unwrap().2, None);
+        assert_eq!(
+            convert_raster(rgb43.clone(), false, PdfVersion::Pdf17).unwrap().2,
+            Some((4, 3, Some("sRGB")))
+        );
+        assert_eq!(
+            convert_to_fallback(
+                rgb43.dynamic(),
+                rgb43.icc().unwrap().as_bytes(),
+                ImageColorspace::Rgb,
+            ),
+            Some(vec![188; 3])
+        );
+        assert_eq!(convert_raster(rgb43, false, PdfVersion::Pdf20).unwrap().2, None);
+
+        // Linear gray ICC 4.3 converts to sGrey (128 -> 188).
+        let gray43 = pixel_raster(PixelEncoding::Luma8, &[128], linear_icc(true, 4, 3));
+        assert_eq!(
+            convert_raster(gray43.clone(), false, PdfVersion::Pdf17).unwrap().2,
+            Some((4, 3, Some("sGrey")))
+        );
+        assert_eq!(
+            convert_to_fallback(
+                gray43.dynamic(),
+                gray43.icc().unwrap().as_bytes(),
+                ImageColorspace::Luma,
+            ),
+            Some(vec![188])
+        );
+
+        // Unconvertible ICC 5.0 falls back with an omitted warning instead of failing.
+        let rgb50 = pixel_raster(PixelEncoding::Rgb8, &[128; 3], linear_icc(false, 5, 0));
+        assert_eq!(
+            convert_raster(rgb50, false, PdfVersion::Pdf17).unwrap().2,
+            Some((5, 0, None))
+        );
     }
 }

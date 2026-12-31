@@ -328,6 +328,8 @@ pub(crate) struct GlobalContext<'a> {
     pub(crate) tags: Tags,
     /// Warnings generated while producing the output.
     pub(crate) warnings: &'a mut EcoVec<SourceDiagnostic>,
+    /// Hashes of already emitted warnings for deduplication.
+    warnings_set: FxHashSet<u128>,
     /// Form fields.
     pub(crate) acro_form: AcroForm,
 }
@@ -356,7 +358,16 @@ impl<'a> GlobalContext<'a> {
             page_index_converter,
             tags,
             warnings,
+            warnings_set: FxHashSet::default(),
             acro_form,
+        }
+    }
+
+    /// Emit a warning, deduplicated by span and message.
+    pub(crate) fn warn(&mut self, warning: SourceDiagnostic) {
+        let hash = typst_utils::hash128(&(&warning.span, &warning.message));
+        if self.warnings_set.insert(hash) {
+            self.warnings.push(warning);
         }
     }
 }
