@@ -76,6 +76,12 @@ unlined abcdef #underline[lined $display(sum_(k = 1)^n b i g = a_n)$ aggh]
 
 יהדות סופיה היא קהילה יהודית שמתקיימת בעיר #underline[סופיה בירת בולגריה, מראשית המאה ה-14 ועד ימינו. בשלהי 1939 הגיעה הקהילה לשיא גודלה, מנתה 26,092 נפשות והייתה הגדולה] והמרכזית מקרב קהילות יהדות בולגריה.
 
+--- underline-style-change-multi-par paged ---
+abc #underline[normal
+
+#set text(red)
+red red red]
+
 --- highlight paged ---
 // Test highlight.
 This is the built-in #highlight[highlight with default color].
