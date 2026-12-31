@@ -643,11 +643,11 @@ d4a33fde87035a920c4bd084842deb03 hide-polygon
 cbae01df58c69af007c8920d17181023 hide-table
 a2154d55bcec0a6a36dcf6451fdc2e04 hide-text
 6e69b325f842e92a51d815b03813fb28 highlight
-6241aa1b5363cae8f1708882eeac478a highlight-bounds
-a91131e5b8b2a278f2849dd9ab978660 highlight-edges
-bbb2aaf6f1a0f0a95e676d9aab74ff73 highlight-edges-bounds
-15ba961e5591cfc5e9bfb00ad83059af highlight-radius
-ef41a46233a9cb061102dd81b28ad7b6 highlight-stroke
+fe61c2a13c82d61e646e6a7f598adff7 highlight-bounds
+97a6bf3c9586e1bc97f53e35d788510d highlight-edges
+50571f8de34d06ee43611765d5075639 highlight-edges-bounds
+710e607c04c21f772f6071301de2834f highlight-radius
+5d3df41e63574367d753b7101fd3e7d8 highlight-stroke
 93b1e8ed11dc2c78fb2f790447484763 html-frame-in-layout
 da12af82efd5656a117722aec072acc5 hyphenate
 945499ca668fd291db5c55a01dd048c1 hyphenate-between-shape-runs
@@ -769,7 +769,7 @@ f59ee4760323b4b20f4a64e57fe9c603 issue-3082-chinese-punctuation
 c0a6a6a589c036a0ad93fe0cff20bd47 issue-3264-rect-negative-dimensions
 8b65299ecb0648e0f938027256bbb975 issue-3355-metadata-weak-spacing
 747a10ab27c505cac2b227cc08e360c5 issue-3363-json-large-number
-79958f6efea90ab65352090f55341971 issue-3391-decos-sub-super
+b6821c091b3b3b9b6f91133f328ae15d issue-3391-decos-sub-super
 9f59611ac0c849f98fe078fefe81131b issue-3481-cite-location
 233725901b9628035ecb431e1453df69 issue-3586-figure-caption-separator
 c34ae7bba2e0f2e02551e712d8f7307e issue-3601-empty-raw
@@ -859,6 +859,7 @@ c62230fcfc0a0dd93374239167d6c990 issue-5719-list-nested
 41c14eeaf02cc3e0f74af0503edae793 issue-5719-terms-nested
 372e008be96d906809138b7e169320d2 issue-5723-grid-heading-numbering
 1ef949b7ceddd3ebdfa79ad7a7a4125e issue-5760-disable-cjk-latin-spacing-in-raw
+6832de97d2ac017ad18e478ba3f9fbf6 issue-5766-nested-highlight
 ba0e8810c7ad60c84b51571ffff5d0f6 issue-5775-cite-order-rtl
 5a37d506adfa77ebd0116253146c3929 issue-5831-par-constructor-args
 9bfbf8349fcde29722fd88ad6315192d issue-5855-misaligned-descender

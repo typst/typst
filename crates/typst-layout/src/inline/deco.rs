@@ -356,7 +356,12 @@ pub fn highlight_draw(
     let size = Size::new(width + 2.0 * deco.extent, height);
     let sides = styled_rect(size, &data.radius, data.fill.clone(), &data.stroke);
     let origin = Point::new(pos.x - deco.extent, pos.y - data.shift);
-    output.push_multiple(
+
+    // Prepend highlights so nested highlights (which end before the outer
+    // highlights) appear on top. Note that this also implies that highlights
+    // created earlier appear on top of those created later. See discussion at
+    // #5766.
+    output.prepend_multiple(
         sides
             .into_iter()
             .map(|shape| (origin, FrameItem::Shape(shape, Span::detached()))),

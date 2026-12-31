@@ -647,11 +647,11 @@ dca7ba3d7cd65d9855d700e8b52856da hide-rect
 4673361c67f5a2ef58b2c08fa696fcbd hide-table
 d2c6c4b5b889af6b70e5f4f4eb548703 hide-text
 eb6d751ed155a6d27c869c8d89b66647 highlight
-3d3348508c9cea321d1b18100d6e9973 highlight-bounds
-6a55249e6e3304cb95626ac4ec30b91c highlight-edges
-752615000cd7614d5fbf6a98c0e5e513 highlight-edges-bounds
-78f4f5b699cccdba55ef17135d305641 highlight-radius
-468442c3d57a7d2c639ff28b54cf09de highlight-stroke
+4b4bbcefe4a226c6153392262dc42a72 highlight-bounds
+4f57b2333bc8796b6a55a7882c357fd4 highlight-edges
+230a750cbc72c04d386842b0492fa62c highlight-edges-bounds
+f5a76c2c7e98939d09a38bdce4879a09 highlight-radius
+ab93264501349e41661493a61176c823 highlight-stroke
 50b34a479ba0c264b928eee2475c8fd4 html-frame-in-layout
 ffa040cf926dbb00ef49cec59ed015b3 hyphenate
 1f268ceca973b37e67cec886b3cdf411 hyphenate-between-shape-runs
@@ -773,7 +773,7 @@ e183bc688712683e9a7d80317bcc2201 issue-3191-raw-justify
 0ddd802123b957ed1a0772f6a8f6a96f issue-3264-rect-negative-dimensions
 96340411a2de5e43a6b0cd9827edc5f9 issue-3355-metadata-weak-spacing
 7672737860da17b3d2ef746639430ca1 issue-3363-json-large-number
-a03a73a29483aeadca71e4b9293f5d47 issue-3391-decos-sub-super
+62270b4052c54c52ffc9ae71ae0ab55c issue-3391-decos-sub-super
 149293544e148949df26ef90b33a3f31 issue-3481-cite-location
 4fa685c294b31003bb29a1d6d6a67a32 issue-3586-figure-caption-separator
 201ead8d15d23db52dae4f50413a2b39 issue-3601-empty-raw
@@ -863,6 +863,7 @@ f8106778795350faa70dea4a65fbba9e issue-5719-heading-nested
 a65fc2e9d3d5559d3960133dc5b74d3f issue-5719-terms-nested
 9e4632ecb3765f2d3016eece9f664c46 issue-5723-grid-heading-numbering
 b62f487fd6f3cbebae8064eeff449dab issue-5760-disable-cjk-latin-spacing-in-raw
+6fa3b61ece2c5080fd0b65cc529a4c84 issue-5766-nested-highlight
 540132923accabbadf02ed275f3f20ea issue-5775-cite-order-rtl
 c92fe1da64b97f685e6ad6f0df5df47a issue-5831-par-constructor-args
 1c2538698495f1ee1bddec2c4abbfeed issue-5855-misaligned-descender
