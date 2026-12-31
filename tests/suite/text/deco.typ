@@ -103,6 +103,92 @@ abc #underline[normal
 #set text(red)
 red red red]
 
+--- underline-evade-shape paged ---
+#underline[
+  abc #box(baseline: 2.5pt, square(fill: red, width: 5pt))
+  def #box(baseline: 2.5pt, circle(fill: none, radius: 5pt))
+  egi #box(baseline: 2.5pt,
+    curve(
+      fill: blue.lighten(80%),
+      stroke: blue,
+      curve.move((0pt, 5pt)),
+      curve.line((10pt, 5pt)),
+      curve.cubic(none, (9pt, 0pt), (5pt, 0pt)),
+      curve.close(),
+    )
+  )
+  jkl
+]
+
+#underline[
+  abc #box(baseline: 2.5pt, line(start: (0pt, 0pt), end: (0pt, 5pt)))
+  egi #h(2em) #box(baseline: 2.5pt,
+    curve(
+      stroke: purple + 0.5pt,
+      curve.move((-4pt, 5pt)),
+      curve.line((2pt, 0pt)),
+      curve.line((2.5pt, 0pt)),
+      curve.line((4.5pt, 5pt)),
+      curve.line((7pt, 5pt)),
+      curve.line((9pt, 0pt)),
+    )
+  )
+  jkl
+]
+
+--- underline-evade-shape-transform paged ---
+#underline[
+  abc #box(baseline: 2.5pt, rotate(45deg, square(fill: red, width: 5pt)))
+  def #box(baseline: 2.5pt, skew(ax: 30deg, ay: 30deg, circle(fill: none, radius: 5pt)))
+  ghi #box(baseline: 2.5pt,
+    scale(y: 200%, curve(
+      fill: blue.lighten(80%),
+      stroke: blue,
+      curve.move((0pt, 5pt)),
+      curve.line((10pt, 5pt)),
+      curve.cubic(none, (9pt, 0pt), (5pt, 0pt)),
+      curve.close(),
+    ))
+  )
+  jkl
+]
+
+#underline[
+  abc #box(baseline: 2.5pt, rotate(45deg, reflow: true, square(fill: red, width: 5pt)))
+  def #box(baseline: 4pt, skew(ax: 30deg, ay: 30deg, reflow: true, circle(fill: none, radius: 5pt)))
+  ghi #box(baseline: 2.5pt,
+    scale(y: 200%, curve(
+      fill: blue.lighten(80%),
+      stroke: blue,
+      curve.move((0pt, 5pt)),
+      curve.line((10pt, 5pt)),
+      curve.cubic(none, (9pt, 0pt), (5pt, 0pt)),
+      curve.close(),
+    ))
+  )
+  jkl
+]
+
+--- underline-nested-shapes paged ---
+
+#let weird-curve = {
+  place(center + horizon, square(fill: red, width: 5pt))
+  place(center + horizon, square(fill: none, width: 7pt))
+}
+
+#underline[aaa #box(width: 9pt, weird-curve) bbb]
+
+--- underline-evade-image-transform paged ---
+#underline[
+  abc #box(baseline: 2.5pt, rotate(45deg, reflow: true, image("/assets/images/rhino.png", height: 5pt)))
+  def #box(baseline: 4pt, skew(ax: 30deg, ay: 30deg, reflow: true, image("/assets/images/rhino.png", height: 5pt)))
+  ghi #box(baseline: 2.5pt, scale(x: 200%, reflow: true, image("/assets/images/rhino.png", height: 5pt)))
+  jkl
+]
+
+--- underline-evade-image paged ---
+#underline[abc #box(baseline: 2.5pt, image("/assets/images/rhino.png", height: 5pt)) def]
+
 --- highlight paged ---
 // Test highlight.
 This is the built-in #highlight[highlight with default color].

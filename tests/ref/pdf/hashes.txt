@@ -2035,6 +2035,10 @@ b5d99fa7c67548ebaecd08a9ec1d6e38 transform-skew-both-axes
 31188c0bc33d0f0c3c4fb9c7e2632d73 trim-weak-space-line-beginning
 67a750177c2c349a74a5ff5794f45783 trim-weak-space-line-end
 67912bf5222f60226ddd6295c9b64331 underline-background
+767fbf7587b6945abfb8070df8de2d7b underline-evade-image
+a1e1a6f17935419a137fcd23832f706f underline-evade-image-transform
+ce8fa0e0012041c57b382b7747985490 underline-evade-shape
+3156ae724730df37b00e9e26b7f48d9d underline-evade-shape-transform
 88adaaac559d0dbf4c7bf1aab8e38af4 underline-evade-transforms
 5e02aafa423cf61042f6ad720f0490c6 underline-overline-strike
 9a263c24689e55194fae51cd46c86abc underline-rtl-dir
