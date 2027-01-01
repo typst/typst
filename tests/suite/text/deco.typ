@@ -232,6 +232,12 @@ We can also specify a customized value
 #highlight(stroke: (top: blue, left: red, bottom: green, right: orange))[abc]
 #highlight(stroke: 1pt, radius: 3pt)[#lorem(5)]
 
+--- highlight-edges-bounds-big paged ---
+#highlight[#text(2em)[big] small]
+
+#set highlight(top-edge: "bounds", bottom-edge: "bounds")
+#highlight[#text(2em)[big] small]
+
 --- deco-hide paged ---
 #hide(underline[abc])
 #hide(overline[abc])

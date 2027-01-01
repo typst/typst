@@ -4,7 +4,8 @@ use typst_library::layout::{
     Abs, Corners, Em, Frame, FrameItem, Point, Rect, Rel, Sides, Size, Transform,
 };
 use typst_library::text::{
-    BottomEdge, DecoLine, Decoration, FontInstance, TextEdgeBounds, TextItem, TopEdge,
+    BottomEdge, BottomEdgeMetric, DecoLine, Decoration, FontInstance, TextEdgeBounds,
+    TextItem, TopEdge, TopEdgeMetric,
 };
 use typst_library::visualize::{Curve, CurveItem, FixedStroke, Geometry, Paint};
 use typst_syntax::Span;
@@ -145,8 +146,10 @@ pub struct HighlightData {
     pub shift: Abs,
     pub fill: Option<Paint>,
     pub stroke: Sides<Option<FixedStroke>>,
-    pub top_edge: TopEdge,
-    pub bottom_edge: BottomEdge,
+    /// Pre-calculated top edge, if it exists (otherwise, bounds).
+    pub top_edge: Option<Abs>,
+    /// Pre-calculated bottom edge, if it exists (otherwise, bounds).
+    pub bottom_edge: Option<Abs>,
     pub radius: Corners<Rel<Abs>>,
 }
 
@@ -171,12 +174,25 @@ pub fn init_decos(
             (stroke, font_metrics.underline, offset, *evade, *background)
         }
         DecoLine::Highlight { fill, stroke, top_edge, bottom_edge, radius } => {
+            // Pre-calculate metrics based on the font at the highlight element,
+            // so they don't depend on the font sizes of highlighted text.
+            let (calculated_top, calculated_bottom) =
+                font.edges(*top_edge, *bottom_edge, text_size, TextEdgeBounds::Zero);
+            let top_edge = match top_edge {
+                TopEdge::Metric(TopEdgeMetric::Bounds) => None,
+                _ => Some(calculated_top),
+            };
+            let bottom_edge = match bottom_edge {
+                BottomEdge::Metric(BottomEdgeMetric::Bounds) => None,
+                _ => Some(calculated_bottom),
+            };
+
             return DecoData::Highlight(HighlightData {
                 shift,
                 fill: fill.clone(),
                 stroke: stroke.clone(),
-                top_edge: *top_edge,
-                bottom_edge: *bottom_edge,
+                top_edge,
+                bottom_edge,
                 radius: *radius,
             });
         }

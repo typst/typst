@@ -650,6 +650,7 @@ eb6d751ed155a6d27c869c8d89b66647 highlight
 4b4bbcefe4a226c6153392262dc42a72 highlight-bounds
 4f57b2333bc8796b6a55a7882c357fd4 highlight-edges
 230a750cbc72c04d386842b0492fa62c highlight-edges-bounds
+34991c88dd4898bb71dd40e5ad612565 highlight-edges-bounds-big
 f5a76c2c7e98939d09a38bdce4879a09 highlight-radius
 ab93264501349e41661493a61176c823 highlight-stroke
 50b34a479ba0c264b928eee2475c8fd4 html-frame-in-layout
@@ -741,7 +742,7 @@ a4f303dbcd94f5983a91811ae3f5166d issue-2128-block-width-box
 a0ed1cb7b11a9ece8592130a90c3bcac issue-2162-pagebreak-set-style
 0c164ca7c9865f5eec597333b857492d issue-2199-place-spacing-bottom
 2c5ab8ffeef74b690f5ba67d9de44dc1 issue-2199-place-spacing-default
-7cffd19be90a14a00c4d19010fb24cf7 issue-2200-deco-equation
+433eecab80e4291696f23c0ba90b236a issue-2200-deco-equation
 459e1d32082d9056ddb958dfd6caa1a8 issue-2213-align-fr
 909a40e2548f0ac7c6892eb9ffa61b04 issue-2214-baseline-math
 86140aff9164fd745fce3bd96a9c06e8 issue-2259-raw-color-overwrite
@@ -765,7 +766,7 @@ ad23a085393e9ab200ed186da8b39039 issue-2595-float-overlap
 6cc18a3017803fd18fd74cb41780fba2 issue-2902-gradient-oklch-panic
 fe7166e58f84b02cff8f6c4e8103d8ea issue-2914-block-fill-skip-nested
 5eaab11edcc41f7da4739096905df3ea issue-2914-block-height-cut-off
-9b58d0b828811ef77e9ad67b4debaa4e issue-2939-highlight-extent-on-text
+cbce52e6779d65f5d93cc15b5704378f issue-2939-highlight-extent-on-text
 179880b30ab53c039f6ac58168e62efc issue-3082-chinese-punctuation
 e183bc688712683e9a7d80317bcc2201 issue-3191-raw-justify
 8ab074fac75024c9b02ee17ad7f48673 issue-3191-raw-normal-paragraphs-still-shrink
@@ -773,7 +774,7 @@ e183bc688712683e9a7d80317bcc2201 issue-3191-raw-justify
 0ddd802123b957ed1a0772f6a8f6a96f issue-3264-rect-negative-dimensions
 96340411a2de5e43a6b0cd9827edc5f9 issue-3355-metadata-weak-spacing
 7672737860da17b3d2ef746639430ca1 issue-3363-json-large-number
-c05772f576bd499a0bab0fef44a3184d issue-3391-decos-sub-super
+28652a767a58f4fc4920ce9cb20fef11 issue-3391-decos-sub-super
 149293544e148949df26ef90b33a3f31 issue-3481-cite-location
 4fa685c294b31003bb29a1d6d6a67a32 issue-3586-figure-caption-separator
 201ead8d15d23db52dae4f50413a2b39 issue-3601-empty-raw
@@ -1904,7 +1905,7 @@ f283c18be90cb4089c21a57dbce8c372 strong-delta
 6a0ee0d29a3cb03638e4f8243e91a3bd sub-super-italic-compensation
 0baa186a1c643f0f0a626f5afc0fb95e sub-super-non-typographic
 42d63351ae6c0f919ab6aa331d28515b sub-super-typographic
-0b4428a67c4a4b4e91ae6e1745339a7d super-highlight
+dc090ddfcdd9cbb7eb0e5c1d7a4c1e92 super-highlight
 5fab7e9505e721cc534df6d766ea6fe8 super-underline
 8a6fb7195e879a90124745c590ca1598 symbol
 dd8e546b60e20d7db0eee7b249fbbcf5 symbol-constructor

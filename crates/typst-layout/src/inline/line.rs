@@ -8,7 +8,10 @@ use typst_library::layout::{
     Abs, Axes, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point, Transform,
 };
 use typst_library::model::ParLineMarker;
-use typst_library::text::{Decoration, FontInstance, Lang, TextElem, families, variant};
+use typst_library::text::{
+    BottomEdge, BottomEdgeMetric, Decoration, FontInstance, Lang, TextElem, TopEdge,
+    TopEdgeMetric, families, variant,
+};
 use typst_utils::Numeric;
 
 use super::*;
@@ -887,32 +890,61 @@ fn build_output<'a>(
                         info.left.set_min(offset);
                         info.right.set_max(offset + frame_width);
 
+                        let mut top = Abs::zero();
+                        let mut bottom = Abs::zero();
                         if let Item::Text(_) = &**item
                             && let Some(frame) = &frame
                             && !frame.is_empty()
                         {
-                            // Respect 'top-edge', 'bottom-edge' settings.
-                            let (top, bottom) = deco::determine_text_frame_edges(
-                                frame,
-                                data.top_edge,
-                                data.bottom_edge,
-                            );
+                            let needs_top_bounds =
+                                if let Some(calculated_top) = data.top_edge {
+                                    top = calculated_top;
+                                    false
+                                } else {
+                                    true
+                                };
 
-                            info.top.set_max(top);
-                            info.bottom.set_max(bottom);
+                            let needs_bottom_bounds =
+                                if let Some(calculated_bottom) = data.bottom_edge {
+                                    bottom = calculated_bottom;
+                                    false
+                                } else {
+                                    true
+                                };
+
+                            // Bounds are not equal to frame height for text
+                            // items. They are determined based on the visual
+                            // height of each text glyph.
+                            if needs_top_bounds || needs_bottom_bounds {
+                                let (text_top, text_bottom) =
+                                    deco::determine_text_frame_edges(
+                                        frame,
+                                        TopEdge::Metric(TopEdgeMetric::Bounds),
+                                        BottomEdge::Metric(BottomEdgeMetric::Bounds),
+                                    );
+
+                                if needs_top_bounds {
+                                    top = text_top;
+                                }
+
+                                if needs_bottom_bounds {
+                                    bottom = text_bottom;
+                                }
+                            }
                         } else {
-                            // TODO(decos): if the frame isn't a text item,
-                            // maybe setting top-edge to e.g. `x-height` or
-                            // other fixed font metrics should override this
-                            // calculation and use fixed metrics calculated
-                            // using styles at the beginning of the highlight.
-                            // Actually, maybe the calculation at the 'if'
-                            // branch should not be done at all, and instead
-                            // there should be a single calculation at the
-                            // beginning of the highlight.
-                            info.top.set_max(frame_top);
-                            info.bottom.set_max(frame_bottom);
+                            top = match data.top_edge {
+                                Some(top) => top,
+                                None => frame_top,
+                            };
+
+                            bottom = match data.bottom_edge {
+                                Some(bottom) => bottom,
+                                None => frame_bottom,
+                            };
                         }
+
+                        info.top.set_max(top);
+                        info.bottom.set_max(bottom);
                     }
                 }
             }
