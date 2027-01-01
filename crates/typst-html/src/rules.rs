@@ -1173,6 +1173,10 @@ const IMAGE_RULE: ShowFn<ImageElem> = |elem, engine, styles| {
         css.push("image-rendering", css::Ident(value));
     }
 
+    if let Some(value) = typst_svg::convert_blend_mode(image.blend()) {
+        css.push("mix-blend-mode", css::Ident(value));
+    }
+
     set_css_width_height(&mut css, elem.width.get(styles), elem.height.get(styles));
 
     Ok(BlockElem::packed(

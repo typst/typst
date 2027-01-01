@@ -210,6 +210,13 @@ pub struct ImageElem {
     /// _Note:_ The exact look may differ across PDF viewers.
     pub scaling: Smart<ImageScaling>,
 
+    /// How the image is blended with the content behind it.
+    ///
+    /// Defaults to `{"normal"}`, which draws the image directly on top of
+    /// existing content.
+    #[default(BlendMode::Normal)]
+    pub blend: BlendMode,
+
     /// An ICC profile for the image.
     ///
     /// ICC profiles define how to interpret the colors in an image. When set to
@@ -343,7 +350,12 @@ impl Packed<ImageElem> {
             }
         };
 
-        Ok(Image::new(kind, self.alt.get_cloned(styles), self.scaling.get(styles)))
+        Ok(Image::new(
+            kind,
+            self.alt.get_cloned(styles),
+            self.scaling.get(styles),
+            self.blend.get(styles),
+        ))
     }
 
     /// Tries to determine the image format based on the format that was
@@ -418,6 +430,8 @@ struct ImageInner {
     alt: Option<EcoString>,
     /// The scaling algorithm to use.
     scaling: Smart<ImageScaling>,
+    /// How the image blends with the content behind it.
+    blend: BlendMode,
 }
 
 impl Image {
@@ -433,13 +447,14 @@ impl Image {
         kind: impl Into<ImageKind>,
         alt: Option<EcoString>,
         scaling: Smart<ImageScaling>,
+        blend: BlendMode,
     ) -> Self {
-        Self::new_impl(kind.into(), alt, scaling)
+        Self::new_impl(kind.into(), alt, scaling, blend)
     }
 
     /// Create an image with optional properties set to the default.
     pub fn plain(kind: impl Into<ImageKind>) -> Self {
-        Self::new(kind, None, Smart::Auto)
+        Self::new(kind, None, Smart::Auto, BlendMode::Normal)
     }
 
     /// The internal, non-generic implementation. This is memoized to reuse
@@ -449,8 +464,9 @@ impl Image {
         kind: ImageKind,
         alt: Option<EcoString>,
         scaling: Smart<ImageScaling>,
+        blend: BlendMode,
     ) -> Image {
-        Self(Arc::new(LazyHash::new(ImageInner { kind, alt, scaling })))
+        Self(Arc::new(LazyHash::new(ImageInner { kind, alt, scaling, blend })))
     }
 
     /// The format of the image.
@@ -499,6 +515,11 @@ impl Image {
         self.0.scaling
     }
 
+    /// The blend mode to use for this image.
+    pub fn blend(&self) -> BlendMode {
+        self.0.blend
+    }
+
     /// The decoded image.
     pub fn kind(&self) -> &ImageKind {
         &self.0.kind
@@ -513,6 +534,7 @@ impl Debug for Image {
             .field("height", &self.height())
             .field("alt", &self.alt())
             .field("scaling", &self.scaling())
+            .field("blend", &self.blend())
             .finish()
     }
 }
@@ -632,4 +654,42 @@ pub enum ImageScaling {
     /// Scale with nearest neighbor or a similar algorithm to preserve the
     /// pixelated look of the image.
     Pixelated,
+}
+
+/// How an image blends with the content behind it.
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq, Hash, Cast)]
+pub enum BlendMode {
+    /// Draw the image directly on top without blending.
+    #[default]
+    Normal,
+    /// Multiply the image and backdrop colors, resulting in a darker image.
+    Multiply,
+    /// Invert, multiply, and invert again, resulting in a lighter image.
+    Screen,
+    /// Multiply or screen colors depending on the backdrop color.
+    Overlay,
+    /// Keep the darker of the image and backdrop colors per channel.
+    Darken,
+    /// Keep the lighter of the image and backdrop colors per channel.
+    Lighten,
+    /// Brighten the backdrop to reflect the image color.
+    ColorDodge,
+    /// Darken the backdrop to reflect the image color.
+    ColorBurn,
+    /// Multiply or screen colors depending on the image color.
+    HardLight,
+    /// Darken or lighten colors depending on the image color, softer than hard light.
+    SoftLight,
+    /// Subtract the darker color from the lighter color.
+    Difference,
+    /// Similar to difference, but with lower contrast.
+    Exclusion,
+    /// Combine the hue of the image with the saturation and luminosity of the backdrop.
+    Hue,
+    /// Combine the saturation of the image with the hue and luminosity of the backdrop.
+    Saturation,
+    /// Combine the hue and saturation of the image with the luminosity of the backdrop.
+    Color,
+    /// Combine the luminosity of the image with the hue and saturation of the backdrop.
+    Luminosity,
 }
