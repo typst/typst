@@ -189,6 +189,11 @@ red red red]
 --- underline-evade-image paged ---
 #underline[abc #box(baseline: 2.5pt, image("/assets/images/rhino.png", height: 5pt)) def]
 
+--- underline-extent-on-text paged ---
+#set underline(extent: 2em, evade: false, stroke: red + 2pt)
+#underline[abc ghi] ghi \
+#highlight[ghi] #underline(background: true)[ghi]
+
 --- highlight paged ---
 // Test highlight.
 This is the built-in #highlight[highlight with default color].

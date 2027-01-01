@@ -740,9 +740,15 @@ fn build_output<'a>(
     let mut event_stack: Vec<(&EventData, Option<RenderInfo>)> =
         active_events.iter().map(|&l| (l, None)).collect();
 
-    // For items whose frames go before all others.
-    let mut bg_output = Frame::soft(size);
-    bg_output.set_baseline(top);
+    // Highlights must go before all other items.
+    let mut highlight_output = Frame::soft(size);
+    highlight_output.set_baseline(top);
+
+    // Decorations go either below or above all items.
+    let mut line_deco_bg_output = Frame::soft(size);
+    let mut line_deco_fg_output = Frame::soft(size);
+    line_deco_bg_output.set_baseline(top);
+    line_deco_fg_output.set_baseline(top);
 
     // Construct the line's frame.
     let align_offset = p.config.align.position(remaining);
@@ -809,7 +815,15 @@ fn build_output<'a>(
                             let info =
                                 std::mem::replace(info, LineDecoRenderInfo::new(offset));
 
-                            render_line_deco(top, output, align_offset, deco, data, info);
+                            render_line_deco(
+                                top,
+                                &mut line_deco_bg_output,
+                                &mut line_deco_fg_output,
+                                align_offset,
+                                deco,
+                                data,
+                                info,
+                            );
                         }
 
                         EventRenderInfo::Highlight(deco, data, info) => {
@@ -817,7 +831,7 @@ fn build_output<'a>(
                                 std::mem::replace(info, HighlightRenderInfo::new(offset));
 
                             render_highlight_deco(
-                                &mut bg_output,
+                                &mut highlight_output,
                                 align_offset,
                                 deco,
                                 data,
@@ -933,12 +947,20 @@ fn build_output<'a>(
                     }
 
                     Some(EventRenderInfo::LineDeco(deco, data, info)) => {
-                        render_line_deco(top, output, align_offset, deco, data, info);
+                        render_line_deco(
+                            top,
+                            &mut line_deco_bg_output,
+                            &mut line_deco_fg_output,
+                            align_offset,
+                            deco,
+                            data,
+                            info,
+                        );
                     }
 
                     Some(EventRenderInfo::Highlight(deco, data, info)) => {
                         render_highlight_deco(
-                            &mut bg_output,
+                            &mut highlight_output,
                             align_offset,
                             deco,
                             data,
@@ -967,11 +989,19 @@ fn build_output<'a>(
                 push_link_frame(output, dest, &link_info, p.config, remaining, top);
             }
             EventRenderInfo::LineDeco(deco, data, info) => {
-                render_line_deco(top, output, align_offset, deco, data, info);
+                render_line_deco(
+                    top,
+                    &mut line_deco_bg_output,
+                    &mut line_deco_fg_output,
+                    align_offset,
+                    deco,
+                    data,
+                    info,
+                );
             }
             EventRenderInfo::Highlight(deco, data, info) => {
                 render_highlight_deco(
-                    &mut bg_output,
+                    &mut highlight_output,
                     align_offset,
                     deco,
                     data,
@@ -982,8 +1012,11 @@ fn build_output<'a>(
         }
     }
 
-    // Apply background items, such as highlights.
+    // Apply background and foreground items, such as highlights and line decos.
+    let mut bg_output = highlight_output;
+    bg_output.push_frame(Point::zero(), line_deco_bg_output);
     output.prepend_frame(Point::zero(), bg_output);
+    output.push_frame(Point::zero(), line_deco_fg_output);
 }
 
 fn render_highlight_deco(
@@ -1005,12 +1038,14 @@ fn render_highlight_deco(
 
 fn render_line_deco(
     top: Abs,
-    output: &mut Frame,
+    bg_output: &mut Frame,
+    fg_output: &mut Frame,
     align_offset: Abs,
     deco: &Decoration,
     data: &deco::LineDecoData,
     info: LineDecoRenderInfo,
 ) {
+    let output = if data.background { bg_output } else { fg_output };
     deco::line_deco_draw(
         Point::with_x(info.left + align_offset),
         info.right - info.left,

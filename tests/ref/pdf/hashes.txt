@@ -266,7 +266,7 @@ a5e12212082ae6695b84dcf1b380d691 flow-par-no-orphan-and-widow-lines
 c31d857e9706824d68f74a518c9c877b flow-widow-forced
 edecb8bc8f4a9edacf34fbe986fc64f7 fold-vec-order-meta
 140174f12476f2a40a2bb98ac32a417f fold-vec-order-text-decos
-b1bf911715094d56313af47e01304561 fold-vec-order-text-decos-multi-par
+ce83029b448c61efd3fa68c71ca3a407 fold-vec-order-text-decos-multi-par
 2c45da7071803411c23055197111e5ec fold-vec-order-text-features
 40616380f169d93d04ec6c7b0db57614 footnote-basic
 f4b649dcec67124c509511f78de2180b footnote-block-at-end
@@ -388,7 +388,7 @@ b3bb602c1402e04414184e6c22279347 gradient-radial-radius
 36c22bd5813dcfdffc7df613cf6cb823 gradient-spot-color-same-colorant
 b745a078f2f77af5dd9c46fe36a2fe5e gradient-spot-color-to-process
 58da79d811e30f1966d0300241e58d5a gradient-text-container-negative-dimensions
-bef4dac9d9692645d97ef3ee744195fb gradient-text-decoration
+0460f4886370c5130aafdfc953d902c3 gradient-text-decoration
 0ac5f88c5537ac5bea9098ab6ae14cb0 gradient-text-dir
 e7849fa098778d79923015c22435e563 gradient-text-global
 e371afbe0b3c6dd7cf251164b67d02fb gradient-text-in-container
@@ -773,7 +773,7 @@ e183bc688712683e9a7d80317bcc2201 issue-3191-raw-justify
 0ddd802123b957ed1a0772f6a8f6a96f issue-3264-rect-negative-dimensions
 96340411a2de5e43a6b0cd9827edc5f9 issue-3355-metadata-weak-spacing
 7672737860da17b3d2ef746639430ca1 issue-3363-json-large-number
-62270b4052c54c52ffc9ae71ae0ab55c issue-3391-decos-sub-super
+c05772f576bd499a0bab0fef44a3184d issue-3391-decos-sub-super
 149293544e148949df26ef90b33a3f31 issue-3481-cite-location
 4fa685c294b31003bb29a1d6d6a67a32 issue-3586-figure-caption-separator
 201ead8d15d23db52dae4f50413a2b39 issue-3601-empty-raw
@@ -1037,7 +1037,7 @@ d65203a419f9184dc873a6651c1a6292 link-dir-rtl-linebreak
 a22a8a17d21a3115b4008c099ba4933b link-show
 46a32869db0459bdad690c05d804293f link-to-label
 2ada1a9bf56b8ef0d63be4df2937b016 link-to-page
-8968025f78c03ed784848f76207f772e link-trailing-period
+d1d303976d3e14aec5f23021400fcea5 link-trailing-period
 82694ce573863b8797f490830604d2dd link-transformed
 a90392dbd7b7325638b92e5b9fc34bfe link-url-svg-escape
 e1258413abde1e19fb79d1f6c9428174 list-attached
@@ -1660,14 +1660,14 @@ aabb908789c09c2d91861d408543c4d4 raw-highlight-html
 b0be809b491cb7e6b2eae1b4d3900c9c raw-highlight-html-jinja2
 50595dfad77df9ca395df055d4f336ec raw-highlight-py
 f131a01dd84b65fd2301a43c86fee564 raw-highlight-rust
-23add863e53497bd2230e786b580384e raw-highlight-typ
+ea8a7fb90898db880ca2830656c98fb1 raw-highlight-typ
 7f48c0c3c2ece6dda0df5502d36733de raw-highlight-typ-invalid-ints
 96e11d80942d59bf21684013a27fb8a2 raw-highlight-typc
 e687f002b2e4f31720adc775a41448a1 raw-highlight-typm
 2cf6fc58dc9ba98a36c96d49736edafb raw-highlight-typm-idents
 6d848078ee270c5284e60bc8dc0a7ef9 raw-inline-multiline
 15335066d48bdf50bd786dde8656abc6 raw-line
-231645a80a3802269bb71ece859afd44 raw-line-alternating-fill
+8e1925ab0d3a2db8512695227b4e5ebc raw-line-alternating-fill
 9e197fc29fec06b34640bd2360f83106 raw-line-text-fill
 49bde0fee9c594220ac0d7f1ef25de22 raw-more-backticks
 9c2150853f4d30f5b6b4e6b04f641a10 raw-show-set
@@ -1802,7 +1802,7 @@ d7baa98fcfabbf9059031374a1df2c9e show-where-folding-stroke
 800098aa7863e317d0621e2defb2d7ff show-where-folding-text-size
 2a9462b3475542b7ff4dec902e6f3c23 show-where-optional-field-raw
 d9bf7a650916a88aa264e9634b6dd087 show-where-optional-field-text
-b9065f77429a91b51f8ba4b1db712973 show-where-resolving-hyphenate
+8515bacf048ff5948a6454c11bf5a88d show-where-resolving-hyphenate
 c99585a383aba96dc47c367eb1423077 show-where-resolving-length
 9d493655ca2d0b705b8b25ec06a57b8d smallcaps
 3e5f12b5ee93aad7a84427514a4d544e smallcaps-all
@@ -1892,7 +1892,7 @@ abdfcb941dcf44d96aec9200a327006d stack-basic
 804cb94400bcdacb7eaf60d92ebced2d state-nested
 0c3bd2298b047120de1c1635c5e0e270 std-math
 97c5a7ef7106a5aabc2e7c2ada18c6c9 strike-background
-3a6d2360d6912c326fc227da93e7bda3 strike-with
+2cb84261d1d2c973cbc2c1f5ce141b23 strike-with
 73af3cf04ecd8c7d1552f3c7eb2e7348 stroke-composition
 bd764124d48e0ddfdcc38a27a27d1f42 stroke-folding
 206724d322ba4e5521144b983f33bd3d stroke-text
@@ -1905,7 +1905,7 @@ f283c18be90cb4089c21a57dbce8c372 strong-delta
 0baa186a1c643f0f0a626f5afc0fb95e sub-super-non-typographic
 42d63351ae6c0f919ab6aa331d28515b sub-super-typographic
 0b4428a67c4a4b4e91ae6e1745339a7d super-highlight
-ad6331ea4501a7dafc260dc4e4c06554 super-underline
+5fab7e9505e721cc534df6d766ea6fe8 super-underline
 8a6fb7195e879a90124745c590ca1598 symbol
 dd8e546b60e20d7db0eee7b249fbbcf5 symbol-constructor
 7c861d3d86aae28769520786f8e690b5 table-align-array
@@ -2040,9 +2040,10 @@ a1e1a6f17935419a137fcd23832f706f underline-evade-image-transform
 ce8fa0e0012041c57b382b7747985490 underline-evade-shape
 3156ae724730df37b00e9e26b7f48d9d underline-evade-shape-transform
 88adaaac559d0dbf4c7bf1aab8e38af4 underline-evade-transforms
+a3e1da7b8ec37940b19681fc7b0a543d underline-extent-on-text
 5e02aafa423cf61042f6ad720f0490c6 underline-overline-strike
 9a263c24689e55194fae51cd46c86abc underline-rtl-dir
-362bfd682bb2eb264b53ce1c93149fef underline-rtl-script
+f18bbc632ab8f67a7625bea83cd2808a underline-rtl-script
 42b40f7520388ae5818c470a10d220aa underline-stroke-folding
 1c143c416d3ad5e8b14c74986a49528a underline-style-change-multi-par
 9a2370b2c45ef2df945e19dece2df660 while-loop-basic
