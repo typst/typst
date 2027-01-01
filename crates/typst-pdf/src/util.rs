@@ -6,13 +6,13 @@ use ecow::{EcoString, eco_format};
 use krilla::color::separation as ks;
 use krilla::configure::{Validator, Validators};
 use krilla::geom::PathBuilder;
-use krilla::{geom as kg, paint as kp, tagging as kt};
+use krilla::{blend as kb, geom as kg, paint as kp, tagging as kt};
 use smallvec::SmallVec;
 use typst_library::foundations::Repr;
 use typst_library::layout::{Abs, Point, Rect, Sides, Size, Transform};
 use typst_library::text::FontInstance;
 use typst_library::visualize::{
-    Curve, CurveItem, FillRule, LineCap, LineJoin, SpotColorantName,
+    BlendMode, Curve, CurveItem, FillRule, LineCap, LineJoin, SpotColorantName,
 };
 
 use crate::convert::FrameContext;
@@ -89,6 +89,33 @@ impl LineJoinExt for LineJoin {
             LineJoin::Miter => kp::LineJoin::Miter,
             LineJoin::Round => kp::LineJoin::Round,
             LineJoin::Bevel => kp::LineJoin::Bevel,
+        }
+    }
+}
+
+pub(crate) trait BlendModeExt {
+    fn to_krilla(&self) -> kb::BlendMode;
+}
+
+impl BlendModeExt for BlendMode {
+    fn to_krilla(&self) -> kb::BlendMode {
+        match self {
+            BlendMode::Normal => kb::BlendMode::Normal,
+            BlendMode::Multiply => kb::BlendMode::Multiply,
+            BlendMode::Screen => kb::BlendMode::Screen,
+            BlendMode::Overlay => kb::BlendMode::Overlay,
+            BlendMode::Darken => kb::BlendMode::Darken,
+            BlendMode::Lighten => kb::BlendMode::Lighten,
+            BlendMode::ColorDodge => kb::BlendMode::ColorDodge,
+            BlendMode::ColorBurn => kb::BlendMode::ColorBurn,
+            BlendMode::HardLight => kb::BlendMode::HardLight,
+            BlendMode::SoftLight => kb::BlendMode::SoftLight,
+            BlendMode::Difference => kb::BlendMode::Difference,
+            BlendMode::Exclusion => kb::BlendMode::Exclusion,
+            BlendMode::Hue => kb::BlendMode::Hue,
+            BlendMode::Saturation => kb::BlendMode::Saturation,
+            BlendMode::Color => kb::BlendMode::Color,
+            BlendMode::Luminosity => kb::BlendMode::Luminosity,
         }
     }
 }

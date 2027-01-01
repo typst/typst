@@ -9,7 +9,7 @@ use tiny_skia as sk;
 use tiny_skia::IntSize;
 use typst_library::foundations::Smart;
 use typst_library::layout::Size;
-use typst_library::visualize::{Image, ImageKind, ImageScaling, PdfImage};
+use typst_library::visualize::{BlendMode, Image, ImageKind, ImageScaling, PdfImage};
 
 use crate::State;
 
@@ -54,6 +54,7 @@ pub fn render_image(
             1.0,
             sk::Transform::from_scale(paint_scale_x, paint_scale_y),
         ),
+        blend_mode: to_sk_blend_mode(image.blend()),
         ..Default::default()
     };
 
@@ -61,6 +62,28 @@ pub fn render_image(
     canvas.fill_rect(rect, &paint, ts, state.mask);
 
     Some(())
+}
+
+/// Convert a Typst blend mode to the corresponding `tiny_skia` blend mode.
+fn to_sk_blend_mode(mode: BlendMode) -> sk::BlendMode {
+    match mode {
+        BlendMode::Normal => sk::BlendMode::SourceOver,
+        BlendMode::Multiply => sk::BlendMode::Multiply,
+        BlendMode::Screen => sk::BlendMode::Screen,
+        BlendMode::Overlay => sk::BlendMode::Overlay,
+        BlendMode::Darken => sk::BlendMode::Darken,
+        BlendMode::Lighten => sk::BlendMode::Lighten,
+        BlendMode::ColorDodge => sk::BlendMode::ColorDodge,
+        BlendMode::ColorBurn => sk::BlendMode::ColorBurn,
+        BlendMode::HardLight => sk::BlendMode::HardLight,
+        BlendMode::SoftLight => sk::BlendMode::SoftLight,
+        BlendMode::Difference => sk::BlendMode::Difference,
+        BlendMode::Exclusion => sk::BlendMode::Exclusion,
+        BlendMode::Hue => sk::BlendMode::Hue,
+        BlendMode::Saturation => sk::BlendMode::Saturation,
+        BlendMode::Color => sk::BlendMode::Color,
+        BlendMode::Luminosity => sk::BlendMode::Luminosity,
+    }
 }
 
 /// Prepare a texture for an image at a scaled size.

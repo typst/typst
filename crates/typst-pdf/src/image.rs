@@ -11,14 +11,15 @@ use typst_library::diag::{At, SourceResult};
 use typst_library::foundations::Smart;
 use typst_library::layout::{Abs, Angle, Ratio, Size, Transform};
 use typst_library::visualize::{
-    ExchangeFormat, Image, ImageKind, ImageScaling, PdfImage, RasterFormat, RasterImage,
+    BlendMode, ExchangeFormat, Image, ImageKind, ImageScaling, PdfImage, RasterFormat,
+    RasterImage,
 };
 use typst_syntax::Span;
 use typst_utils::defer;
 
 use crate::convert::{FrameContext, GlobalContext};
 use crate::tags;
-use crate::util::{SizeExt, TransformExt};
+use crate::util::{BlendModeExt, SizeExt, TransformExt};
 
 #[typst_macros::time(name = "handle image")]
 pub(crate) fn handle_image(
@@ -30,8 +31,15 @@ pub(crate) fn handle_image(
     span: Span,
 ) -> SourceResult<()> {
     surface.push_transform(&fc.state().transform().to_krilla());
+    let has_blend = image.blend() != BlendMode::Normal;
+    if has_blend {
+        surface.push_blend_mode(image.blend().to_krilla());
+    }
     surface.set_location(span.into_raw());
     let mut surface = defer(surface, |s| {
+        if has_blend {
+            s.pop();
+        }
         s.pop();
         s.reset_location();
     });

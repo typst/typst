@@ -506,3 +506,65 @@ A #box(image("/assets/images/tiger.jpg", height: 1cm, width: 80%)) B
   </svg>
   ```.text
 ))
+
+--- image-blend-modes paged html ---
+#let raster = bytes((
+  0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
+  0xDC, 0x28, 0x28, 0x28, 0x50, 0xDC,
+))
+
+#let modes = ("normal", "multiply", "screen", "overlay", "darken", "lighten", "difference")
+
+#let blended-img(mode) = image(
+  raster,
+  format: (encoding: "rgb8", width: 2, height: 2),
+  width: 14pt,
+  height: 14pt,
+  scaling: "pixelated",
+  blend: mode,
+)
+
+#context if target() == "html" {
+  html.div(
+    style: "display: flex; flex-direction: row; gap: 4pt",
+    modes.map(blended-img).join(),
+  )
+} else {
+  set page(width: auto, height: auto, margin: 4pt)
+  stack(
+    dir: ltr,
+    spacing: 4pt,
+    ..modes.map(mode => box(width: 20pt, height: 20pt)[
+      #place(top + left)[
+        #stack(
+          dir: ltr,
+          rect(width: 10pt, height: 20pt, fill: rgb("#3b82f6")),
+          rect(width: 10pt, height: 20pt, fill: rgb("#f59e0b")),
+        )
+      ]
+      #place(center + horizon, blended-img(mode))
+    ]),
+  )
+}
+
+--- image-blend-set-rule paged ---
+#set page(width: auto, height: auto, margin: 4pt)
+#set image(blend: "multiply")
+#box(width: 24pt, height: 24pt)[
+  #place(top + left, rect(width: 24pt, height: 24pt, fill: rgb("#60a5fa")))
+  #place(center + horizon, image(
+    bytes((0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF)),
+    format: (encoding: "rgb8", width: 2, height: 2),
+    width: 16pt,
+    height: 16pt,
+    scaling: "pixelated",
+  ))
+]
+
+--- image-blend-invalid eval ---
+#image(
+  bytes((0x00, 0x00, 0x00)),
+  format: (encoding: "rgb8", width: 1, height: 1),
+  // Error: 10-19 expected "normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", or "luminosity"
+  blend: "invalid",
+)

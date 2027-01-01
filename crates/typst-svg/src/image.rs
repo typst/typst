@@ -10,7 +10,7 @@ use image::codecs::png::PngEncoder;
 use typst_library::foundations::{Bytes, Smart};
 use typst_library::layout::{Abs, Axes};
 use typst_library::visualize::{
-    ExchangeFormat, Image, ImageKind, ImageScaling, PdfImage, RasterFormat,
+    BlendMode, ExchangeFormat, Image, ImageKind, ImageScaling, PdfImage, RasterFormat,
 };
 
 use crate::write::{SvgElem, SvgTransform, SvgWrite};
@@ -34,10 +34,21 @@ impl SVGRenderer<'_> {
         svg.attr("width", size.x.to_pt());
         svg.attr("height", size.y.to_pt());
         svg.attr("preserveAspectRatio", "none");
-        if let Some(value) = convert_image_scaling(image.scaling()) {
+        let scaling = convert_image_scaling(image.scaling());
+        let blend = convert_blend_mode(image.blend());
+        if scaling.is_some() || blend.is_some() {
             svg.attr_with("style", |attr| {
-                attr.push_str("image-rendering: ");
-                attr.push_str(value);
+                if let Some(value) = scaling {
+                    attr.push_str("image-rendering: ");
+                    attr.push_str(value);
+                }
+                if let Some(value) = blend {
+                    if scaling.is_some() {
+                        attr.push_str("; ");
+                    }
+                    attr.push_str("mix-blend-mode: ");
+                    attr.push_str(value);
+                }
             });
         }
     }
@@ -53,6 +64,28 @@ pub fn convert_image_scaling(scaling: Smart<ImageScaling>) -> Option<&'static st
             Some("smooth")
         }
         Smart::Custom(ImageScaling::Pixelated) => Some("pixelated"),
+    }
+}
+
+/// Converts a blend mode to a CSS `mix-blend-mode` property value.
+pub fn convert_blend_mode(mode: BlendMode) -> Option<&'static str> {
+    match mode {
+        BlendMode::Normal => None,
+        BlendMode::Multiply => Some("multiply"),
+        BlendMode::Screen => Some("screen"),
+        BlendMode::Overlay => Some("overlay"),
+        BlendMode::Darken => Some("darken"),
+        BlendMode::Lighten => Some("lighten"),
+        BlendMode::ColorDodge => Some("color-dodge"),
+        BlendMode::ColorBurn => Some("color-burn"),
+        BlendMode::HardLight => Some("hard-light"),
+        BlendMode::SoftLight => Some("soft-light"),
+        BlendMode::Difference => Some("difference"),
+        BlendMode::Exclusion => Some("exclusion"),
+        BlendMode::Hue => Some("hue"),
+        BlendMode::Saturation => Some("saturation"),
+        BlendMode::Color => Some("color"),
+        BlendMode::Luminosity => Some("luminosity"),
     }
 }
 

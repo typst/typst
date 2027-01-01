@@ -668,6 +668,8 @@ fe0820c1e0655336ed5f3322ed65da59 hyphenate-shy
 9f2cf653bd388a6a1b93e6e472093763 if-condition-complex
 84e5e850e8a0c14195b139df6fca93da if-markup
 838825b1960b91a0ece368dcb6d9c4ef image-baseline-with-box
+8531c70fbb4b4442a84d43fe8a334bd2 image-blend-modes
+c3cf37db7165b53e5c6dd697de7013d3 image-blend-set-rule
 7dc0de77f42a7aec819f1af662ceec21 image-decode-detect-format
 5228b2bcadb866c3d58453325c2ee824 image-decode-specify-format
 f48a7aed1e839aaa8908d2b51cedbc18 image-decode-svg

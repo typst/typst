@@ -9,7 +9,7 @@ mod text;
 mod write;
 
 pub use self::format::{FORMAT, SvgFormat, SvgFormatOptions};
-pub use self::image::{WebImage, convert_image_scaling};
+pub use self::image::{WebImage, convert_blend_mode, convert_image_scaling};
 
 use std::hash::Hash;
 
