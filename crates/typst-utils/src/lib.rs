@@ -37,7 +37,7 @@ pub use self::fmt::{debug, display};
 pub use self::hash::{HashLock, LazyHash, ManuallyHash, hash128};
 pub use self::math::default_math_class;
 pub use self::numeric::{NonZeroExt, Numeric, NumericLength};
-pub use self::version_::{TypstVersion, display_commit, version};
+pub use self::version_::{TypstVersion, display_commit, display_version_info, version};
 
 #[cfg(feature = "full")]
 block! {
