@@ -6,6 +6,7 @@
 ///
 /// - For the version number: The `TYPST_VERSION` environment variable
 /// - For the commit hash: The `TYPST_COMMIT_SHA` environment variable
+/// - For the build information: The `TYPST_BUILD_INFO` environment variable
 ///
 /// Build tooling can set these environment variables to configure the exposed
 /// information. If the environment variables are left unset, the values are
@@ -19,6 +20,7 @@ pub fn version() -> TypstVersion {
     *crate::singleton!(TypstVersion, {
         let raw = env!("TYPST_VERSION");
         let commit = option_env!("TYPST_COMMIT_SHA");
+        let build_info = option_env!("TYPST_BUILD_INFO");
         match semver::Version::parse(raw) {
             Ok(version) => {
                 return TypstVersion {
@@ -27,6 +29,7 @@ pub fn version() -> TypstVersion {
                     patch: version.patch.try_into().unwrap(),
                     raw,
                     commit,
+                    build_info,
                 };
             }
             Err(err) => {
@@ -45,7 +48,8 @@ pub fn version() -> TypstVersion {
 /// [`TypstVersion::raw`].
 ///
 /// Optionally, this may also contain the hash value of the Git commit from
-/// which Typst was built. However, this field may be unpopulated.
+/// which Typst was built, or additional build information. However, these
+/// fields may be unpopulated.
 #[derive(Debug, Clone, Copy)]
 pub struct TypstVersion {
     /// Typst major version number.
@@ -58,6 +62,8 @@ pub struct TypstVersion {
     raw: &'static str,
     /// The raw commit hash.
     commit: Option<&'static str>,
+    /// Additional build information.
+    build_info: Option<&'static str>,
 }
 
 impl TypstVersion {
@@ -87,6 +93,11 @@ impl TypstVersion {
     pub fn commit(&self) -> Option<&'static str> {
         self.commit
     }
+
+    /// Returns additional build information, if available.
+    pub fn build_info(&self) -> Option<&'static str> {
+        self.build_info
+    }
 }
 
 /// Displays the commit Typst was built from human-readably.
@@ -95,5 +106,19 @@ pub fn display_commit(commit: Option<&'static str>) -> &'static str {
     match commit {
         Some(s) => &s[..s.len().min(LENGTH)],
         None => "unknown commit",
+    }
+}
+
+/// Displays Typst version information.
+pub fn display_version_info(version: &TypstVersion) -> String {
+    let info = match version.build_info() {
+        Some(info) => info,
+        None => display_commit(version.commit()),
+    };
+
+    if info.is_empty() {
+        version.raw().to_string()
+    } else {
+        format!("{} ({})", version.raw(), info)
     }
 }
