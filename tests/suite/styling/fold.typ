@@ -9,6 +9,24 @@ fi
   #underline[Hello]
 ]
 
+#set underline(background: true)
+
+#underline(stroke: aqua + 4pt)[
+  #underline[Hello]
+]
+
+
+--- fold-vec-order-text-decos-multi-par paged ---
+abc #underline(stroke: aqua + 4pt)[def
+ghi #underline[jkl
+mno] pq]
+
+#set underline(background: true)
+
+abc #underline(stroke: aqua + 4pt)[def
+ghi #underline[jkl
+mno] pq]
+
 --- fold-vec-order-meta paged ---
 #let c = counter("mycounter")
 #c.update(1)

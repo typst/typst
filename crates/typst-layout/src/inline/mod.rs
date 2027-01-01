@@ -11,6 +11,7 @@ mod shaping;
 use std::sync::Arc;
 
 use crate::inline::collect::CollectedData;
+use crate::inline::line::retrieve_font;
 
 pub use self::box_::layout_box;
 pub use self::shaping::{SharedShapingContext, create_shape_plan, get_font_and_covers};
@@ -28,12 +29,11 @@ use typst_library::model::{
     ListElem, ParElem, ParLine, ParLineMarker, TermsElem,
 };
 use typst_library::routines::{Arenas, Pair, RealizationKind};
-use typst_library::text::{Costs, Lang, TextElem};
+use typst_library::text::{Costs, FontInstance, Lang, TextElem};
 use typst_library::{Library, World};
 use typst_utils::{LazyHash, Numeric, Protected, SliceExt};
 
 use self::collect::{Event, Item, Segment, SpanMapper, collect};
-use self::deco::decorate;
 use self::finalize::finalize;
 use self::line::{Line, apply_shift, commit, line};
 use self::linebreak::{Breakpoint, linebreak};
@@ -164,11 +164,12 @@ fn layout_inline_impl<'a>(
     base: &ConfigBase,
 ) -> SourceResult<Fragment> {
     // Prepare configuration that is shared across the whole inline layout.
-    let config = configuration(base, children, shared, par);
+    let config = configuration(engine, base, children, shared, par);
 
     // Collect all text into one string for BiDi analysis.
+    let event_arena = typed_arena::Arena::new();
     let CollectedData { text, initial_events, segments, spans } =
-        collect(children, engine, locator, &config, region)?;
+        collect(children, &event_arena, engine, locator, &config, region)?;
 
     // Perform BiDi analysis and performs some preparation steps before we
     // proceed to line breaking.
@@ -183,6 +184,7 @@ fn layout_inline_impl<'a>(
 
 /// Determine the inline layout's configuration.
 fn configuration(
+    engine: &mut Engine,
     base: &ConfigBase,
     children: &[Pair],
     shared: StyleChain,
@@ -193,6 +195,7 @@ fn configuration(
     let dir = shared.resolve(TextElem::dir);
     let link = shared.get_cloned(LinkElem::current);
     let hidden = shared.get(HideElem::hidden);
+    let font = retrieve_font(&engine.world, shared).1.unwrap();
 
     Config {
         justify,
@@ -246,6 +249,10 @@ fn configuration(
         costs: shared.get(TextElem::costs),
         link,
         hidden,
+        font,
+        fill: shared.get_cloned(TextElem::fill),
+        shift: shared.resolve(TextElem::baseline),
+        decos: shared.get_cloned(TextElem::deco),
     }
 }
 
@@ -312,6 +319,14 @@ struct Config {
     /// This is needed to decide whether links should be rendered, regardless of
     /// the paragraph's visual contents.
     hidden: bool,
+    /// Text fill.
+    fill: typst_library::visualize::Paint,
+    /// Text vertical shift.
+    shift: Abs,
+    /// Decos from previous paragraphs.
+    decos: Option<smallvec::SmallVec<[typst_library::text::LocatedDeco; 1]>>,
+    /// The paragraph-level font data.
+    font: FontInstance,
 }
 
 /// Get a style property, but only if it is the same for all of the children.

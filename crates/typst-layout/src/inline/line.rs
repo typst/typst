@@ -4,16 +4,22 @@ use std::ops::{Deref, DerefMut};
 use ecow::EcoVec;
 use typst_library::engine::Engine;
 use typst_library::introspection::{SplitLocator, Tag, TagFlags};
-use typst_library::layout::{Abs, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point};
+use typst_library::layout::{
+    Abs, Axes, Dir, Em, Fr, Frame, FrameItem, FrameKind, Point, Transform,
+};
 use typst_library::model::ParLineMarker;
-use typst_library::text::{FontInstance, Lang, TextElem, families, variant};
+use typst_library::text::{
+    BottomEdge, BottomEdgeMetric, Decoration, FontInstance, Lang, TextElem, TopEdge,
+    TopEdgeMetric, families, variant,
+};
 use typst_utils::Numeric;
 
 use super::*;
+use crate::inline::collect::EventData;
 use crate::inline::linebreak::Trim;
 use crate::inline::shaping::{Adjustability, ShapedGlyph};
 use crate::modifiers::{
-    FrameModifiers, FrameModify, FrameModifyText, layout_and_modify_without_links,
+    FrameModifiers, FrameModify, FrameModifyText, inline_layout_and_modify,
 };
 
 const SHY: char = '\u{ad}';
@@ -465,32 +471,38 @@ pub fn apply_shift<'a>(
     let mut baseline = styles.resolve(TextElem::baseline);
     let mut compensation = Abs::zero();
     if let Some(scripts) = styles.get_ref(TextElem::shift_settings) {
-        let variant = variant(styles);
-        let size = styles.resolve(TextElem::size);
-        let variations = styles.get_cloned(TextElem::variations);
-        let font_metrics = families(styles)
-            .find_map(|family| {
-                world
-                    .book()
-                    .select(family.as_str(), variant)
-                    .and_then(|id| world.font(id))
-                    .map(|font| font.instantiate(variant, size, &variations))
-            })
-            .map_or(*scripts.kind.default_metrics(), |f| {
-                *scripts.kind.read_metrics(f.metrics())
-            });
+        let (size, font_metrics) = retrieve_font(world, styles);
+        let font_metrics = font_metrics.map_or(*scripts.kind.default_metrics(), |f| {
+            *scripts.kind.read_metrics(f.metrics())
+        });
         baseline -= scripts.shift.unwrap_or(font_metrics.vertical_offset).at(size);
         compensation += font_metrics.horizontal_offset.at(size);
     }
     frame.translate(Point::new(compensation, baseline));
 }
 
+/// Retrieve the font metrics in the given styles.
+pub(super) fn retrieve_font(
+    world: &Tracked<'_, dyn World + '_>,
+    styles: StyleChain<'_>,
+) -> (Abs, Option<FontInstance>) {
+    let variant = variant(styles);
+    let size = styles.resolve(TextElem::size);
+    let variations = styles.get_cloned(TextElem::variations);
+    let font_metrics = families(styles).find_map(|family| {
+        world
+            .book()
+            .select(family.as_str(), variant)
+            .and_then(|id| world.font(id))
+            .map(|font| font.instantiate(variant, size, &variations))
+    });
+
+    (size, font_metrics)
+}
+
 /// Accumulates metrics of a link that may span multiple items.
 #[derive(Debug, Default)]
 struct LinkRenderInfo {
-    /// The index of the latest frame spanned by the link among all frames.
-    /// Used to check whether multiple spanned items are continuous.
-    latest_index: usize,
     left: Abs,
     right: Abs,
     top: Abs,
@@ -498,14 +510,58 @@ struct LinkRenderInfo {
     text_leading: Option<Abs>,
 }
 
+/// Accumulates metrics of a decoration that may span multiple items.
+#[derive(Debug, Default)]
+struct LineDecoRenderInfo {
+    left: Abs,
+    right: Abs,
+    intersections: Vec<Abs>,
+}
+
+/// Accumulates metrics of a highlight decoration.
+#[derive(Debug, Default)]
+struct HighlightRenderInfo {
+    /// Distance of the left of the highlight from the beginning of the line.
+    left: Abs,
+    /// Distance of the right of the highlight from the beginning of the line.
+    right: Abs,
+    /// Distance of the top of the highlight upwards from the baseline.
+    top: Abs,
+    /// Distance of the bottom of the highlight downward from the baseline.
+    bottom: Abs,
+}
+
+/// Temporary data stored while rendering an inline event's effect.
+struct RenderInfo<'a> {
+    /// The index of the latest frame spanned by the event among all frames.
+    /// Used to check whether multiple spanned items are continuous.
+    latest_index: usize,
+    /// Event-specific data.
+    event_info: EventRenderInfo<'a>,
+}
+
+/// Event-specific data needed to render an inline event's effect.
+enum EventRenderInfo<'a> {
+    Link(&'a Linkage, LinkRenderInfo),
+    LineDeco(&'a Decoration, &'a deco::LineDecoData, LineDecoRenderInfo),
+    Highlight(&'a Decoration, &'a deco::HighlightData, HighlightRenderInfo),
+}
+
 impl LinkRenderInfo {
-    fn new(left: Abs, latest_index: usize) -> Self {
-        Self {
-            left,
-            right: left,
-            latest_index,
-            ..Default::default()
-        }
+    fn new(left: Abs) -> Self {
+        Self { left, right: left, ..Default::default() }
+    }
+}
+
+impl LineDecoRenderInfo {
+    fn new(left: Abs) -> Self {
+        Self { left, right: left, ..Default::default() }
+    }
+}
+
+impl HighlightRenderInfo {
+    fn new(left: Abs) -> Self {
+        Self { left, right: left, ..Default::default() }
     }
 }
 
@@ -520,7 +576,7 @@ pub fn commit<'l>(
     width: Abs,
     full: Abs,
     locator: &mut SplitLocator<'_>,
-    active_links: &mut Vec<&'l Linkage>,
+    active_events: &mut Vec<&'l EventData>,
 ) -> SourceResult<Frame> {
     let mut remaining = width - line.width - p.config.hanging_indent;
     let mut offset = Abs::zero();
@@ -609,7 +665,7 @@ pub fn commit<'l>(
                 let amount = v.share(fr, remaining);
                 if let Some((elem, loc, styles)) = elem {
                     let region = Size::new(amount, full);
-                    let mut frame = layout_and_modify_without_links(*styles, |styles| {
+                    let mut frame = inline_layout_and_modify(*styles, |styles| {
                         layout_box(elem, engine, loc.relayout(), styles, region)
                     })?;
                     apply_shift(&engine.world, &mut frame, *styles);
@@ -663,7 +719,7 @@ pub fn commit<'l>(
     // during introspection and thus things like counters.
     frames.sort_unstable_by_key(|(_, _, idx, _, _)| *idx);
 
-    build_output(p, active_links, remaining, top, frames, &mut output);
+    build_output(p, active_events, remaining, top, size, frames, &mut output);
 
     Ok(output)
 }
@@ -673,41 +729,76 @@ pub fn commit<'l>(
 #[allow(clippy::type_complexity)]
 fn build_output<'a>(
     p: &Preparation<'_>,
-    active_links: &mut Vec<&'a Linkage>,
+    active_events: &mut Vec<&'a EventData>,
     remaining: Abs,
     top: Abs,
+    size: Axes<Abs>,
     frames: Vec<(Abs, Option<Frame>, LogicalIndex, Option<usize>, &'a ItemEntry<'_>)>,
     output: &mut Frame,
 ) {
-    // Keep track of items spanned by each link, including the destination,
-    // whether a text was spanned, the height, the horizontal offset where it
-    // starts, and the offset where it would end (after its last spanned item).
-    let mut link_stack: Vec<(&Linkage, Option<LinkRenderInfo>)> =
-        active_links.iter().map(|&l| (l, None)).collect();
+    // Keep track of items spanned by each event. For links, this includes the
+    // destination, whether a text was spanned, the height, the horizontal
+    // offset where it starts, and the offset where it would end (after its last
+    // spanned item).
+    let mut event_stack: Vec<(&EventData, Option<RenderInfo>)> =
+        active_events.iter().map(|&l| (l, None)).collect();
+
+    // Highlights must go before all other items.
+    let mut highlight_output = Frame::soft(size);
+    highlight_output.set_baseline(top);
+
+    // Decorations go either below or above all items.
+    let mut line_deco_bg_output = Frame::soft(size);
+    let mut line_deco_fg_output = Frame::soft(size);
+    line_deco_bg_output.set_baseline(top);
+    line_deco_fg_output.set_baseline(top);
 
     // Construct the line's frame.
+    let align_offset = p.config.align.position(remaining);
     for (offset, frame, _, frame_index, item) in frames {
         let mut frame_width = Abs::zero();
         let mut frame_top = Abs::zero();
         let mut frame_bottom = Abs::zero();
+        let x = offset + align_offset;
+        let mut y = top;
 
-        if let Some(frame) = frame {
-            let x = offset + p.config.align.position(remaining);
-            let y = top - frame.baseline();
-
+        if let Some(frame) = &frame {
+            // Make this information available without matching later.
             frame_width = frame.width();
             frame_top = frame.baseline();
             frame_bottom = frame.height() - frame.baseline();
-
-            output.push_frame(Point::new(x, y), frame);
+            y = top - frame.baseline();
         }
 
         // Only process links if this frame has a visual index (in particular,
         // it's not an event).
         if let Some(frame_index) = frame_index {
-            for (link, info) in &mut link_stack {
-                let info =
-                    info.get_or_insert_with(|| LinkRenderInfo::new(offset, frame_index));
+            for (event_data, info) in &mut event_stack {
+                let info = info.get_or_insert_with(|| {
+                    let event_info = match event_data {
+                        EventData::Link(link) => {
+                            EventRenderInfo::Link(link, LinkRenderInfo::new(offset))
+                        }
+
+                        EventData::Deco(_, deco, deco::DecoData::Line(data)) => {
+                            EventRenderInfo::LineDeco(
+                                deco,
+                                data,
+                                LineDecoRenderInfo::new(offset),
+                            )
+                        }
+
+                        EventData::Deco(_, deco, deco::DecoData::Highlight(data)) => {
+                            EventRenderInfo::Highlight(
+                                deco,
+                                data,
+                                HighlightRenderInfo::new(offset),
+                            )
+                        }
+                    };
+
+                    RenderInfo { latest_index: frame_index, event_info }
+                });
 
                 // Check if link items are discontinuous, i.e. if despite the
                 // two being adjacent in the source code (consecutive logical
@@ -717,59 +808,285 @@ fn build_output<'a>(
                     // Above, LTR discontinuous; and below, RTL discontinuous.
                     && frame_index + 1 != info.latest_index
                 {
-                    push_link_frame(output, link, info, p.config, remaining, top);
-                    *info = LinkRenderInfo::new(offset, frame_index);
+                    match &mut info.event_info {
+                        EventRenderInfo::Link(link, info) => {
+                            push_link_frame(output, link, info, p.config, remaining, top);
+                            *info = LinkRenderInfo::new(offset);
+                        }
+
+                        EventRenderInfo::LineDeco(deco, data, info) => {
+                            let info =
+                                std::mem::replace(info, LineDecoRenderInfo::new(offset));
+
+                            render_line_deco(
+                                top,
+                                &mut line_deco_bg_output,
+                                &mut line_deco_fg_output,
+                                align_offset,
+                                deco,
+                                data,
+                                info,
+                            );
+                        }
+
+                        EventRenderInfo::Highlight(deco, data, info) => {
+                            let info =
+                                std::mem::replace(info, HighlightRenderInfo::new(offset));
+
+                            render_highlight_deco(
+                                &mut highlight_output,
+                                align_offset,
+                                deco,
+                                data,
+                                info,
+                                top,
+                            );
+                        }
+                    }
                 }
 
-                // Ensure link spans at least this frame as well.
-                info.left.set_min(offset);
-                info.right.set_max(offset + frame_width);
-                info.top.set_max(frame_top);
-                info.bottom.set_max(frame_bottom);
                 info.latest_index = frame_index;
+                match &mut info.event_info {
+                    EventRenderInfo::Link(_, info) => {
+                        // Ensure link spans at least this frame as well.
+                        info.left.set_min(offset);
+                        info.right.set_max(offset + frame_width);
+                        info.top.set_max(frame_top);
+                        info.bottom.set_max(frame_bottom);
 
-                if let Item::Text(text) = &**item {
-                    let leading = info.text_leading.get_or_insert_default();
-                    leading.set_max(text.styles.resolve(ParElem::leading));
+                        if let Item::Text(text) = &**item {
+                            let leading = info.text_leading.get_or_insert_default();
+                            leading.set_max(text.styles.resolve(ParElem::leading));
+                        }
+                    }
+                    EventRenderInfo::LineDeco(_, data, info) => {
+                        info.left.set_min(offset);
+                        info.right.set_max(offset + frame_width);
+
+                        if let Some(frame) = &frame
+                            && data.evade
+                        {
+                            let frame_pos = Point::with_x(x);
+                            let line_y = frame.baseline() + data.offset;
+                            let line = kurbo::Line::new(
+                                kurbo::Point::new(
+                                    (info.left + align_offset).to_raw(),
+                                    line_y.to_raw(),
+                                ),
+                                kurbo::Point::new(
+                                    (info.right + align_offset).to_raw(),
+                                    line_y.to_raw(),
+                                ),
+                            );
+                            deco::deco_intersect_frames(
+                                frame,
+                                line,
+                                &mut info.intersections,
+                                Transform::translate_point(frame_pos),
+                            );
+                        }
+                    }
+                    EventRenderInfo::Highlight(_, data, info) => {
+                        info.left.set_min(offset);
+                        info.right.set_max(offset + frame_width);
+
+                        let mut top = Abs::zero();
+                        let mut bottom = Abs::zero();
+                        if let Item::Text(_) = &**item
+                            && let Some(frame) = &frame
+                            && !frame.is_empty()
+                        {
+                            let needs_top_bounds =
+                                if let Some(calculated_top) = data.top_edge {
+                                    top = calculated_top;
+                                    false
+                                } else {
+                                    true
+                                };
+
+                            let needs_bottom_bounds =
+                                if let Some(calculated_bottom) = data.bottom_edge {
+                                    bottom = calculated_bottom;
+                                    false
+                                } else {
+                                    true
+                                };
+
+                            // Bounds are not equal to frame height for text
+                            // items. They are determined based on the visual
+                            // height of each text glyph.
+                            if needs_top_bounds || needs_bottom_bounds {
+                                let (text_top, text_bottom) =
+                                    deco::determine_text_frame_edges(
+                                        frame,
+                                        TopEdge::Metric(TopEdgeMetric::Bounds),
+                                        BottomEdge::Metric(BottomEdgeMetric::Bounds),
+                                    );
+
+                                if needs_top_bounds {
+                                    top = text_top;
+                                }
+
+                                if needs_bottom_bounds {
+                                    bottom = text_bottom;
+                                }
+                            }
+                        } else {
+                            top = match data.top_edge {
+                                Some(top) => top,
+                                None => frame_top,
+                            };
+
+                            bottom = match data.bottom_edge {
+                                Some(bottom) => bottom,
+                                None => frame_bottom,
+                            };
+                        }
+
+                        info.top.set_max(top);
+                        info.bottom.set_max(bottom);
+                    }
                 }
             }
         }
 
+        if let Some(frame) = frame {
+            output.push_frame(Point::new(x, y), frame);
+        }
+
         match &**item {
-            Item::Event(Event::StartLink(dest)) => {
-                active_links.push(dest);
-                link_stack.push((dest, None));
+            Item::Event(Event::Start(event)) => {
+                active_events.push(event);
+                event_stack.push((event, None));
             }
-            Item::Event(Event::EndLink(dest)) => {
-                debug_assert_eq!(active_links.last(), Some(&&**dest));
-                debug_assert_eq!(link_stack.last().map(|(l, _)| l), Some(&&**dest));
+            Item::Event(Event::End(event)) => {
+                debug_assert_eq!(active_events.last(), Some(event));
+                debug_assert_eq!(event_stack.last().map(|(l, _)| l), Some(event));
 
-                let (dest, link_info) = link_stack.pop().unwrap();
-                // Any external links should have been handled before.
-                active_links.pop().unwrap();
+                let (_, info) = event_stack.pop().unwrap();
+                // Any external events should have been handled before.
+                active_events.pop().unwrap();
 
-                // Only render a link if there was at least one item within it.
-                if let Some(link_info) = link_info {
-                    // Place a link all the way to the end of the rightmost one.
-                    // Ignore the offset of the end event itself as it might
-                    // (visually) be at the start rather than the end of the
-                    // link due to RTL reversal.
-                    push_link_frame(output, dest, &link_info, p.config, remaining, top);
+                match info.map(|i| i.event_info) {
+                    Some(EventRenderInfo::Link(dest, link_info)) => {
+                        // Place a link all the way to the end of the rightmost one.
+                        // Ignore the offset of the end event itself as it might
+                        // (visually) be at the start rather than the end of the
+                        // link due to RTL reversal.
+                        push_link_frame(
+                            output, dest, &link_info, p.config, remaining, top,
+                        );
+                    }
+
+                    Some(EventRenderInfo::LineDeco(deco, data, info)) => {
+                        render_line_deco(
+                            top,
+                            &mut line_deco_bg_output,
+                            &mut line_deco_fg_output,
+                            align_offset,
+                            deco,
+                            data,
+                            info,
+                        );
+                    }
+
+                    Some(EventRenderInfo::Highlight(deco, data, info)) => {
+                        render_highlight_deco(
+                            &mut highlight_output,
+                            align_offset,
+                            deco,
+                            data,
+                            info,
+                            top,
+                        );
+                    }
+
+                    // Only render an event if there was at least one item within it.
+                    None => {}
                 }
             }
             _ => {}
         }
     }
 
-    // Construct unfinished link frames (up to the latest spanned item).
-    for (dest, mut link_info) in link_stack {
-        // Only render a link if there was at least one item within it.
-        let Some(link_info) = link_info.as_mut() else {
+    // Construct unfinished event-related frames (up to the latest spanned item).
+    for (_, info) in event_stack {
+        // Only render an event if there was at least one item within it.
+        let Some(info) = info else {
             continue;
         };
 
-        push_link_frame(output, dest, link_info, p.config, remaining, top);
+        match info.event_info {
+            EventRenderInfo::Link(dest, link_info) => {
+                push_link_frame(output, dest, &link_info, p.config, remaining, top);
+            }
+            EventRenderInfo::LineDeco(deco, data, info) => {
+                render_line_deco(
+                    top,
+                    &mut line_deco_bg_output,
+                    &mut line_deco_fg_output,
+                    align_offset,
+                    deco,
+                    data,
+                    info,
+                );
+            }
+            EventRenderInfo::Highlight(deco, data, info) => {
+                render_highlight_deco(
+                    &mut highlight_output,
+                    align_offset,
+                    deco,
+                    data,
+                    info,
+                    top,
+                );
+            }
+        }
     }
+
+    // Apply background and foreground items, such as highlights and line decos.
+    let mut bg_output = highlight_output;
+    bg_output.push_frame(Point::zero(), line_deco_bg_output);
+    output.prepend_frame(Point::zero(), bg_output);
+    output.push_frame(Point::zero(), line_deco_fg_output);
+}
+
+fn render_highlight_deco(
+    bg_output: &mut Frame,
+    align_offset: Abs,
+    deco: &Decoration,
+    data: &deco::HighlightData,
+    info: HighlightRenderInfo,
+    top: Abs,
+) {
+    deco::highlight_draw(
+        bg_output,
+        deco,
+        data,
+        Point::new(info.left + align_offset, top - info.top),
+        Size::new(info.right - info.left, info.top + info.bottom),
+    );
+}
+
+fn render_line_deco(
+    top: Abs,
+    bg_output: &mut Frame,
+    fg_output: &mut Frame,
+    align_offset: Abs,
+    deco: &Decoration,
+    data: &deco::LineDecoData,
+    info: LineDecoRenderInfo,
+) {
+    let output = if data.background { bg_output } else { fg_output };
+    deco::line_deco_draw(
+        Point::with_x(info.left + align_offset),
+        info.right - info.left,
+        output,
+        top,
+        deco,
+        data,
+        info.intersections,
+    );
 }
 
 /// Adds a paragraph line marker to a paragraph line's output frame if

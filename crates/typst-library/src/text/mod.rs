@@ -916,11 +916,14 @@ pub struct TextElem {
     #[ghost]
     pub emph: ItalicToggle,
 
-    /// Decorative lines.
+    /// Decorative lines. This is an `Option` so that, through folding, the
+    /// style can be reset. However, it's still an array as multiple decorations
+    /// can be accumulated and simultaneously active between different
+    /// paragraphs.
     #[internal]
     #[fold]
     #[ghost]
-    pub deco: SmallVec<[Decoration; 1]>,
+    pub deco: Option<SmallVec<[LocatedDeco; 1]>>,
 
     /// A case transformation that should be applied to the text.
     #[internal]

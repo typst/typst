@@ -22,7 +22,7 @@ use typst_utils::{Numeric, SliceExt};
 use unicode_bidi::{BidiInfo, Level as BidiLevel};
 use unicode_script::{Script, UnicodeScript};
 
-use super::{Item, Range, SpanMapper, decorate};
+use super::{Item, Range, SpanMapper};
 use crate::modifiers::FrameModifyText;
 
 const SHY: char = '\u{ad}';
@@ -339,7 +339,6 @@ impl<'a> ShapedText<'a> {
 
         let size = self.styles.resolve(TextElem::size);
         let shift = self.styles.resolve(TextElem::baseline);
-        let decos = self.styles.get_cloned(TextElem::deco);
         let fill = self.styles.get_ref(TextElem::fill);
         let stroke = self.styles.resolve(TextElem::stroke);
         let span_offset = self.styles.get(TextElem::span_offset);
@@ -447,16 +446,7 @@ impl<'a> ShapedText<'a> {
             };
 
             let width = item.width();
-            if decos.is_empty() {
-                frame.push(pos, FrameItem::Text(item));
-            } else {
-                // Apply line decorations.
-                frame.push(pos, FrameItem::Text(item.clone()));
-                for deco in &decos {
-                    decorate(&mut frame, deco, &item, width, shift, pos);
-                }
-            }
-
+            frame.push(pos, FrameItem::Text(item));
             offset += width;
         }
 
