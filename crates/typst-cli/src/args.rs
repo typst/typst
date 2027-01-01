@@ -50,11 +50,7 @@ const STYLES: Styles = Styles::styled()
 #[derive(Debug, Clone, Parser)]
 #[clap(
     name = "typst",
-    version = format!(
-        "{} ({})",
-        typst_utils::version().raw(),
-        typst_utils::display_commit(typst_utils::version().commit()),
-    ),
+    version = typst_utils::display_version_info(&typst_utils::version()),
     author,
     help_template = HELP_TEMPLATE,
     after_help = AFTER_HELP,
